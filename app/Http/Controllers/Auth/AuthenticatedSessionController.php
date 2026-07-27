@@ -8,9 +8,16 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use App\Services\Auth\ApiAuthService;
 
 class AuthenticatedSessionController extends Controller
 {
+    protected ApiAuthService $api;
+
+    public function __construct(ApiAuthService $api)
+    {
+        $this->api = $api;
+    }
     /**
      * Display the login view.
      */
@@ -24,11 +31,19 @@ class AuthenticatedSessionController extends Controller
      */
     public function store(LoginRequest $request): RedirectResponse
     {
-        $request->authenticate();
+        if (!$this->api->attempt(
+            $request->email,
+            $request->password
+        )) {
+
+            return back()->withErrors([
+                'email' => 'Email atau password salah.',
+            ]);
+        }
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        return redirect()->intended(route('dashboard'));
     }
 
     /**
@@ -36,10 +51,9 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        Auth::guard('web')->logout();
+        $this->api->logout();
 
         $request->session()->invalidate();
-
         $request->session()->regenerateToken();
 
         return redirect('/');

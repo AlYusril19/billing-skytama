@@ -19,9 +19,24 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
+        'master_user_id',
+
         'name',
         'email',
         'password',
+
+        'nohp',
+        'id_telegram',
+
+        'role',
+        'status',
+
+        'photo',
+
+        'alamat',
+        'tanggal_lahir',
+
+        'last_sync_at',
     ];
 
     /**

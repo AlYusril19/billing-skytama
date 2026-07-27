@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    // start konfig by develop
+    'gudang' => [
+        'url' => env('APP_URL_API'),
+    ],
+
 ];

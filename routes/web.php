@@ -2,6 +2,17 @@
 
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
+use App\Services\Auth\ApiAuthService;
+
+Route::get('/test-api', function (ApiAuthService $api) {
+
+    $response = $api->login(
+        'yusrilefendi12345@gmail.com',
+        '12345678'
+    );
+
+    return $response->json();
+});
 
 Route::get('/', function () {
     return view('welcome');
