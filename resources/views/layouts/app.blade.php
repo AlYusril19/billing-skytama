@@ -1,36 +1,53 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
+<html
+    lang="id"
+    class="light-style layout-menu-fixed"
+    dir="ltr"
+>
 
-        <title>{{ config('app.name', 'Laravel') }}</title>
+@include('layouts.partials.head')
 
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+<body>
 
-        <!-- Scripts -->
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
-    </head>
-    <body class="font-sans antialiased">
-        <div class="min-h-screen bg-gray-100">
-            @include('layouts.navigation')
+<div class="layout-wrapper layout-content-navbar">
 
-            <!-- Page Heading -->
-            @isset($header)
-                <header class="bg-white shadow">
-                    <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-                        {{ $header }}
-                    </div>
-                </header>
-            @endisset
+    <div class="layout-container">
 
-            <!-- Page Content -->
-            <main>
-                {{ $slot }}
-            </main>
+        {{-- Sidebar --}}
+        @include('layouts.partials.sidebar')
+
+        <div class="layout-page">
+
+            {{-- Navbar --}}
+            @include('layouts.partials.navbar')
+
+            <div class="content-wrapper">
+
+                <div class="container-xxl flex-grow-1 container-p-y">
+
+                    <x-alert />
+
+                    @yield('content')
+
+                    {{-- Halaman bawaan Breeze (<x-app-layout>), mis. profil --}}
+                    {{ $slot ?? '' }}
+
+                </div>
+
+                {{-- Footer --}}
+                @include('layouts.partials.footer')
+
+                <div class="content-backdrop fade"></div>
+
+            </div>
+
         </div>
-    </body>
+
+    </div>
+
+</div>
+
+@include('layouts.partials.scripts')
+
+</body>
 </html>

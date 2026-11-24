@@ -22,3 +22,9 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Graphify generated output
+/graphify-out/
+
+# Template Sneat mentah (tidak dipakai aplikasi; aset aktif ada di public/assets)
+/public/sneat-1.0.0/

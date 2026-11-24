@@ -40,4 +40,12 @@ return [
         'url' => env('APP_URL_API'),
     ],
 
+    /*
+    | API key untuk aplikasi eksternal yang mengakses Billing API
+    | (header: X-API-Key). Kosong = API ditolak seluruhnya.
+    */
+    'billing_api' => [
+        'key' => env('BILLING_API_KEY'),
+    ],
+
 ];
