@@ -16,6 +16,7 @@ class BillingService
     public function __construct(
         private ConfigurationService $configurationService,
         private BillingNotifier $notifier,
+        private \App\Services\Audit\AuditLogger $audit,
     ) {}
     public const MODE_GLOBAL = 'global';
     public const MODE_PER_SERVICE = 'per_service';
@@ -78,6 +79,11 @@ class BillingService
 
             return $count;
         });
+
+        $this->audit->record('billing.generated', 'billing', $period, null, [
+            'created' => $count,
+            'status' => $period->status,
+        ], $period->code, ['billing_ids' => array_slice($createdIds, 0, 500)]);
 
         // Notifikasi diantrikan setelah commit; kegagalannya tidak membatalkan generate.
         if ($createdIds !== []) {
@@ -305,6 +311,17 @@ class BillingService
                 }
             }
         });
+
+        if ($processed > 0) {
+            $this->audit->record('billing.suspension', 'billing', null, null, array_filter([
+                'action' => $action,
+                'tolerance_until' => $toleranceUntil,
+                'tolerance_note' => $toleranceNote,
+            ], fn ($v) => $v !== null), ($action === 'suspend' ? 'Suspend ' : 'Toleransi ').$processed.' layanan', [
+                'service_ids' => $services->pluck('id')->all(),
+                'service_numbers' => $services->pluck('service_number')->all(),
+            ]);
+        }
 
         return $processed;
     }

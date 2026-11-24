@@ -15,6 +15,7 @@
         <a href="{{ route('billings.invoice', $billing) }}" target="_blank" rel="noopener" class="btn btn-outline-primary">
             <i class="bx bx-printer me-1" aria-hidden="true"></i>Invoice<span class="visually-hidden"> (tab baru)</span>
         </a>
+        @can('notifications.remind')
         @if($billing->status === 'unpaid' && $whatsappEnabled)
             <form action="{{ route('billings.remind', $billing) }}" method="POST" class="d-inline"
                   onsubmit="return confirm('Kirim pengingat WhatsApp ke {{ addslashes($billing->customer?->phone ?? '') }}?')">
@@ -24,11 +25,14 @@
                 </button>
             </form>
         @endif
+        @endcan
+        @can('payments.create')
         @if($billing->status === 'unpaid')
             <a href="{{ route('billings.payments.create', $billing) }}" class="btn btn-success">
                 <i class="bx bx-money me-1" aria-hidden="true"></i>Catat Pembayaran
             </a>
         @endif
+        @endcan
     </x-slot:actions>
 </x-page-header>
 
@@ -115,11 +119,13 @@
         <x-card>
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h2 class="h5 mb-0">Riwayat Pembayaran</h2>
+                @can('payments.create')
                 @if($billing->status === 'unpaid')
                     <a href="{{ route('billings.payments.create', $billing) }}" class="btn btn-sm btn-success">
                         <i class="bx bx-plus me-1" aria-hidden="true"></i>Tambah
                     </a>
                 @endif
+                @endcan
             </div>
 
             @if($billing->payments->isEmpty())
@@ -163,7 +169,9 @@
         <x-card class="mt-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h2 class="h5 mb-0">Notifikasi</h2>
+                @can('notifications.view')
                 <a href="{{ route('notifications.index', ['search' => $billing->invoice_number]) }}" class="small">Lihat semua</a>
+                @endcan
             </div>
 
             @if($notifications->isEmpty())

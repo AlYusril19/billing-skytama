@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\Auth\ApiAuthService;
+use App\Services\Auth\GudangUnavailableException;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,14 +26,26 @@ class AuthenticateApi
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->hasHeader('X-API-Key')) {
-            return $this->validApiKey((string) $request->header('X-API-Key'))
-                ? $next($request)
-                : $this->unauthorized('API key tidak valid.');
+            if (! $this->validApiKey((string) $request->header('X-API-Key'))) {
+                return $this->unauthorized('API key tidak valid.');
+            }
+
+            // Prinsipal "sistem" tanpa user: hak aksesnya dibatasi
+            // services.billing_api.permissions (lihat RequirePermission).
+            $request->attributes->set('api_key_principal', true);
+
+            return $next($request);
         }
 
-        $user = $this->authService->userFromToken(
-            (string) $request->bearerToken()
-        );
+        try {
+            $user = $this->authService->userFromToken(
+                (string) $request->bearerToken()
+            );
+        } catch (GudangUnavailableException) {
+            return response()->json([
+                'message' => 'Server Gudang tidak dapat dihubungi untuk memvalidasi token. Coba lagi beberapa saat lagi.',
+            ], Response::HTTP_SERVICE_UNAVAILABLE);
+        }
 
         if (! $user) {
             return $this->unauthorized('Token tidak valid atau sudah kedaluwarsa.');

@@ -62,12 +62,14 @@
               <span class="align-middle">Profil & Password</span>
             </a>
           </li>
+          @can('configurations.manage')
           <li>
             <a class="dropdown-item" href="{{ route('configurations.index') }}">
               <i class="bx bx-cog me-2" aria-hidden="true"></i>
               <span class="align-middle">Konfigurasi</span>
             </a>
           </li>
+          @endcan
           <li><div class="dropdown-divider"></div></li>
           <li>
             <form method="POST" action="{{ route('logout') }}">

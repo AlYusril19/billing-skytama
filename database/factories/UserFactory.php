@@ -31,7 +31,23 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // Default test: superadmin Gudang (akses penuh, lihat Gate::before).
+            // Test hak akses memakai ->withoutAccess() / ->withBillingRole().
+            'role' => 'superadmin',
+            'status' => 'aktif',
         ];
+    }
+
+    /** User Gudang biasa tanpa role Billing. */
+    public function withoutAccess(): static
+    {
+        return $this->state(fn () => ['role' => 'staff']);
+    }
+
+    /** User Gudang biasa dengan role Billing tertentu (role harus sudah ada). */
+    public function withBillingRole(string ...$roles): static
+    {
+        return $this->withoutAccess()->afterCreating(fn (User $user) => $user->assignRole($roles));
     }
 
     /**

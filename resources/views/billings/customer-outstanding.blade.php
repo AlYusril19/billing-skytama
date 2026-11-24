@@ -58,9 +58,11 @@
                 <td class="text-end text-nowrap">@rupiah($billing->paidAmount())</td>
                 <td class="text-end text-nowrap fw-semibold">@rupiah($billing->outstandingAmount())</td>
                 <td class="text-end d-print-none">
+                    @can('payments.create')
                     <a href="{{ route('billings.payments.create', $billing) }}" class="btn btn-sm btn-success">
                         Bayar<span class="visually-hidden"> {{ $billing->invoice_number }}</span>
                     </a>
+                    @endcan
                 </td>
             </tr>
         @empty

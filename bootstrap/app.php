@@ -16,8 +16,15 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\ForceJsonResponse::class,
         ]);
 
+        // Session web hanya sah selama akun Gudang aktif (Phase 10).
+        $middleware->web(append: [
+            \App\Http\Middleware\EnsureGudangSessionValid::class,
+        ]);
+
         $middleware->alias([
             'api.auth' => \App\Http\Middleware\AuthenticateApi::class,
+            'perm' => \App\Http\Middleware\RequirePermission::class,
+            'billing.access' => \App\Http\Middleware\EnsureHasBillingAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -72,9 +72,11 @@
                 <td>
                     <x-button.action class="justify-content-end flex-nowrap" aria-label="Aksi untuk {{ $billing->invoice_number }}">
                         @if($billing->status === 'unpaid')
+                            @can('payments.create')
                             <a href="{{ route('billings.payments.create', $billing) }}" class="btn btn-sm btn-success">
                                 <i class="bx bx-money me-1" aria-hidden="true"></i>Bayar
                             </a>
+                            @endcan
                         @endif
                         <x-button.icon :href="route('billings.show', $billing)" icon="bx-show" label="Detail" variant="primary" />
                         <x-button.icon :href="route('billings.invoice', $billing)" icon="bx-printer" label="Cetak invoice" variant="secondary" target="_blank" />

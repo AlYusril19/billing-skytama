@@ -4,6 +4,7 @@ namespace App\Services\Payment;
 
 use App\Models\Billing;
 use App\Models\Payment;
+use App\Services\Audit\AuditLogger;
 use App\Services\Notification\BillingNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -13,7 +14,10 @@ use Illuminate\Validation\ValidationException;
  */
 class PaymentService
 {
-    public function __construct(private BillingNotifier $notifier) {}
+    public function __construct(
+        private BillingNotifier $notifier,
+        private AuditLogger $audit,
+    ) {}
 
     /**
      * Catat satu pembayaran. Baris billing dikunci (lockForUpdate) agar dua
@@ -80,6 +84,19 @@ class PaymentService
             }
 
             $billing->setRawAttributes($locked->fresh()->getAttributes(), true);
+
+            // Audit dalam transaksi yang sama: pembayaran & catatannya commit bersamaan.
+            $this->audit->record('payment.recorded', 'payments', $payment, [
+                'billing_status' => Billing::STATUS_UNPAID,
+                'outstanding' => $remaining,
+            ], [
+                'amount' => $amount,
+                'payment_date' => $data['payment_date'],
+                'payment_method' => $data['payment_method'] ?? null,
+                'reference_number' => $data['reference_number'] ?? null,
+                'billing_status' => $billing->status,
+                'outstanding' => max($remaining - $amount, 0),
+            ], $billing->invoice_number, ['billing_id' => $billing->id, 'customer_id' => $billing->customer_id]);
 
             return $payment;
         });

@@ -19,6 +19,11 @@ Ada dua cara, untuk dua jenis klien:
 
 > API key **jangan pernah** dipakai di frontend/browser.
 
+**Hak akses (Phase 10).** Setiap endpoint dibatasi permission yang sama dengan menu web
+(lihat bagian 8). User Bearer memakai role Billing miliknya. API key **default hanya baca**
+(semua permission `*.view` kecuali audit); untuk integrasi yang menulis data, isi
+`BILLING_API_PERMISSIONS` di `.env` (dipisah koma, mis. `customers.view,customers.create`).
+
 ### Alur login frontend
 
 Login memakai **akun Gudang** (email & password yang sama dengan login web billing / Gudang).
@@ -34,11 +39,13 @@ Catatan perilaku token:
 
 - Token dikeluarkan oleh Gudang untuk aplikasi `billing` dan **tidak punya masa kedaluwarsa**; berakhir saat logout.
 - **Satu sesi per user:** login baru (dari web billing maupun frontend) **membatalkan token billing sebelumnya** milik user tersebut.
-- User yang dinonaktifkan di Gudang akan ditolak (401) paling lambat **5 menit** kemudian.
+- User yang dinonaktifkan di Gudang akan ditolak (401) paling lambat **5 menit** kemudian. Role Gudang ikut diperbarui saat itu.
+- User yang belum diberi role Billing tetap bisa login, tetapi semua endpoint data menjawab `403`.
 
 ### `POST /auth/login`
 
-Tanpa autentikasi. Dibatasi 10 percobaan per menit.
+Tanpa autentikasi. Dibatasi 10 request per menit per IP, dan **5 kali gagal per email + IP**
+(berikutnya `429` selama 1 menit). Login berhasil & gagal tercatat di audit trail.
 
 Body:
 
@@ -61,13 +68,22 @@ Body:
       "role": "admin",
       "status": "aktif",
       "photo": null,
-      "nohp": "08123..."
+      "nohp": "08123...",
+      "is_superadmin": false,
+      "billing_roles": ["operator"],
+      "permissions": ["billings.view", "customers.view", "payments.create"],
+      "last_sync_at": "2026-11-25T08:00:00.000000Z"
     }
   }
 }
 ```
 
+- `role` = role di **Gudang**; `billing_roles` = role di Billing; `permissions` = hak akses efektif
+  (pakai untuk menampilkan/menyembunyikan menu & tombol di frontend).
+- `is_superadmin` = true bila role Billing `superadmin` **atau** role Gudang `superadmin` (semua akses).
+
 `401` — email/password salah atau user tidak aktif. `422` — field kosong/format salah.
+`429` — terlalu banyak percobaan gagal. `503` — server Gudang tidak dapat dihubungi.
 
 ### `GET /auth/me`
 
@@ -129,11 +145,12 @@ Lupa password (reset tanpa login) **tidak tersedia** di billing; dilakukan oleh 
 | 200 | OK |
 | 201 | Data berhasil dibuat |
 | 401 | Belum login / token atau API key tidak valid |
-| 403 | Tidak diizinkan |
+| 403 | Tidak punya hak akses (permission) untuk endpoint ini, atau akun belum diberi role Billing |
 | 404 | Data tidak ditemukan (termasuk customer yang diarsipkan, kecuali diminta) |
 | 409 | Konflik status data (mis. generate periode yang sudah ditutup) |
 | 422 | Validasi gagal |
 | 502 | Gudang (server akun) tidak dapat memproses permintaan |
+| 503 | Gudang tidak dapat dihubungi (login / validasi token) — coba lagi |
 | 429 | Terlalu banyak request (60/menit, login 10/menit) |
 | 500 | Kesalahan server |
 
@@ -460,7 +477,95 @@ Kirim pengingat WhatsApp untuk tagihan belum lunas (template mengikuti status ja
 
 ---
 
-## 8. Contoh
+## 8. Hak Akses & Audit (Phase 10)
+
+### Permission
+
+Daftar tetap (ditentukan di kode). Role bawaan: `superadmin` (semua, tidak dapat diubah),
+`admin`, `operator`; role lain dibuat sendiri.
+
+| Modul | Permission |
+|---|---|
+| Customer | `customers.view`, `customers.create`, `customers.update`, `customers.archive` |
+| Layanan | `services.view`, `services.create`, `services.update`, `services.delete` |
+| Paket & katalog | `catalog.view`, `catalog.manage` |
+| Billing | `billings.view`, `billing-periods.view`, `billing-periods.manage`, `billings.suspension` |
+| Pembayaran | `payments.create` |
+| Laporan | `reports.view` |
+| Notifikasi | `notifications.view`, `notifications.remind`, `notifications.manage` |
+| Konfigurasi | `configurations.manage` |
+| Hak akses | `access.roles`, `access.users` |
+| Audit | `audit.view` |
+
+Permission per endpoint API: baca data → `*.view`; `POST /customers` → `customers.create`;
+`PUT /customers/{id}` → `customers.update`; `POST /billing-periods` & `.../generate` → `billing-periods.manage`;
+`POST /billings/{id}/payments` → `payments.create`; `POST /billings/{id}/remind` → `notifications.remind`;
+`POST /notifications/{id}/resend` → `notifications.manage`.
+
+### `GET /permissions` (`access.roles`)
+
+```json
+{ "data": [ { "module": "customers", "label": "Customer",
+  "permissions": [ { "name": "customers.view", "label": "Lihat customer & riwayat tagihannya" } ] } ] }
+```
+
+### Role (`access.roles`; daftar juga boleh dengan `access.users`)
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET /roles` | `[{ id, name, is_system, editable, deletable, permissions: [...], users_count }]` |
+| `POST /roles` → `201` | body `{ "name": "kasir", "permissions": ["billings.view", "payments.create"] }` |
+| `PUT /roles/{id}` | body `{ "permissions": [...] }` (+ `name` untuk role kustom). `superadmin` → `422` |
+| `DELETE /roles/{id}` | role bawaan atau masih dipakai user → `422` |
+
+`name`: huruf kecil, angka, spasi, `-`, `_` (3–50), unik.
+
+### User (`access.users`)
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET /users?search=&role=&per_page=` | user yang pernah login (dari Gudang) + `billing_roles` & `permissions` |
+| `PUT /users/{id}/roles` | body `{ "roles": ["operator"] }` — mengganti semua role user |
+
+`422` bila mengubah role sendiri, atau memberi/mencabut `superadmin` tanpa menjadi superadmin.
+Membutuhkan Bearer (API key → `403`).
+
+### Audit trail (`audit.view`, hanya baca)
+
+`GET /audit-logs` — filter `user_id`, `module`, `event`, `actor_type` (`user`|`api_key`|`system`|`guest`),
+`date_from`, `date_to` (Y-m-d), `subject_type`, `subject_id`, `search`, `logins_only=1`, `per_page`.
+
+`GET /audit-logs/{id}`:
+
+```json
+{
+  "data": {
+    "id": 88,
+    "created_at": "2026-11-25T09:12:03+07:00",
+    "actor": { "type": "user", "user_id": 2, "name": "Sukma" },
+    "event": "updated", "event_label": "Diubah",
+    "module": "customers", "module_label": "Customer",
+    "description": "CUS000012 · Budi",
+    "subject": { "type": "Customer", "id": 12 },
+    "old_values": { "phone": "0812..." },
+    "new_values": { "phone": "0899..." },
+    "meta": null,
+    "ip_address": "10.0.0.5", "user_agent": "Mozilla/5.0 ...",
+    "method": "PUT", "url": "https://billing.example/customers/12"
+  }
+}
+```
+
+Modul: `auth`, `access`, `customers`, `services`, `catalog`, `billing`, `payments`, `notifications`,
+`configurations`. Event utama: `auth.login`, `auth.failed`, `auth.logout`, `auth.forced_logout`,
+`auth.password_changed`, `created`, `updated`, `deleted`, `restored`, `billing.generated`,
+`billing.suspension`, `payment.recorded`, `notification.*`, `configuration.updated`, `role.*`,
+`user.roles_updated`. Password/token tidak pernah disimpan; NIK/NPWP disamarkan.
+Catatan audit tidak dapat diubah atau dihapus (tidak ada endpoint, ditolak juga oleh database).
+
+---
+
+## 9. Contoh
 
 ```bash
 # Login
@@ -488,9 +593,10 @@ const { data, meta } = await res.json();
 
 ---
 
-## 9. Untuk backend / deployment
+## 10. Untuk backend / deployment
 
-- `.env`: `APP_URL_API` (alamat Gudang), `BILLING_API_KEY` (untuk server-to-server; kosong = API key ditolak).
+- `.env`: `APP_URL_API` (alamat Gudang), `BILLING_API_KEY` (untuk server-to-server; kosong = API key ditolak),
+  `BILLING_API_PERMISSIONS` (hak API key; kosong = hanya baca).
 - Setelah mengubah `.env` di production: `php artisan config:cache && php artisan route:cache`.
 - CORS: atur `config/cors.php` sesuai domain frontend sebelum frontend dipakai dari domain lain.
 - Generate otomatis, notifikasi & scheduler: lihat `docs/OPERATIONS.md`.

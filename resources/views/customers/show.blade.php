@@ -11,9 +11,11 @@
         <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary">
             <i class="bx bx-arrow-back me-1" aria-hidden="true"></i>Daftar Customer
         </a>
+        @can('customers.update')
         <a href="{{ route('customers.edit', $customer) }}" class="btn btn-warning">
             <i class="bx bx-edit me-1" aria-hidden="true"></i>Edit
         </a>
+        @endcan
     </x-slot:actions>
 </x-page-header>
 
@@ -98,10 +100,14 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <h2 class="h5 mb-0">Layanan</h2>
                 <div class="d-flex gap-2">
+                    @can('services.view')
                     <a href="{{ route('customers.services.index', $customer) }}" class="btn btn-sm btn-outline-primary">Kelola</a>
+                    @endcan
+                    @can('services.create')
                     <a href="{{ route('customers.services.create', $customer) }}" class="btn btn-sm btn-primary">
                         <i class="bx bx-plus me-1" aria-hidden="true"></i>Tambah
                     </a>
+                    @endcan
                 </div>
             </div>
 
@@ -116,7 +122,9 @@
                     </div>
                     <div class="d-flex align-items-center gap-2">
                         <x-status-badge type="service" :status="$service->status" />
+                        @can('services.update')
                         <x-button.icon :href="route('customers.services.edit', [$customer, $service])" icon="bx-edit" label="Edit layanan {{ $service->service_number }}" variant="warning" />
+                        @endcan
                     </div>
                 </div>
             @empty

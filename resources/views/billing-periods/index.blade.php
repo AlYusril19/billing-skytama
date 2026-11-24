@@ -6,12 +6,16 @@
 
 <x-page-header title="Periode Billing" subtitle="Buat periode bulanan lalu generate tagihan untuk layanan aktif">
     <x-slot:actions>
+        @can('configurations.manage')
         <a href="{{ route('configurations.index') }}" class="btn btn-outline-secondary">
             <i class="bx bx-cog me-1" aria-hidden="true"></i>Atur Otomatis
         </a>
+        @endcan
+        @can('billing-periods.manage')
         <a href="{{ route('billing-periods.create') }}" class="btn btn-primary">
             <i class="bx bx-plus me-1" aria-hidden="true"></i>Tambah Periode
         </a>
+        @endcan
     </x-slot:actions>
 </x-page-header>
 
@@ -59,6 +63,7 @@
                 </td>
                 <td class="text-end">
                     @if($period->status !== 'closed')
+                        @can('billing-periods.manage')
                         <form action="{{ route('billing-periods.generate', $period) }}" method="POST" class="d-inline"
                               onsubmit="this.querySelector('button').disabled = true;">
                             @csrf
@@ -67,6 +72,7 @@
                                 {{ $period->status === 'draft' ? 'Generate' : 'Generate layanan baru' }}
                             </button>
                         </form>
+                        @endcan
                     @endif
                 </td>
             </tr>

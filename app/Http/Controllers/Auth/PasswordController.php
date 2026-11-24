@@ -41,6 +41,8 @@ class PasswordController extends Controller
         }
 
         $request->session()->put('api_token', $newToken);
+        app(\App\Services\Audit\AuditLogger::class)
+            ->record('auth.password_changed', 'auth', $request->user(), meta: ['channel' => 'web']);
 
         return back()->with('status', 'password-updated');
     }

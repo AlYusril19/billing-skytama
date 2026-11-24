@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdatePasswordRequest;
 use App\Http\Resources\UserResource;
 use App\Services\Auth\ApiAuthService;
+use App\Services\Audit\AuditLogger;
 use App\Services\Auth\GudangRequestException;
+use App\Services\Auth\GudangUnavailableException;
+use App\Services\Auth\LoginRateLimiter;
 use Illuminate\Http\Request;
 
 /**
@@ -16,7 +19,9 @@ use Illuminate\Http\Request;
 class AuthController extends Controller
 {
     public function __construct(
-        private ApiAuthService $authService
+        private ApiAuthService $authService,
+        private LoginRateLimiter $limiter,
+        private AuditLogger $audit,
     ) {}
 
     /**
@@ -29,16 +34,33 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $result = $this->authService->authenticate(
-            $credentials['email'],
-            $credentials['password']
-        );
+        $email = $credentials['email'];
+
+        if ($this->limiter->tooManyAttempts($email, $request->ip())) {
+            return response()->json([
+                'message' => $this->limiter->message($email, $request->ip()),
+            ], 429);
+        }
+
+        try {
+            $result = $this->authService->authenticate($email, $credentials['password']);
+        } catch (GudangUnavailableException) {
+            return response()->json([
+                'message' => 'Server Gudang tidak dapat dihubungi. Coba lagi beberapa saat lagi.',
+            ], 503);
+        }
 
         if ($result === null) {
+            $this->limiter->hit($email, $request->ip());
+            $this->audit->record('auth.failed', 'auth', meta: ['email' => $email, 'channel' => 'api']);
+
             return response()->json([
                 'message' => 'Email atau password salah, atau user tidak aktif.',
             ], 401);
         }
+
+        $this->limiter->clear($email, $request->ip());
+        $this->audit->record('auth.login', 'auth', $result['user'], meta: ['channel' => 'api'], actor: $result['user']);
 
         return response()->json([
             'data' => [
@@ -94,6 +116,8 @@ class AuthController extends Controller
             ], 502);
         }
 
+        $this->audit->record('auth.password_changed', 'auth', $user, meta: ['channel' => 'api']);
+
         return response()->json([
             'message' => 'Password berhasil diganti.',
             'data' => [
@@ -109,6 +133,10 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         $token = (string) $request->bearerToken();
+
+        if ($request->user()) {
+            $this->audit->record('auth.logout', 'auth', $request->user(), meta: ['channel' => 'api']);
+        }
 
         if ($token !== '') {
             $this->authService->revokeToken($token);

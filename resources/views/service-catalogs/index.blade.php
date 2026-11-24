@@ -10,6 +10,7 @@
 
     <x-slot:actions>
 
+        @can('catalog.manage')
         <a href="{{ route('service-catalogs.create') }}"
            class="btn btn-primary">
 
@@ -18,6 +19,7 @@
             Tambah Katalog
 
         </a>
+        @endcan
 
     </x-slot:actions>
 
@@ -81,6 +83,7 @@
 
                     <td>
 
+                        @can('catalog.manage')
                         <x-button.action>
 
                             <x-button.edit
@@ -100,6 +103,7 @@
                             </form>
 
                         </x-button.action>
+                        @endcan
 
                     </td>
 

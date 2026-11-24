@@ -46,6 +46,7 @@ class NotificationController extends Controller
     public function dispatch()
     {
         $result = $this->notifications->dispatchPending(50);
+        $this->audit()->record('notification.dispatch', 'notifications', null, null, $result, 'Kirim antrian manual');
 
         if ($result['sent'] + $result['failed'] === 0) {
             return back()->with('info', 'Tidak ada pesan di antrian.');
@@ -63,6 +64,7 @@ class NotificationController extends Controller
             return back()->with('warning', 'Pesan ini sudah terkirim atau sedang diproses.');
         }
 
+        $this->audit()->record('notification.resend', 'notifications', $notification, null, null, $notification->recipient, ['type' => $notification->type, 'previous_status' => $notification->status]);
         $sent = $this->notifications->send($notification);
 
         return $sent
@@ -79,6 +81,8 @@ class NotificationController extends Controller
             $request->input('message'),
             ['created_by' => $request->user()?->id, 'recipient_name' => 'Uji coba'],
         );
+
+        $this->audit()->record('notification.test', 'notifications', $log, null, null, $log->recipient, ['channel' => $log->channel]);
 
         return $this->notifications->send($log)
             ? back()->with('success', 'Pesan uji terkirim lewat driver "'.$log->fresh()->driver.'".')
@@ -97,5 +101,10 @@ class NotificationController extends Controller
         return $this->notifications->send($log)
             ? back()->with('success', 'Pengingat WhatsApp terkirim ke '.$log->recipient.'.')
             : back()->with('error', 'Pengingat gagal dikirim: '.$log->fresh()->last_error);
+    }
+
+    private function audit(): \App\Services\Audit\AuditLogger
+    {
+        return app(\App\Services\Audit\AuditLogger::class);
     }
 }

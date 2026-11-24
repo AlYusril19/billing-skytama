@@ -54,6 +54,27 @@ class ConfigurationService
     {
         DB::transaction(function () use ($configurations) {
 
+            // Audit (Phase 10): catat hanya key yang nilainya benar-benar berubah.
+            $before = Configuration::query()
+                ->whereIn('key', array_keys($configurations))
+                ->pluck('value', 'key');
+
+            $old = [];
+            $new = [];
+            foreach ($configurations as $key => $value) {
+                if ($before->has($key) && (string) $before[$key] !== (string) $value) {
+                    $old[$key] = $before[$key];
+                    $new[$key] = $value;
+                }
+            }
+
+            if ($new !== []) {
+                app(\App\Services\Audit\AuditLogger::class)->record(
+                    'configuration.updated', 'configurations', null, $old, $new,
+                    count($new).' pengaturan diubah'
+                );
+            }
+
             foreach ($configurations as $key => $value) {
 
                 Configuration::where('key', $key)

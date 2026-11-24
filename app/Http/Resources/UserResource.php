@@ -18,6 +18,13 @@ class UserResource extends JsonResource
             'status' => $this->status,
             'photo' => $this->photo,
             'nohp' => $this->nohp,
+            // Phase 10: role Billing & permission efektif (untuk menu frontend).
+            'is_superadmin' => $this->resource->isSuperAdmin(),
+            'billing_roles' => $this->resource->getRoleNames()->values(),
+            'permissions' => $this->resource->isSuperAdmin()
+                ? \App\Support\Permissions::all()
+                : $this->resource->getAllPermissions()->pluck('name')->sort()->values(),
+            'last_sync_at' => $this->last_sync_at,
         ];
     }
 }

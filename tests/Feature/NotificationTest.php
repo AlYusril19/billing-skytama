@@ -28,7 +28,8 @@ class NotificationTest extends TestCase
         parent::setUp();
 
         $this->seed(ConfigurationSeeder::class);
-        config(['services.billing_api.key' => 'test-key']);
+        // Integrasi yang menulis data harus diberi izin eksplisit (Phase 10).
+        config(['services.billing_api.key' => 'test-key', 'services.billing_api.permissions' => 'customers.view,customers.create,customers.update,billing-periods.view,billing-periods.manage,billings.view,payments.create,notifications.view,notifications.remind,notifications.manage']);
 
         $this->user = $this->makeUser();
         $this->actingAs($this->user);

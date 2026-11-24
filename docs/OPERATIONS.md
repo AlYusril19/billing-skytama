@@ -109,3 +109,52 @@ Uji manual:
 php artisan notifications:send-reminders --date=2026-12-07
 php artisan notifications:dispatch
 ```
+
+## Hak akses & audit trail (Phase 10)
+
+### Setelah deploy
+
+`php artisan migrate --force` membuat tabel role/permission, tabel `audit_logs` (dengan trigger
+penolak UPDATE/DELETE), serta role bawaan **superadmin**, **admin**, **operator**.
+
+> **Penting:** sejak Phase 10, user hanya bisa memakai Billing bila punya role Billing.
+> User dengan role **superadmin di Gudang** otomatis punya semua akses. User lain
+> (mis. role Gudang `admin`) akan melihat halaman *Belum ada akses* sampai superadmin
+> memberi role lewat menu **Hak Akses & Audit → Akses User**. User baru muncul di daftar
+> setelah login pertama.
+
+### Pembagian role bawaan
+
+| Role | Akses |
+|---|---|
+| superadmin | Semua, termasuk role & akses user. Tidak dapat diubah/dihapus. |
+| admin | Semua operasional & keuangan, konfigurasi, lihat audit. Tanpa kelola role/akses user. |
+| operator | Customer & layanan (lihat/tambah/ubah), tagihan, catat pembayaran, kirim pengingat, laporan. |
+
+Permission admin & operator dapat diubah; role lain dibuat di **Role & Permission**.
+
+### Keamanan login & session
+
+| `.env` | Default | Fungsi |
+|---|---|---|
+| `GUDANG_TIMEOUT` / `GUDANG_CONNECT_TIMEOUT` | 10 / 5 detik | Gudang mati → pesan jelas, bukan menggantung |
+| `GUDANG_SESSION_CHECK_INTERVAL` | 300 detik | Session web dicek ulang ke Gudang; user nonaktif/token dicabut → logout |
+| `GUDANG_REVOKED_TOKEN_TTL_DAYS` | 30 | Lama token yang di-logout tetap ditolak |
+| `BILLING_API_PERMISSIONS` | kosong (hanya baca) | Hak akses header `X-API-Key` |
+| `SESSION_ENCRYPT` | **disarankan `true`** | Isi session (termasuk token Gudang) terenkripsi di tabel `sessions` |
+| `SESSION_SECURE_COOKIE` | **`true` di production (HTTPS)** | Cookie session hanya lewat HTTPS |
+
+Login dibatasi 10 request/menit per IP dan 5 kali gagal per email + IP.
+Mengubah `SESSION_ENCRYPT` membuat semua user perlu login ulang satu kali.
+
+### Audit trail
+
+- Dicatat otomatis: login/gagal/logout, ganti password, CRUD customer/layanan/paket/katalog,
+  arsip & pulihkan, generate, suspend/toleransi, pembayaran, konfigurasi, notifikasi manual,
+  perubahan role & akses user. Generate dari scheduler tercatat sebagai pelaksana **Sistem**.
+- Lihat di **Riwayat Aktivitas** dan **Riwayat Login** (permission `audit.view`).
+- Tabel `audit_logs` menolak UPDATE/DELETE di level database. Pengguna database dengan hak
+  `DROP TRIGGER` (mis. `root`) tetap bisa mem-bypass; untuk production gunakan user database
+  aplikasi tanpa hak `TRIGGER`/`SUPER`, dan backup tabel ini secara berkala.
+- Tidak ada pembersihan otomatis. Perkiraan ukuran kecil (ratusan–ribuan baris/bulan); bila nanti
+  perlu diarsipkan, lakukan lewat backup + migrasi khusus, bukan dari aplikasi.

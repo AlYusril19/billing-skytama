@@ -6,9 +6,12 @@
 
 <x-page-header title="Notifikasi" subtitle="Antrian & riwayat pesan WhatsApp (pelanggan) dan Telegram (admin)">
     <x-slot:actions>
+        @can('configurations.manage')
         <a href="{{ route('configurations.index') }}#notifikasi" class="btn btn-outline-secondary">
             <i class="bx bx-cog me-1" aria-hidden="true"></i>Pengaturan
         </a>
+        @endcan
+        @can('notifications.manage')
         <form action="{{ route('notifications.dispatch') }}" method="POST" class="d-inline">
             @csrf
             <button type="submit" class="btn btn-primary" @disabled($statusCounts['pending'] === 0)>
@@ -18,6 +21,7 @@
                 @endif
             </button>
         </form>
+        @endcan
     </x-slot:actions>
 </x-page-header>
 
@@ -145,6 +149,7 @@
                     @endif
                 </td>
                 <td class="text-end">
+                    @can('notifications.manage')
                     @if($log->canResend())
                         <form action="{{ route('notifications.resend', $log) }}" method="POST" class="d-inline">
                             @csrf
@@ -153,6 +158,7 @@
                             </button>
                         </form>
                     @endif
+                    @endcan
                 </td>
             </tr>
         @empty
@@ -170,6 +176,7 @@
 </div>
 
 {{-- Pesan uji untuk memastikan provider berjalan --}}
+@can('notifications.manage')
 <x-card title="Kirim Pesan Uji" subtitle="Pastikan nomor/bot sudah benar sebelum notifikasi diaktifkan." class="mt-4">
     <form action="{{ route('notifications.test') }}" method="POST" novalidate>
         @csrf
@@ -192,5 +199,6 @@
         </div>
     </form>
 </x-card>
+@endcan
 
 @endsection

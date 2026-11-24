@@ -106,6 +106,8 @@ class BillingNotifier
 
         $template = $billing->isOverdue() ? 'overdue_reminder' : 'due_reminder';
 
+        app(\App\Services\Audit\AuditLogger::class)->record('notification.reminder', 'notifications', $billing, null, null, $billing->invoice_number, ['recipient' => $phone, 'template' => $template]);
+
         return $this->notifications->queue(
             NotificationLog::CHANNEL_WHATSAPP,
             'manual_reminder',

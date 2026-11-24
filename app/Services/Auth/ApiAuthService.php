@@ -3,6 +3,9 @@
 namespace App\Services\Auth;
 
 use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -16,6 +19,9 @@ use Illuminate\Validation\ValidationException;
  * - Web  : attempt() → login session Laravel (perilaku lama, tidak berubah).
  * - API  : authenticate() → mengembalikan token Gudang untuk frontend,
  *          userFromToken() → validasi token Gudang pada setiap request.
+ *
+ * Gudang tidak dapat dihubungi (timeout / koneksi / 5xx) →
+ * GudangUnavailableException, bukan "password salah" atau error 500.
  */
 class ApiAuthService
 {
@@ -31,6 +37,8 @@ class ApiAuthService
 
     /**
      * Login web (session). Perilaku sama seperti sebelumnya.
+     *
+     * @throws GudangUnavailableException
      */
     public function attempt(string $email, string $password): bool
     {
@@ -44,6 +52,7 @@ class ApiAuthService
 
         session([
             'api_token' => $result['token'],
+            'gudang_checked_at' => now()->timestamp,
         ]);
 
         return true;
@@ -52,16 +61,17 @@ class ApiAuthService
     /**
      * Login ke Gudang + sinkronisasi user lokal, tanpa session.
      *
-     * @return array{user: User, token: string}|null
+     * @return array{user: User, token: string}|null null = kredensial ditolak
+     *
+     * @throws GudangUnavailableException
      */
     public function authenticate(string $email, string $password): ?array
     {
-        $response = Http::acceptJson()
-            ->post($this->baseUrl.'/api/auth/login', [
-                'email' => $email,
-                'password' => $password,
-                'application' => 'billing',
-            ]);
+        $response = $this->send(fn (PendingRequest $http) => $http->post($this->baseUrl.'/api/auth/login', [
+            'email' => $email,
+            'password' => $password,
+            'application' => 'billing',
+        ]));
 
         if (! $response->successful()) {
             return null;
@@ -80,6 +90,9 @@ class ApiAuthService
     /**
      * Validasi token Gudang (Bearer) dan kembalikan user lokal.
      * Hasil validasi di-cache singkat agar tidak memanggil Gudang di setiap request.
+     * Saat cache diperbarui, role & status lokal ikut disegarkan dari Gudang.
+     *
+     * @throws GudangUnavailableException
      */
     public function userFromToken(string $token): ?User
     {
@@ -91,9 +104,9 @@ class ApiAuthService
             $this->tokenCacheKey($token),
             self::TOKEN_CACHE_TTL,
             function () use ($token) {
-                $response = Http::acceptJson()
+                $response = $this->send(fn (PendingRequest $http) => $http
                     ->withToken($token)
-                    ->get($this->baseUrl.'/api/auth/me');
+                    ->get($this->baseUrl.'/api/auth/me'));
 
                 if (! $response->successful()) {
                     return false;
@@ -107,6 +120,8 @@ class ApiAuthService
                 ) {
                     return false;
                 }
+
+                $this->refreshAccess($userApi);
 
                 return (int) $userApi['id'];
             }
@@ -126,12 +141,11 @@ class ApiAuthService
     {
         Cache::forget($this->tokenCacheKey($token));
 
-        // Ditolak permanen di sisi billing, walaupun pencabutan di Gudang gagal.
-        Cache::forever($this->revokedCacheKey($token), true);
+        // Ditolak di sisi billing walaupun pencabutan di Gudang gagal. Dibatasi
+        // waktu agar daftar token dicabut tidak tumbuh tanpa batas.
+        Cache::put($this->revokedCacheKey($token), true, $this->revokedTtl());
 
-        Http::acceptJson()
-            ->withToken($token)
-            ->post($this->baseUrl.'/api/auth/logout');
+        rescue(fn () => $this->http()->withToken($token)->post($this->baseUrl.'/api/auth/logout'), report: false);
     }
 
     /**
@@ -145,7 +159,7 @@ class ApiAuthService
      * @return string token Gudang yang baru
      *
      * @throws ValidationException password lama salah / ditolak Gudang
-     * @throws GudangRequestException Gudang gagal menyimpan password baru
+     * @throws GudangRequestException Gudang gagal menyimpan password baru / tidak dapat dihubungi
      */
     public function changePassword(
         User $user,
@@ -167,12 +181,16 @@ class ApiAuthService
             $this->forgetTokenLocally($oldToken);
         }
 
-        $response = Http::acceptJson()
-            ->withToken($result['token'])
-            ->put($this->baseUrl.'/api/user/update', [
-                'password' => $newPassword,
-                'password_confirmation' => $newPassword,
-            ]);
+        try {
+            $response = $this->http()
+                ->withToken($result['token'])
+                ->put($this->baseUrl.'/api/user/update', [
+                    'password' => $newPassword,
+                    'password_confirmation' => $newPassword,
+                ]);
+        } catch (ConnectionException) {
+            throw new GudangRequestException('Gudang tidak dapat dihubungi.', $result['token']);
+        }
 
         if ($response->status() === 422) {
             throw ValidationException::withMessages([
@@ -202,7 +220,7 @@ class ApiAuthService
 
     public function me()
     {
-        return Http::acceptJson()
+        return $this->http()
             ->withToken(Session::get('api_token'))
             ->get($this->baseUrl.'/api/auth/me');
     }
@@ -210,11 +228,11 @@ class ApiAuthService
     public function logout()
     {
         if (Session::has('api_token')) {
+            $token = (string) Session::get('api_token');
 
-            Http::acceptJson()
-                ->withToken(Session::get('api_token'))
-                ->post($this->baseUrl.'/api/auth/logout');
+            rescue(fn () => $this->http()->withToken($token)->post($this->baseUrl.'/api/auth/logout'), report: false);
 
+            Cache::forget($this->tokenCacheKey($token));
             Session::forget('api_token');
         }
 
@@ -223,24 +241,77 @@ class ApiAuthService
 
     protected function syncUser(array $userApi): User
     {
-        return User::updateOrCreate(
-            [
-                'master_user_id' => $userApi['id'],
-            ],
-            [
-                'name'          => $userApi['name'],
-                'email'         => $userApi['email'],
-                'password'      => bcrypt(Str::random(32)),
-                'role'          => $userApi['role'],
-                'status'        => $userApi['status'],
-                'photo'         => $userApi['photo'],
-                'nohp'          => $userApi['nohp'],
-                'id_telegram'   => $userApi['id_telegram'],
-                'alamat'        => $userApi['alamat'] ?? null,
-                'tanggal_lahir' => $userApi['tanggal_lahir'] ?? null,
-                'last_sync_at'  => now(),
-            ]
-        );
+        $user = User::firstOrNew(['master_user_id' => $userApi['id']]);
+
+        $user->fill([
+            'name' => $userApi['name'],
+            'email' => $userApi['email'],
+            'role' => $userApi['role'] ?? $user->role ?? 'staff',
+            'status' => $userApi['status'] ?? $user->status ?? 'aktif',
+            'photo' => $userApi['photo'] ?? null,
+            'nohp' => $userApi['nohp'] ?? null,
+            'id_telegram' => $userApi['id_telegram'] ?? null,
+            'alamat' => $userApi['alamat'] ?? null,
+            'tanggal_lahir' => $userApi['tanggal_lahir'] ?? null,
+            'last_sync_at' => now(),
+        ]);
+
+        // Password lokal tidak dipakai (login selalu lewat Gudang).
+        if (! $user->exists) {
+            $user->password = Str::random(40);
+        }
+
+        $user->save();
+
+        return $user;
+    }
+
+    /** Segarkan role & status Gudang (tanpa membuat user baru). */
+    protected function refreshAccess(array $userApi): void
+    {
+        $changes = array_filter([
+            'role' => $userApi['role'] ?? null,
+            'status' => $userApi['status'] ?? null,
+        ], fn ($value) => $value !== null);
+
+        if ($changes === []) {
+            return;
+        }
+
+        User::where('master_user_id', $userApi['id'])
+            ->update($changes + ['last_sync_at' => now()]);
+    }
+
+    protected function http(): PendingRequest
+    {
+        return Http::acceptJson()
+            ->connectTimeout((int) config('services.gudang.connect_timeout', 5))
+            ->timeout((int) config('services.gudang.timeout', 10));
+    }
+
+    /**
+     * Kirim request ke Gudang; koneksi gagal / 5xx → GudangUnavailableException.
+     *
+     * @param  callable(PendingRequest): Response  $request
+     */
+    protected function send(callable $request): Response
+    {
+        try {
+            $response = $request($this->http());
+        } catch (ConnectionException) {
+            throw new GudangUnavailableException;
+        }
+
+        if ($response->serverError()) {
+            throw new GudangUnavailableException;
+        }
+
+        return $response;
+    }
+
+    protected function revokedTtl(): \DateTimeInterface
+    {
+        return now()->addDays((int) config('services.gudang.revoked_token_ttl_days', 30));
     }
 
     protected function tokenCacheKey(string $token): string

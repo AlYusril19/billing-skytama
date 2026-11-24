@@ -9,9 +9,11 @@
         <a href="{{ route('customers.show', $customer) }}" class="btn btn-outline-secondary">
             <i class="bx bx-arrow-back me-1" aria-hidden="true"></i>Detail Customer
         </a>
+        @can('services.create')
         <a href="{{ route('customers.services.create', $customer) }}" class="btn btn-primary">
             <i class="bx bx-plus me-1" aria-hidden="true"></i>Tambah Layanan
         </a>
+        @endcan
     </x-slot:actions>
 </x-page-header>
 
@@ -50,13 +52,17 @@
                 </td>
                 <td>
                     <x-button.action class="justify-content-end" aria-label="Aksi untuk layanan {{ $service->service_number }}">
+                        @can('services.update')
                         <x-button.icon :href="route('customers.services.edit', [$customer, $service])" icon="bx-edit" label="Edit" variant="warning" />
+                        @endcan
+                        @can('services.delete')
                         <form action="{{ route('customers.services.destroy', [$customer, $service]) }}" method="POST" class="d-inline"
                               onsubmit="return confirm('Hapus layanan {{ $service->service_number }}? Gunakan status &quot;Diputus&quot; bila hanya ingin menghentikan layanan.')">
                             @csrf
                             @method('DELETE')
                             <x-button.icon type="submit" icon="bx-trash" label="Hapus" variant="danger" />
                         </form>
+                        @endcan
                     </x-button.action>
                 </td>
             </tr>

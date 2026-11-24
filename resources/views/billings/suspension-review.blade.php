@@ -7,9 +7,11 @@
 <x-page-header title="Review Suspend"
                subtitle="Layanan aktif dengan tagihan lewat jatuh tempo ≥ {{ $suspendAfterDays }} hari dan tanpa toleransi aktif">
     <x-slot:actions>
+        @can('configurations.manage')
         <a href="{{ route('configurations.index') }}" class="btn btn-outline-secondary">
             <i class="bx bx-cog me-1" aria-hidden="true"></i>Atur Batas Hari
         </a>
+        @endcan
     </x-slot:actions>
 </x-page-header>
 

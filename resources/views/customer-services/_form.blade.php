@@ -49,9 +49,11 @@
             @endforeach
         </x-form.select>
 
+        @can('customers.create')
         <p class="form-text mb-0">
             Pelanggan belum terdaftar? <a href="{{ route('customers.create') }}">Tambah customer baru</a> terlebih dahulu.
         </p>
+        @endcan
     @endif
 </x-card>
 

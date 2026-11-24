@@ -6,9 +6,11 @@
                 <i class="bx bx-user me-1" aria-hidden="true"></i>Detail Pelanggan
             </a>
         @else
+            @can('customers.archive')
             <a href="{{ route('customers.archived') }}" class="btn btn-outline-secondary">
                 <i class="bx bx-archive me-1" aria-hidden="true"></i>Arsip Customer
             </a>
+            @endcan
         @endunless
         <button type="button" class="btn btn-outline-secondary" onclick="window.print()">
             <i class="bx bx-printer me-1" aria-hidden="true"></i>Cetak

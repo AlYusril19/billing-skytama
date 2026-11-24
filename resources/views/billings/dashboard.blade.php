@@ -80,10 +80,12 @@
                     <span><i class="bx bx-wifi me-2 text-primary" aria-hidden="true"></i>Layanan aktif</span>
                     <a href="{{ route('services.index', ['status' => 'active']) }}" class="fw-semibold">{{ number_format($activeServices, 0, ',', '.') }}</a>
                 </li>
+                @can('billings.suspension')
                 <li class="d-flex justify-content-between align-items-center pt-2">
                     <span><i class="bx bx-block me-2 text-danger" aria-hidden="true"></i>Kandidat suspend</span>
                     <a href="{{ route('billings.suspension-review') }}" class="fw-semibold">{{ number_format($suspensionCandidates, 0, ',', '.') }}</a>
                 </li>
+                @endcan
             </ul>
         </x-card>
     </div>
@@ -92,7 +94,9 @@
         <x-card class="h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h2 class="h5 mb-0">Pembayaran Terbaru</h2>
+                @can('reports.view')
                 <a href="{{ route('payments.report') }}" class="btn btn-sm btn-outline-primary">Laporan Pembayaran</a>
+                @endcan
             </div>
 
             @if($recentPayments->isEmpty())

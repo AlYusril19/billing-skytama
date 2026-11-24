@@ -101,6 +101,7 @@ class AuthApiTest extends TestCase
     {
         $this->fakeGudang();
         $this->postJson('/api/v1/auth/login', ['email' => 'admin@skytama.test', 'password' => 'benar']);
+        User::where('master_user_id', 501)->firstOrFail()->assignRole('operator');
 
         $this->withToken(self::TOKEN)->getJson('/api/v1/auth/me')
             ->assertOk()
@@ -130,7 +131,7 @@ class AuthApiTest extends TestCase
     public function test_user_inactive_in_gudang_is_rejected(): void
     {
         $this->fakeGudang(meStatus: 'nonaktif');
-        User::factory()->create(['master_user_id' => 501]);
+        User::factory()->withBillingRole('operator')->create(['master_user_id' => 501]);
 
         $this->withToken(self::TOKEN)->getJson('/api/v1/auth/me')
             ->assertUnauthorized();
@@ -139,7 +140,7 @@ class AuthApiTest extends TestCase
     public function test_token_validation_is_cached(): void
     {
         $this->fakeGudang();
-        User::factory()->create(['master_user_id' => 501]);
+        User::factory()->withBillingRole('operator')->create(['master_user_id' => 501]);
 
         $this->withToken(self::TOKEN)->getJson('/api/v1/customers')->assertOk();
         $this->withToken(self::TOKEN)->getJson('/api/v1/customers')->assertOk();
@@ -151,7 +152,7 @@ class AuthApiTest extends TestCase
     {
         $this->fakeGudang();
         Http::fake([self::GUDANG.'/api/auth/logout' => Http::response([], 500)]);
-        User::factory()->create(['master_user_id' => 501]);
+        User::factory()->withBillingRole('operator')->create(['master_user_id' => 501]);
 
         $this->withToken(self::TOKEN)->postJson('/api/v1/auth/logout')
             ->assertOk();
@@ -167,5 +168,37 @@ class AuthApiTest extends TestCase
         $this->withHeaders(['X-API-Key' => 'server-key'])
             ->getJson('/api/v1/auth/me')
             ->assertForbidden();
+    }
+    public function test_gudang_unavailable_returns_503_not_500(): void
+    {
+        Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('timeout'));
+
+        $this->postJson('/api/v1/auth/login', ['email' => 'admin@skytama.test', 'password' => 'benar'])
+            ->assertStatus(503);
+
+        $this->withToken(self::TOKEN)->getJson('/api/v1/customers')
+            ->assertStatus(503);
+    }
+
+    public function test_me_returns_billing_roles_and_permissions(): void
+    {
+        $this->fakeGudang();
+        User::factory()->withBillingRole('operator')->create(['master_user_id' => 501]);
+
+        $this->withToken(self::TOKEN)->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.billing_roles', ['operator'])
+            ->assertJsonPath('data.is_superadmin', false)
+            ->assertJsonFragment(['payments.create']);
+    }
+
+    public function test_role_change_in_gudang_is_picked_up_on_token_revalidation(): void
+    {
+        $this->fakeGudang();
+        $this->gudangUser['role'] = 'superadmin';
+        $user = User::factory()->withoutAccess()->create(['master_user_id' => 501]);
+
+        $this->withToken(self::TOKEN)->getJson('/api/v1/roles')->assertOk();
+        $this->assertSame('superadmin', $user->fresh()->role);
     }
 }

@@ -6,9 +6,11 @@
 
 <x-page-header title="Layanan Pelanggan" subtitle="Semua layanan internet milik pelanggan">
     <x-slot:actions>
+        @can('services.create')
         <a href="{{ route('services.create') }}" class="btn btn-primary">
             <i class="bx bx-plus me-1" aria-hidden="true"></i>Tambah Layanan
         </a>
+        @endcan
     </x-slot:actions>
 </x-page-header>
 
@@ -65,7 +67,9 @@
                 <td>
                     <x-button.action class="justify-content-end" aria-label="Aksi untuk layanan {{ $service->service_number }}">
                         <x-button.icon :href="route('customers.show', $service->customer)" icon="bx-user" label="Lihat pelanggan" variant="primary" />
+                        @can('services.update')
                         <x-button.icon :href="route('customers.services.edit', [$service->customer, $service])" icon="bx-edit" label="Edit layanan" variant="warning" />
+                        @endcan
                     </x-button.action>
                 </td>
             </tr>

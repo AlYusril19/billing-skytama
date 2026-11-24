@@ -69,9 +69,11 @@
                 <td>
                     <x-status-badge type="billing" :status="$billing->status" :overdue="$billing->isOverdue()" />
                     @if($billing->status === 'unpaid')
+                        @can('payments.create')
                         <a href="{{ route('billings.payments.create', $billing) }}" class="d-block small mt-1 d-print-none">
                             Bayar<span class="visually-hidden"> {{ $billing->invoice_number }}</span>
                         </a>
+                        @endcan
                     @endif
                 </td>
             </tr>

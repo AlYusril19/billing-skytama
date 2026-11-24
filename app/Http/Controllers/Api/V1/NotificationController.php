@@ -45,6 +45,7 @@ class NotificationController extends Controller
             return response()->json(['message' => 'Pesan ini sudah terkirim atau sedang diproses.'], 409);
         }
 
+        app(\App\Services\Audit\AuditLogger::class)->record('notification.resend', 'notifications', $notification, null, null, $notification->recipient, ['type' => $notification->type, 'previous_status' => $notification->status]);
         $sent = $this->notifications->send($notification);
 
         return response()->json([

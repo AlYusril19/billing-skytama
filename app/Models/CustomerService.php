@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\HasAuditUsers;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CustomerService extends Model
 {
-    use HasAuditUsers, SoftDeletes;
+    use Auditable, HasAuditUsers, SoftDeletes;
+
+    public const AUDIT_MODULE = 'services';
 
     protected $fillable = [
         'customer_id',

@@ -20,7 +20,8 @@ class BillingApiTest extends TestCase
     {
         parent::setUp();
 
-        config(['services.billing_api.key' => 'test-key']);
+        // Integrasi yang menulis data harus diberi izin eksplisit (Phase 10).
+        config(['services.billing_api.key' => 'test-key', 'services.billing_api.permissions' => 'customers.view,customers.create,customers.update,billing-periods.view,billing-periods.manage,billings.view,payments.create,notifications.view,notifications.remind,notifications.manage']);
         $this->seed(ConfigurationSeeder::class);
     }
 

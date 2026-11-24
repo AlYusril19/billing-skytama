@@ -4,20 +4,22 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Services\Audit\AuditLogger;
+use App\Services\Auth\ApiAuthService;
+use App\Services\Auth\GudangUnavailableException;
+use App\Services\Auth\LoginRateLimiter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
-use App\Services\Auth\ApiAuthService;
 
 class AuthenticatedSessionController extends Controller
 {
-    protected ApiAuthService $api;
+    public function __construct(
+        protected ApiAuthService $api,
+        protected LoginRateLimiter $limiter,
+        protected AuditLogger $audit,
+    ) {}
 
-    public function __construct(ApiAuthService $api)
-    {
-        $this->api = $api;
-    }
     /**
      * Display the login view.
      */
@@ -27,21 +29,38 @@ class AuthenticatedSessionController extends Controller
     }
 
     /**
-     * Handle an incoming authentication request.
+     * Login lewat akun Gudang.
      */
     public function store(LoginRequest $request): RedirectResponse
     {
-        if (!$this->api->attempt(
-            $request->email,
-            $request->password
-        )) {
+        $email = (string) $request->email;
 
-            return back()->withErrors([
+        if ($this->limiter->tooManyAttempts($email, $request->ip())) {
+            return back()->withInput($request->only('email'))->withErrors([
+                'email' => $this->limiter->message($email, $request->ip()),
+            ]);
+        }
+
+        try {
+            $authenticated = $this->api->attempt($email, $request->password);
+        } catch (GudangUnavailableException) {
+            return back()->withInput($request->only('email'))->withErrors([
+                'email' => 'Server Gudang tidak dapat dihubungi. Coba lagi beberapa saat lagi.',
+            ]);
+        }
+
+        if (! $authenticated) {
+            $this->limiter->hit($email, $request->ip());
+            $this->audit->record('auth.failed', 'auth', meta: ['email' => $email, 'channel' => 'web']);
+
+            return back()->withInput($request->only('email'))->withErrors([
                 'email' => 'Email atau password salah.',
             ]);
         }
 
+        $this->limiter->clear($email, $request->ip());
         $request->session()->regenerate();
+        $this->audit->record('auth.login', 'auth', $request->user(), meta: ['channel' => 'web']);
 
         return redirect()->intended(route('dashboard'));
     }
@@ -51,6 +70,10 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        if ($request->user()) {
+            $this->audit->record('auth.logout', 'auth', $request->user(), meta: ['channel' => 'web']);
+        }
+
         $this->api->logout();
 
         $request->session()->invalidate();

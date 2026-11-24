@@ -38,6 +38,13 @@ return [
     // start konfig by develop
     'gudang' => [
         'url' => env('APP_URL_API'),
+        // Batas waktu request ke Gudang (detik). Gudang mati → pesan jelas, bukan menggantung.
+        'connect_timeout' => (int) env('GUDANG_CONNECT_TIMEOUT', 5),
+        'timeout' => (int) env('GUDANG_TIMEOUT', 10),
+        // Lama token yang di-logout tetap ditolak di sisi billing (hari).
+        'revoked_token_ttl_days' => (int) env('GUDANG_REVOKED_TOKEN_TTL_DAYS', 30),
+        // Interval cek ulang session web ke Gudang (detik): user nonaktif → logout.
+        'session_check_interval' => (int) env('GUDANG_SESSION_CHECK_INTERVAL', 300),
     ],
 
     /*
@@ -62,6 +69,8 @@ return [
 
     'billing_api' => [
         'key' => env('BILLING_API_KEY'),
+        // Hak akses API key (Phase 10), dipisah koma. Kosong = hanya baca (semua *.view).
+        'permissions' => env('BILLING_API_PERMISSIONS'),
     ],
 
 ];

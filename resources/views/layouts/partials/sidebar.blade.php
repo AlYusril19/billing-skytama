@@ -72,27 +72,50 @@
         ['label' => 'Dashboard', 'icon' => 'bx-home-circle', 'route' => 'billings.dashboard', 'active' => 'billings.dashboard'],
 
         ['header' => 'Pelanggan'],
-        ['label' => 'Customer', 'icon' => 'bx-user', 'route' => 'customers.index', 'active' => ['customers.index', 'customers.create', 'customers.edit', 'customers.show', 'customers.services.*', 'customers.billing-history', 'customers.outstanding']],
-        ['label' => 'Layanan Pelanggan', 'icon' => 'bx-wifi', 'route' => 'services.index', 'active' => 'services.*'],
-        ['label' => 'Arsip Customer', 'icon' => 'bx-archive', 'route' => 'customers.archived', 'active' => 'customers.archived'],
+        ['label' => 'Customer', 'icon' => 'bx-user', 'can' => 'customers.view', 'route' => 'customers.index', 'active' => ['customers.index', 'customers.create', 'customers.edit', 'customers.show', 'customers.services.*', 'customers.billing-history', 'customers.outstanding']],
+        ['label' => 'Layanan Pelanggan', 'icon' => 'bx-wifi', 'can' => 'services.view', 'route' => 'services.index', 'active' => 'services.*'],
+        ['label' => 'Arsip Customer', 'icon' => 'bx-archive', 'can' => 'customers.archive', 'route' => 'customers.archived', 'active' => 'customers.archived'],
 
         ['header' => 'Penagihan'],
-        ['label' => 'Periode & Generate', 'icon' => 'bx-calendar', 'route' => 'billing-periods.index', 'active' => 'billing-periods.*'],
-        ['label' => 'Daftar Billing', 'icon' => 'bx-receipt', 'route' => 'billings.index', 'active' => ['billings.index', 'billings.show', 'billings.invoice', 'billings.payments.*']],
-        ['label' => 'Piutang', 'icon' => 'bx-wallet', 'route' => 'billings.receivables', 'active' => 'billings.receivables'],
-        ['label' => 'Umur Piutang', 'icon' => 'bx-time-five', 'route' => 'billings.receivable-aging', 'active' => 'billings.receivable-aging'],
-        ['label' => 'Review Suspend', 'icon' => 'bx-block', 'route' => 'billings.suspension-review', 'active' => 'billings.suspension-review*'],
-        ['label' => 'Notifikasi', 'icon' => 'bx-bell', 'route' => 'notifications.index', 'active' => 'notifications.*'],
+        ['label' => 'Periode & Generate', 'icon' => 'bx-calendar', 'can' => 'billing-periods.view|billing-periods.manage', 'route' => 'billing-periods.index', 'active' => 'billing-periods.*'],
+        ['label' => 'Daftar Billing', 'icon' => 'bx-receipt', 'can' => 'billings.view', 'route' => 'billings.index', 'active' => ['billings.index', 'billings.show', 'billings.invoice', 'billings.payments.*']],
+        ['label' => 'Piutang', 'icon' => 'bx-wallet', 'can' => 'reports.view', 'route' => 'billings.receivables', 'active' => 'billings.receivables'],
+        ['label' => 'Umur Piutang', 'icon' => 'bx-time-five', 'can' => 'reports.view', 'route' => 'billings.receivable-aging', 'active' => 'billings.receivable-aging'],
+        ['label' => 'Review Suspend', 'icon' => 'bx-block', 'can' => 'billings.suspension', 'route' => 'billings.suspension-review', 'active' => 'billings.suspension-review*'],
+        ['label' => 'Notifikasi', 'icon' => 'bx-bell', 'can' => 'notifications.view', 'route' => 'notifications.index', 'active' => 'notifications.*'],
 
         ['header' => 'Laporan'],
-        ['label' => 'Laporan Billing', 'icon' => 'bx-bar-chart-alt-2', 'route' => 'billings.report', 'active' => 'billings.report'],
-        ['label' => 'Laporan Pembayaran', 'icon' => 'bx-money', 'route' => 'payments.report', 'active' => 'payments.report'],
+        ['label' => 'Laporan Billing', 'icon' => 'bx-bar-chart-alt-2', 'can' => 'reports.view', 'route' => 'billings.report', 'active' => 'billings.report'],
+        ['label' => 'Laporan Pembayaran', 'icon' => 'bx-money', 'can' => 'reports.view', 'route' => 'payments.report', 'active' => 'payments.report'],
 
         ['header' => 'Master Data'],
-        ['label' => 'Katalog Layanan', 'icon' => 'bx-category', 'route' => 'service-catalogs.index', 'active' => 'service-catalogs.*'],
-        ['label' => 'Paket Layanan', 'icon' => 'bx-package', 'route' => 'service-packages.index', 'active' => 'service-packages.*'],
-        ['label' => 'Konfigurasi', 'icon' => 'bx-cog', 'route' => 'configurations.index', 'active' => 'configurations.*'],
+        ['label' => 'Katalog Layanan', 'icon' => 'bx-category', 'can' => 'catalog.view|catalog.manage', 'route' => 'service-catalogs.index', 'active' => 'service-catalogs.*'],
+        ['label' => 'Paket Layanan', 'icon' => 'bx-package', 'can' => 'catalog.view|catalog.manage', 'route' => 'service-packages.index', 'active' => 'service-packages.*'],
+        ['label' => 'Konfigurasi', 'icon' => 'bx-cog', 'can' => 'configurations.manage', 'route' => 'configurations.index', 'active' => 'configurations.*'],
+
+        ['header' => 'Hak Akses & Audit'],
+        ['label' => 'Role & Permission', 'icon' => 'bx-shield-quarter', 'can' => 'access.roles', 'route' => 'roles.index', 'active' => 'roles.*'],
+        ['label' => 'Akses User', 'icon' => 'bx-user-check', 'can' => 'access.users', 'route' => 'users.index', 'active' => ['users.*']],
+        ['label' => 'Riwayat Aktivitas', 'icon' => 'bx-history', 'can' => 'audit.view', 'route' => 'audit-logs.index', 'active' => ['audit-logs.index', 'audit-logs.show']],
+        ['label' => 'Riwayat Login', 'icon' => 'bx-log-in-circle', 'can' => 'audit.view', 'route' => 'audit-logs.logins', 'active' => 'audit-logs.logins'],
       ];
+
+      // Phase 10: tampilkan hanya menu yang boleh diakses; header tanpa
+      // item yang terlihat ikut disembunyikan.
+      $authUser = auth()->user();
+      $visible = [];
+      foreach ($menu as $item) {
+          if (isset($item['header'])) {
+              $visible[] = $item;
+              continue;
+          }
+          if (! isset($item['can']) || ($authUser && $authUser->canAny(explode('|', $item['can'])))) {
+              $visible[] = $item;
+          }
+      }
+      $menu = array_values(array_filter($visible, function ($item, $index) use ($visible) {
+          return ! isset($item['header']) || (isset($visible[$index + 1]) && ! isset($visible[$index + 1]['header']));
+      }, ARRAY_FILTER_USE_BOTH));
     @endphp
 
     @foreach($menu as $item)

@@ -6,12 +6,16 @@
 
 <x-page-header title="Customer" subtitle="Kelola data customer, layanan, dan tagihannya">
     <x-slot:actions>
+        @can('customers.archive')
         <a href="{{ route('customers.archived') }}" class="btn btn-outline-secondary">
             <i class="bx bx-archive me-1" aria-hidden="true"></i>Arsip
         </a>
+        @endcan
+        @can('customers.create')
         <a href="{{ route('customers.create') }}" class="btn btn-primary">
             <i class="bx bx-plus me-1" aria-hidden="true"></i>Tambah Customer
         </a>
+        @endcan
     </x-slot:actions>
 </x-page-header>
 
@@ -74,16 +78,24 @@
                 <td>
                     <x-button.action class="justify-content-end" aria-label="Aksi untuk {{ $customer->name }}">
                         <x-button.icon :href="route('customers.show', $customer)" icon="bx-show" label="Detail" variant="primary" />
+                        @can('services.create')
                         <x-button.icon :href="route('customers.services.create', $customer)" icon="bx-plus-circle" label="Tambah layanan" variant="success" />
+                        @endcan
+                        @can('services.view')
                         <x-button.icon :href="route('customers.services.index', $customer)" icon="bx-wifi" label="Daftar layanan" variant="info" />
+                        @endcan
                         <x-button.icon :href="route('customers.billing-history', $customer)" icon="bx-receipt" label="Riwayat tagihan" variant="secondary" />
+                        @can('customers.update')
                         <x-button.icon :href="route('customers.edit', $customer)" icon="bx-edit" label="Edit" variant="warning" />
+                        @endcan
+                        @can('customers.archive')
                         <form action="{{ route('customers.destroy', $customer) }}" method="POST" class="d-inline"
                               onsubmit="return confirm('Arsipkan {{ addslashes($customer->name) }}?\n\nSemua layanannya akan diputus. Histori tagihan tetap tersimpan dan customer bisa dipulihkan dari menu Arsip.')">
                             @csrf
                             @method('DELETE')
                             <x-button.icon type="submit" icon="bx-archive" label="Arsipkan" variant="danger" />
                         </form>
+                        @endcan
                     </x-button.action>
                 </td>
             </tr>
