@@ -4,59 +4,55 @@
     'options' => [],
     'selected' => '',
     'placeholder' => '-- Pilih --',
+    'required' => false,
+    'help' => null,
 ])
+
+@php($id = $attributes->get('id', str_replace(['[', ']'], ['_', ''], $name)))
+@php($dot = trim(str_replace(['[', ']'], ['.', ''], $name), '.'))
+@php($hasError = $errors->has($dot))
 
 <div class="mb-3">
 
-    <label
-        for="{{ $name }}"
-        class="form-label">
-
+    <label for="{{ $id }}" class="form-label">
         {{ $label }}
-
+        @if($required)
+            <span class="text-danger" aria-hidden="true">*</span>
+        @endif
     </label>
 
     <select
-        id="{{ $name }}"
+        id="{{ $id }}"
         name="{{ $name }}"
-        {{ $attributes->merge([
-            'class' => 'form-select '.($errors->has($name) ? 'is-invalid' : '')
+        @if($required) required aria-required="true" @endif
+        @if($hasError) aria-invalid="true" @endif
+        @if($hasError || $help) aria-describedby="{{ $hasError ? $id.'-error' : $id.'-help' }}" @endif
+        {{ $attributes->except('id')->merge([
+            'class' => 'form-select'.($hasError ? ' is-invalid' : ''),
         ]) }}>
 
         @if ($slot->isNotEmpty())
-
             {{ $slot }}
-
         @else
-
-            <option value="">
-                {{ $placeholder }}
-            </option>
+            @if($placeholder)
+                <option value="">{{ $placeholder }}</option>
+            @endif
 
             @foreach($options as $value => $text)
-
-                <option
-                    value="{{ $value }}"
-                    @selected(old($name, $selected) == $value)>
-
+                <option value="{{ $value }}" @selected((string) old($dot, $selected) === (string) $value)>
                     {{ $text }}
-
                 </option>
-
             @endforeach
-
         @endif
 
     </select>
 
-    @error($name)
+    @if($help && ! $hasError)
+        <div id="{{ $id }}-help" class="form-text">{{ $help }}</div>
+    @endif
 
-        <div class="invalid-feedback">
-
-            {{ $message }}
-
-        </div>
-
+    @error($dot)
+        <div id="{{ $id }}-error" class="invalid-feedback">{{ $message }}</div>
     @enderror
 
 </div>

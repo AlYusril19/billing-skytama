@@ -271,7 +271,7 @@
                             );
 
                             $overdue =
-                                $billing->due_date->isPast();
+                                $billing->isOverdue();
 
                         @endphp
 

@@ -3,7 +3,9 @@
 namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
+use App\Models\Customer;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreCustomerRequest extends FormRequest
 {
@@ -44,7 +46,7 @@ class StoreCustomerRequest extends FormRequest
             'installation_location' => ['nullable', 'string'],
             'installation_date' => ['nullable', 'date'],
 
-            'status' => ['required', 'in:prospect,active,inactive'],
+            'status' => ['required', Rule::in(array_keys(Customer::STATUSES))],
 
             'notes' => ['nullable', 'string'],
         ];

@@ -302,7 +302,7 @@
 
                             $isOverdue =
                                 $billing->status === 'unpaid'
-                                && $billing->due_date->isPast();
+                                && $billing->isOverdue();
                         @endphp
 
                         <tr>

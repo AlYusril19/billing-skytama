@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BillingController;
+use App\Http\Controllers\Api\V1\BillingPeriodController;
 use App\Http\Controllers\Api\V1\CustomerController;
+use App\Http\Controllers\Api\V1\PaymentController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -44,6 +47,26 @@ Route::prefix('v1')
 
             Route::match(['put', 'patch'], 'customers/{customer}', [CustomerController::class, 'update'])
                 ->name('customers.update');
+
+            // Periode billing & generate (Phase 7)
+            Route::get('billing-periods', [BillingPeriodController::class, 'index'])
+                ->name('billing-periods.index');
+            Route::post('billing-periods', [BillingPeriodController::class, 'store'])
+                ->name('billing-periods.store');
+            Route::get('billing-periods/{billingPeriod}', [BillingPeriodController::class, 'show'])
+                ->name('billing-periods.show');
+            Route::post('billing-periods/{billingPeriod}/generate', [BillingPeriodController::class, 'generate'])
+                ->name('billing-periods.generate');
+
+            // Billing (tagihan) & pembayaran
+            Route::get('billings', [BillingController::class, 'index'])
+                ->name('billings.index');
+            Route::get('billings/{billing}', [BillingController::class, 'show'])
+                ->name('billings.show');
+            Route::get('billings/{billing}/payments', [PaymentController::class, 'index'])
+                ->name('billings.payments.index');
+            Route::post('billings/{billing}/payments', [PaymentController::class, 'store'])
+                ->name('billings.payments.store');
 
         });
 

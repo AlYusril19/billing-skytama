@@ -32,13 +32,12 @@ Route::middleware('auth')->group(function () {
 });
 // Close Staging
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// Halaman awal & dashboard diarahkan ke dashboard billing.
+Route::redirect('/', '/dashboard');
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', fn () => redirect()->route('billings.dashboard'))
+    ->middleware('auth')
+    ->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     // Arsip customer (didefinisikan sebelum resource agar tidak tertangkap customers/{customer})
@@ -51,10 +50,12 @@ Route::middleware('auth')->group(function () {
     Route::resource('customers', CustomerController::class);
     // Route::resource('customer-services', CustomerServiceController::class);
     Route::resource('customers.services', CustomerServiceController::class)
+        ->except('show')
         ->scoped();
-    Route::resource('service-packages', ServicePackageController::class);
-    Route::resource('service-catalogs', ServiceCatalogController::class);
-    Route::resource('billing-periods', BillingPeriodController::class);
+    Route::resource('service-packages', ServicePackageController::class)->except('show');
+    Route::resource('service-catalogs', ServiceCatalogController::class)->except('show');
+    Route::resource('billing-periods', BillingPeriodController::class)
+        ->only(['index', 'create', 'store']);
     // Route::resource('billings', BillingController::class);
 
     Route::get(

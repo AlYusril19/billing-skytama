@@ -1,8 +1,8 @@
 <!-- Menu -->
 
-<aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
+<aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme" aria-label="Menu utama">
   <div class="app-brand demo">
-    <a href="index.html" class="app-brand-link">
+    <a href="{{ route('dashboard') }}" class="app-brand-link" aria-label="Skytama Billing - ke dashboard">
       <span class="app-brand-logo demo">
         <svg
           width="25"
@@ -58,130 +58,56 @@
           </g>
         </svg>
       </span>
-      <span class="app-brand-text demo menu-text fw-bolder ms-2">Sneat</span>
+      <span class="app-brand-text demo menu-text fw-bolder ms-2 text-capitalize">Skytama</span>
     </a>
-    <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto d-block d-xl-none">
+    <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto d-block d-xl-none" aria-label="Tutup menu">
       <i class="bx bx-chevron-left bx-sm align-middle"></i>
     </a>
   </div>
   <div class="menu-inner-shadow"></div>
   <ul class="menu-inner py-1">
-    <!-- Dashboard -->
-    <li class="menu-item">
-      <a href="#" class="menu-link">
-        <i class="menu-icon tf-icons bx bx-home-circle"></i>
-        <div data-i18n="Analytics">Dashboard</div>
-      </a>
-    </li>
-    <!-- Layanan -->
-    <li class="menu-item {{ request()->routeIs('service*') ? 'active open' : '' }}">
-      <a href="javascript:void(0);" class="menu-link menu-toggle">
-        <i class="menu-icon tf-icons bx bx-layout"></i>
-        <div data-i18n="Layouts">Layanan</div>
-      </a>
-      <ul class="menu-sub">
-        <li class="menu-item {{ request()->routeIs('service-catalogs.*') ? 'active' : '' }}">
-            <a href="{{ route('service-catalogs.index') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-category"></i>
-                <div>Katalog Layanan</div>
-            </a>
-        </li>
-        <li class="menu-item {{ request()->routeIs('service-packages.*') ? 'active' : '' }}">
-            <a
-                href="{{ route('service-packages.index') }}"
-                class="menu-link">
+    @php
+      $menu = [
+        ['header' => 'Ringkasan'],
+        ['label' => 'Dashboard', 'icon' => 'bx-home-circle', 'route' => 'billings.dashboard', 'active' => 'billings.dashboard'],
 
-                <i class="menu-icon tf-icons bx bx-package"></i>
+        ['header' => 'Pelanggan'],
+        ['label' => 'Customer', 'icon' => 'bx-user', 'route' => 'customers.index', 'active' => ['customers.index', 'customers.create', 'customers.edit', 'customers.show', 'customers.services.*', 'customers.billing-history', 'customers.outstanding']],
+        ['label' => 'Arsip Customer', 'icon' => 'bx-archive', 'route' => 'customers.archived', 'active' => 'customers.archived'],
 
-                <div>Paket Layanan</div>
+        ['header' => 'Penagihan'],
+        ['label' => 'Periode & Generate', 'icon' => 'bx-calendar', 'route' => 'billing-periods.index', 'active' => 'billing-periods.*'],
+        ['label' => 'Daftar Billing', 'icon' => 'bx-receipt', 'route' => 'billings.index', 'active' => ['billings.index', 'billings.show', 'billings.invoice', 'billings.payments.*']],
+        ['label' => 'Piutang', 'icon' => 'bx-wallet', 'route' => 'billings.receivables', 'active' => 'billings.receivables'],
+        ['label' => 'Umur Piutang', 'icon' => 'bx-time-five', 'route' => 'billings.receivable-aging', 'active' => 'billings.receivable-aging'],
+        ['label' => 'Review Suspend', 'icon' => 'bx-block', 'route' => 'billings.suspension-review', 'active' => 'billings.suspension-review*'],
 
-            </a>
-        </li>
-      </ul>
-    </li>
+        ['header' => 'Laporan'],
+        ['label' => 'Laporan Billing', 'icon' => 'bx-bar-chart-alt-2', 'route' => 'billings.report', 'active' => 'billings.report'],
+        ['label' => 'Laporan Pembayaran', 'icon' => 'bx-money', 'route' => 'payments.report', 'active' => 'payments.report'],
 
-    {{-- Customers --}}
-    <li class="menu-item {{ request()->routeIs('customers*') ? 'active open' : '' }}">
-      <a href="javascript:void(0);" class="menu-link menu-toggle">
-        <i class="menu-icon tf-icons bx bx-layout"></i>
-        <div data-i18n="Layouts">Customers</div>
-      </a>
-      <ul class="menu-sub">
-        <li class="menu-item {{ request()->routeIs('customers.*') ? 'active' : '' }}">
-            <a href="{{ route('customers.index') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-category"></i>
-                <div>Customers</div>
-            </a>
-        </li>
-      </ul>
-    </li>
+        ['header' => 'Master Data'],
+        ['label' => 'Katalog Layanan', 'icon' => 'bx-category', 'route' => 'service-catalogs.index', 'active' => 'service-catalogs.*'],
+        ['label' => 'Paket Layanan', 'icon' => 'bx-package', 'route' => 'service-packages.index', 'active' => 'service-packages.*'],
+        ['label' => 'Konfigurasi', 'icon' => 'bx-cog', 'route' => 'configurations.index', 'active' => 'configurations.*'],
+      ];
+    @endphp
 
-    {{-- Billings --}}
-    <li class="menu-item {{ request()->routeIs('billing*') ? 'active open' : '' }}">
-      <a href="javascript:void(0);" class="menu-link menu-toggle">
-        <i class="menu-icon tf-icons bx bx-layout"></i>
-        <div data-i18n="Layouts">Billings</div>
-      </a>
-      <ul class="menu-sub">
-        <li class="menu-item {{ request()->routeIs('billing-periods.index') ? 'active' : '' }}">
-            <a href="{{ route('billing-periods.index') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-category"></i>
-                <div>Generated</div>
-            </a>
+    @foreach($menu as $item)
+      @isset($item['header'])
+        <li class="menu-header small text-uppercase">
+          <span class="menu-header-text">{{ $item['header'] }}</span>
         </li>
-        <li class="menu-item {{ request()->routeIs('billings.index') ? 'active' : '' }}">
-            <a href="{{ route('billings.index') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-category"></i>
-                <div>Billings</div>
-            </a>
-        </li>
-        <li class="menu-item {{ request()->routeIs('billings.suspension-review') ? 'active' : '' }}">
-            <a href="{{ route('billings.suspension-review') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-category"></i>
-                <div>Suspensions</div>
-            </a>
-        </li>
-        <li class="menu-item {{ request()->routeIs('billings.dashboard*') ? 'active' : '' }}">
-            <a href="{{ route('billings.dashboard') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-category"></i>
-                <div>Dashboard</div>
-            </a>
-        </li>
-        <li class="menu-item {{ request()->routeIs('billings.report*') ? 'active' : '' }}">
-            <a href="{{ route('billings.report') }}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-category"></i>
-                <div>Report</div>
-            </a>
-        </li>
-      </ul>
-    </li>
-
-    <li class="menu-header small text-uppercase">
-      <span class="menu-header-text">Pages</span>
-    </li>
-    <li class="menu-item">
-      <a href="javascript:void(0);" class="menu-link menu-toggle">
-        <i class="menu-icon tf-icons bx bx-dock-top"></i>
-        <div data-i18n="Account Settings">Account Settings</div>
-      </a>
-      <ul class="menu-sub">
-        <li class="menu-item">
-          <a href="pages-account-settings-account.html" class="menu-link">
-            <div data-i18n="Account">Account</div>
+      @else
+        @php($isActive = request()->routeIs(...(array) $item['active']))
+        <li class="menu-item {{ $isActive ? 'active' : '' }}">
+          <a href="{{ route($item['route']) }}" class="menu-link" @if($isActive) aria-current="page" @endif>
+            <i class="menu-icon tf-icons bx {{ $item['icon'] }}" aria-hidden="true"></i>
+            <div>{{ $item['label'] }}</div>
           </a>
         </li>
-        <li class="menu-item">
-          <a href="pages-account-settings-notifications.html" class="menu-link">
-            <div data-i18n="Notifications">Notifications</div>
-          </a>
-        </li>
-        <li class="menu-item">
-          <a href="pages-account-settings-connections.html" class="menu-link">
-            <div data-i18n="Connections">Connections</div>
-          </a>
-        </li>
-      </ul>
-    </li>
+      @endisset
+    @endforeach
   </ul>
 </aside>
 <!-- / Menu -->

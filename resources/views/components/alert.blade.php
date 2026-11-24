@@ -9,7 +9,7 @@
         <button
             type="button"
             class="btn-close"
-            data-bs-dismiss="alert">
+            data-bs-dismiss="alert" aria-label="Tutup">
         </button>
 
     </div>
@@ -27,7 +27,7 @@
         <button
             type="button"
             class="btn-close"
-            data-bs-dismiss="alert">
+            data-bs-dismiss="alert" aria-label="Tutup">
         </button>
 
     </div>
@@ -45,7 +45,7 @@
         <button
             type="button"
             class="btn-close"
-            data-bs-dismiss="alert">
+            data-bs-dismiss="alert" aria-label="Tutup">
         </button>
 
     </div>
@@ -63,7 +63,7 @@
         <button
             type="button"
             class="btn-close"
-            data-bs-dismiss="alert">
+            data-bs-dismiss="alert" aria-label="Tutup">
         </button>
 
     </div>

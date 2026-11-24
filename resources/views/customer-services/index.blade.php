@@ -1,110 +1,77 @@
 @extends('layouts.app')
 
-@section('title', 'Layanan Pelanggan')
+@section('title', 'Layanan '.$customer->name)
 
 @section('content')
 
-<x-page-header
-    title="Customer Services"
-    subtitle="Kelola seluruh services customer">
-
-    <div class="d-flex justify-content-between align-items-center">
-        <h5 class="mb-0">
-            Layanan Pelanggan
-        </h5>
-        <x-slot:actions>
-            <a href="{{ route('customers.services.create', $customer) }}"
-            class="btn btn-primary">
-                <i class="bx bx-plus"></i>
-                Tambah Layanan
-            </a>
-        </x-slot:actions>
-    </div>
+<x-page-header title="Layanan Customer" subtitle="{{ $customer->customer_code }} — {{ $customer->name }}">
+    <x-slot:actions>
+        <a href="{{ route('customers.show', $customer) }}" class="btn btn-outline-secondary">
+            <i class="bx bx-arrow-back me-1" aria-hidden="true"></i>Detail Customer
+        </a>
+        <a href="{{ route('customers.services.create', $customer) }}" class="btn btn-primary">
+            <i class="bx bx-plus me-1" aria-hidden="true"></i>Tambah Layanan
+        </a>
+    </x-slot:actions>
 </x-page-header>
 
-<x-filter>
-
-    <x-form.search />
-
-</x-filter>
-
 <x-table>
+    <caption class="visually-hidden">Daftar layanan {{ $customer->name }}</caption>
     <thead>
         <tr>
-            <th>No</th>
-            <th>No. Layanan</th>
-            <th>Customer</th>
-            <th>Katalog</th>
-            <th>Paket</th>
-            <th>Harga</th>
-            <th>Status</th>
-            <th width="120">Aksi</th>
+            <th scope="col">No. Layanan</th>
+            <th scope="col">Paket</th>
+            <th scope="col" class="text-end">Harga / bulan</th>
+            <th scope="col">Mulai Ditagih</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-end">Aksi</th>
         </tr>
     </thead>
     <tbody>
         @forelse($services as $service)
             <tr>
-                <td>{{ $loop->iteration }}</td>
+                <td class="fw-semibold">{{ $service->service_number }}</td>
                 <td>
-                    {{ $service->service_number }}
+                    {{ $service->package?->name ?? '-' }}
+                    <small class="text-muted d-block">{{ $service->package?->catalog?->name }}</small>
                 </td>
+                <td class="text-end">Rp {{ number_format((float) $service->monthly_price, 0, ',', '.') }}</td>
                 <td>
-                    {{ $service->customer->name }}
-                </td>
-                <td>
-                    {{ $service->package->catalog->name }}
-                </td>
-                <td>
-                    {{ $service->package->name }}
-                </td>
-                <td>
-                    Rp {{ number_format($service->monthly_price,0,',','.') }}
-                </td>
-                <td>
-                    @if($service->status=='active')
-                        <span class="badge bg-success">
-                            Active
-                        </span>
-                    @elseif($service->status=='pending')
-                        <span class="badge bg-warning">
-                            Pending
-                        </span>
-                    @elseif($service->status=='suspended')
-                        <span class="badge bg-danger">
-                            Suspended
-                        </span>
-                    @else
-                        <span class="badge bg-secondary">
-                            Terminated
-                        </span>
+                    {{ $service->billing_start_date?->format('d/m/Y') ?? '-' }}
+                    @if($service->billing_day)
+                        <small class="text-muted d-block">tagih tgl {{ $service->billing_day }}</small>
                     @endif
                 </td>
                 <td>
-                    <x-button.action>
-                        <x-button.edit
-                            :href="route('customers.services.edit', [$customer, $service])" 
-                        />
-                        <form
-                            action="{{ route('customers.services.destroy',[$customer, $service]) }}"
-                            method="POST"
-                            class="d-inline"
-                            onsubmit="return confirm('Yakin ingin menghapus layanan ini?')"
-                        >
+                    <x-status-badge type="service" :status="$service->status" />
+                    @if($service->suspension_tolerance_until?->isFuture())
+                        <small class="text-muted d-block">toleransi s/d {{ $service->suspension_tolerance_until->format('d/m/Y') }}</small>
+                    @endif
+                </td>
+                <td>
+                    <x-button.action class="justify-content-end" aria-label="Aksi untuk layanan {{ $service->service_number }}">
+                        <x-button.icon :href="route('customers.services.edit', [$customer, $service])" icon="bx-edit" label="Edit" variant="warning" />
+                        <form action="{{ route('customers.services.destroy', [$customer, $service]) }}" method="POST" class="d-inline"
+                              onsubmit="return confirm('Hapus layanan {{ $service->service_number }}? Gunakan status &quot;Diputus&quot; bila hanya ingin menghentikan layanan.')">
                             @csrf
                             @method('DELETE')
-                            <x-button.delete />
+                            <x-button.icon type="submit" icon="bx-trash" label="Hapus" variant="danger" />
                         </form>
                     </x-button.action>
                 </td>
             </tr>
         @empty
             <tr>
-                <td colspan="8" class="text-center">
-                    Belum ada data.
+                <td colspan="6">
+                    <x-empty text="Customer ini belum punya layanan." />
                 </td>
             </tr>
         @endforelse
     </tbody>
 </x-table>
+
+<div class="mt-3">
+    {{ $services->links() }}
+</div>
 
 @endsection

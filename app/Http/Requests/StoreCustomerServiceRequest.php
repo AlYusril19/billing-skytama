@@ -3,7 +3,9 @@
 namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
+use App\Models\CustomerService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreCustomerServiceRequest extends FormRequest
 {
@@ -35,7 +37,7 @@ class StoreCustomerServiceRequest extends FormRequest
 
             'installation_fee' => ['nullable', 'numeric', 'min:0'],
 
-            'status' => ['required', 'string'],
+            'status' => ['required', Rule::in(CustomerService::STATUSES)],
 
             'notes' => ['nullable', 'string'],
         ];

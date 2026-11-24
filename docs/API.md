@@ -131,6 +131,7 @@ Lupa password (reset tanpa login) **tidak tersedia** di billing; dilakukan oleh 
 | 401 | Belum login / token atau API key tidak valid |
 | 403 | Tidak diizinkan |
 | 404 | Data tidak ditemukan (termasuk customer yang diarsipkan, kecuali diminta) |
+| 409 | Konflik status data (mis. generate periode yang sudah ditutup) |
 | 422 | Validasi gagal |
 | 502 | Gudang (server akun) tidak dapat memproses permintaan |
 | 429 | Terlalu banyak request (60/menit, login 10/menit) |
@@ -258,7 +259,151 @@ Customer yang dibuat/diubah lewat **Bearer token** mencatat user tersebut sebaga
 
 ---
 
-## 4. Contoh
+## 4. Periode Billing
+
+Periode = satu bulan penagihan. Billing dibuat dengan **generate** periode.
+
+### Objek Periode
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `id` | int | |
+| `code` | string | `BP` + tahun + bulan, contoh `BP202611` |
+| `month`, `year` | int | |
+| `start_date`, `end_date` | date | Awal & akhir bulan |
+| `billing_date` | date | Tanggal penagihan; jatuh tempo pada mode **global** |
+| `status` | string | `draft` \| `generated` \| `closed` |
+| `generated_at` | datetime\|null | Generate pertama |
+| `billings_count` | int | Jumlah billing di periode ini |
+
+### `GET /billing-periods`
+
+Terbaru di atas. Query: `per_page`, `page`.
+
+### `GET /billing-periods/{id}`
+
+### `POST /billing-periods` → `201`
+
+| Field | Aturan |
+|---|---|
+| `month` | **wajib**, 1–12; kombinasi bulan+tahun harus belum ada |
+| `year` | **wajib**, 2000–2100 |
+| `billing_date` | **wajib**, tanggal |
+
+### `POST /billing-periods/{id}/generate` → `200`
+
+Membuat billing untuk layanan yang:
+
+- berstatus `active` dan customernya tidak diarsipkan,
+- `billing_start_date` kosong atau ≤ akhir periode,
+- **belum** punya billing di periode ini.
+
+Aman dipanggil berulang: panggilan berikutnya hanya menagih layanan yang baru aktif.
+
+Jatuh tempo mengikuti konfigurasi `billing_mode`:
+
+- `global` → `billing_date` periode,
+- `per_service` → tanggal `billing_day` layanan di bulan periode (maks. akhir bulan; tanpa `billing_day` → `billing_date`).
+
+```json
+{
+  "message": "Billing berhasil digenerate untuk 12 layanan.",
+  "data": { "created": 12, "billing_period": { "...": "objek periode" } }
+}
+```
+
+`409` bila periode berstatus `closed`.
+
+---
+
+## 5. Billing (Tagihan)
+
+### Objek Billing
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `id` | int | |
+| `invoice_number` | string | contoh `INV261100001` (prefix dari konfigurasi) |
+| `billing_period` | object | `id`, `code`, `month`, `year` |
+| `customer` | object\|null | `id`, `customer_code`, `name`, `phone`, `is_archived` |
+| `customer_service_id` | int | |
+| `customer_name`, `service_number`, `package_name` | string | Snapshot saat billing dibuat |
+| `monthly_price`, `installation_fee`, `discount`, `tax`, `total_amount` | string | desimal |
+| `paid_amount` | string | Total pembayaran |
+| `outstanding_amount` | string | Sisa tagihan (`0.00` bila lunas/dibatalkan) |
+| `due_date` | date | Jatuh tempo |
+| `status` | string | `unpaid` \| `paid` \| `cancelled` |
+| `is_overdue` | bool | `true` bila `unpaid` dan hari ini **sudah lewat** `due_date` (jatuh tempo hari ini belum overdue) |
+| `days_past_due` | int | Hari lewat jatuh tempo (0 bila tidak overdue) |
+| `paid_at` | datetime\|null | |
+| `notes` | string\|null | |
+| `payments` | array | Hanya di endpoint detail (lihat Objek Pembayaran) |
+
+> "Overdue" **bukan status tersimpan**; selalu dihitung dari tanggal. Untuk tampilan gunakan `is_overdue`.
+
+### `GET /billings`
+
+| Query | Keterangan |
+|---|---|
+| `search` | Cari nomor invoice, nama customer, atau nomor layanan |
+| `status` | `unpaid` \| `paid` \| `cancelled` \| `overdue` |
+| `billing_period_id` | Filter periode |
+| `customer_id` | Filter customer (riwayat tagihan customer) |
+| `due_from`, `due_to` | Rentang jatuh tempo (`YYYY-MM-DD`) |
+| `per_page`, `page` | Pagination |
+
+Urutan: jatuh tempo terbaru di atas.
+
+### `GET /billings/{id | invoice_number}`
+
+Detail billing beserta `payments`.
+
+---
+
+## 6. Pembayaran
+
+### Objek Pembayaran
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `id` | int | |
+| `billing_id` | int | |
+| `amount` | string | desimal |
+| `payment_date` | date | |
+| `payment_method` | string\|null | bebas, mis. `cash`, `transfer`, `qris` |
+| `reference_number` | string\|null | |
+| `notes` | string\|null | |
+| `created_by` | object\|null | `id`, `name` user yang mencatat (null bila lewat API key) |
+| `created_at` | datetime | |
+
+### `GET /billings/{id | invoice_number}/payments`
+
+### `POST /billings/{id | invoice_number}/payments` → `201`
+
+| Field | Aturan |
+|---|---|
+| `amount` | **wajib**, ≥ 1 dan ≤ sisa tagihan |
+| `payment_date` | **wajib**, tanggal, tidak boleh di masa depan |
+| `payment_method` | opsional, maks 50 |
+| `reference_number` | opsional, maks 100 |
+| `notes` | opsional, maks 1000 |
+
+Bila sisa tagihan menjadi 0, status billing otomatis `paid`. Billing `paid`/`cancelled` → `422`.
+Pencatatan dikunci per billing, jadi dua kasir yang membayar bersamaan tidak bisa melebihi total.
+
+```json
+{
+  "message": "Pembayaran berhasil dicatat.",
+  "data": {
+    "payment": { "...": "objek pembayaran" },
+    "billing": { "...": "objek billing terbaru" }
+  }
+}
+```
+
+---
+
+## 7. Contoh
 
 ```bash
 # Login
@@ -267,6 +412,12 @@ curl -X POST "$BASE/auth/login" -H "Content-Type: application/json" \
 
 # Daftar customer
 curl "$BASE/customers?search=budi&per_page=20" -H "Authorization: Bearer $TOKEN"
+
+# Tagihan overdue
+curl "$BASE/billings?status=overdue" -H "Authorization: Bearer $TOKEN"
+
+# Catat pembayaran
+curl -X POST "$BASE/billings/INV261100001/payments" -H "Authorization: Bearer $TOKEN" \n  -H "Content-Type: application/json" -d '{"amount":150000,"payment_date":"2026-11-24","payment_method":"cash"}'
 ```
 
 ```js
@@ -280,8 +431,9 @@ const { data, meta } = await res.json();
 
 ---
 
-## 5. Untuk backend / deployment
+## 8. Untuk backend / deployment
 
 - `.env`: `APP_URL_API` (alamat Gudang), `BILLING_API_KEY` (untuk server-to-server; kosong = API key ditolak).
 - Setelah mengubah `.env` di production: `php artisan config:cache && php artisan route:cache`.
 - CORS: atur `config/cors.php` sesuai domain frontend sebelum frontend dipakai dari domain lain.
+- Generate otomatis & scheduler: lihat `docs/OPERATIONS.md`.

@@ -15,159 +15,173 @@ class BillingService
     public function __construct(
         private ConfigurationService $configurationService
     ) {}
-    public function generate(BillingPeriod $period): int
+    public const MODE_GLOBAL = 'global';
+    public const MODE_PER_SERVICE = 'per_service';
+
+    /**
+     * Generate billing untuk satu periode (manual maupun otomatis).
+     *
+     * Aman dijalankan berulang: hanya layanan aktif yang BELUM punya billing
+     * di periode ini yang dibuatkan tagihan, sehingga layanan yang baru aktif
+     * setelah generate pertama ikut tertagih pada run berikutnya.
+     * Periode dikunci (lockForUpdate) agar dua proses tidak membuat nomor
+     * invoice / billing ganda.
+     *
+     * @return int jumlah billing baru
+     *
+     * @throws \DomainException periode sudah ditutup
+     */
+    public function generate(BillingPeriod $period, ?int $userId = null): int
     {
-        $this->validateGenerate($period);
+        $userId ??= Auth::id();
 
-        $count = 0;
+        return DB::transaction(function () use ($period, $userId) {
 
-        DB::transaction(function () use ($period, &$count) {
+            /** @var BillingPeriod $locked */
+            $locked = BillingPeriod::query()
+                ->whereKey($period->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            $services = $this->getActiveServices();
+            if ($locked->status === 'closed') {
+                throw new \DomainException('Periode billing sudah ditutup dan tidak dapat digenerate.');
+            }
 
-            foreach ($services as $service) {
+            $mode = $this->billingMode();
+            $prefix = $this->invoicePrefix();
+            $sequence = $this->lastInvoiceSequence($locked);
+            $count = 0;
 
-                $this->createBilling($period, $service);
+            foreach ($this->billableServices($locked) as $service) {
+
+                $this->createBilling(
+                    $locked,
+                    $service,
+                    $this->formatInvoiceNumber($prefix, $locked, ++$sequence),
+                    $this->dueDateFor($locked, $service, $mode),
+                    $userId
+                );
 
                 $count++;
             }
 
-            $this->updateBillingPeriod($period);
+            $locked->update([
+                'status' => 'generated',
+                'generated_at' => $locked->generated_at ?? now(),
+                'updated_by' => $userId ?? $locked->updated_by,
+            ]);
 
+            $period->setRawAttributes($locked->getAttributes(), true);
+
+            return $count;
         });
-
-        return $count;
     }
 
-    private function generateInvoiceNumber(BillingPeriod $period): string
+    /** Jumlah layanan yang akan ditagih bila generate dijalankan sekarang. */
+    public function countBillableServices(BillingPeriod $period): int
     {
-        $prefix = 'INV';
-
-        $year = str_pad($period->year % 100, 2, '0', STR_PAD_LEFT);
-
-        $month = str_pad($period->month, 2, '0', STR_PAD_LEFT);
-
-        $lastInvoice = Billing::query()
-
-            ->where('billing_period_id', $period->id)
-
-            ->latest('id')
-
-            ->first();
-
-        if (!$lastInvoice) {
-
-            $sequence = 1;
-
-        } else {
-
-            $sequence = (int) substr($lastInvoice->invoice_number, -5) + 1;
-
-        }
-
-        return sprintf(
-            '%s%s%s%05d',
-            $prefix,
-            $year,
-            $month,
-            $sequence
-        );
+        return $this->billableServicesQuery($period)->count();
     }
 
-    private function validateGenerate(BillingPeriod $period): void
+    public function billingMode(): string
     {
-        if ($period->status === 'generated') {
+        $mode = (string) $this->configurationService->get('billing_mode', self::MODE_GLOBAL);
 
-            throw new \Exception(
-                'Billing periode ini sudah pernah digenerate.'
-            );
-
-        }
-
-        if (
-            Billing::where(
-                'billing_period_id',
-                $period->id
-            )->exists()
-        ) {
-
-            throw new \Exception(
-                'Billing pada periode ini sudah tersedia.'
-            );
-
-        }
+        return $mode === self::MODE_PER_SERVICE ? self::MODE_PER_SERVICE : self::MODE_GLOBAL;
     }
 
-    private function getActiveServices()
+    /**
+     * Jatuh tempo:
+     * - global      : tanggal billing periode (billing_date).
+     * - per_service : tanggal penagihan layanan (billing_day) pada bulan periode,
+     *                 dibatasi akhir bulan; tanpa billing_day → billing_date periode.
+     */
+    public function dueDateFor(BillingPeriod $period, CustomerService $service, ?string $mode = null): Carbon
+    {
+        $mode ??= $this->billingMode();
+
+        if ($mode === self::MODE_PER_SERVICE && $service->billing_day) {
+            $month = Carbon::create($period->year, $period->month, 1);
+
+            return $month->day(min((int) $service->billing_day, $month->daysInMonth));
+        }
+
+        return $period->billing_date->copy();
+    }
+
+    /**
+     * Layanan yang ditagih: status aktif, customer tidak diarsipkan, mulai
+     * ditagih (billing_start_date) paling lambat akhir periode, dan belum
+     * punya billing di periode ini (termasuk billing yang sudah dihapus).
+     */
+    private function billableServicesQuery(BillingPeriod $period)
     {
         return CustomerService::query()
-
-            ->with([
-                'customer',
-                'package',
-            ])
-
-            ->where('status', 'active')
-
-            // Pengaman: layanan milik customer yang diarsipkan tidak ditagih.
+            ->where('status', CustomerService::STATUS_ACTIVE)
             ->whereHas('customer')
+            ->where(fn ($q) => $q
+                ->whereNull('billing_start_date')
+                ->orWhereDate('billing_start_date', '<=', $period->end_date))
+            ->whereDoesntHave('billings', fn ($q) => $q
+                ->withTrashed()
+                ->where('billing_period_id', $period->id));
+    }
 
+    private function billableServices(BillingPeriod $period)
+    {
+        return $this->billableServicesQuery($period)
+            ->with(['customer', 'package'])
+            ->orderBy('id')
             ->get();
+    }
+
+    private function invoicePrefix(): string
+    {
+        $prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $this->configurationService->get('invoice_prefix', 'INV')));
+
+        return $prefix !== '' ? $prefix : 'INV';
+    }
+
+    private function lastInvoiceSequence(BillingPeriod $period): int
+    {
+        $last = Billing::withTrashed()
+            ->where('billing_period_id', $period->id)
+            ->orderByDesc('id')
+            ->value('invoice_number');
+
+        return $last ? (int) substr($last, -5) : 0;
+    }
+
+    private function formatInvoiceNumber(string $prefix, BillingPeriod $period, int $sequence): string
+    {
+        return sprintf('%s%02d%02d%05d', $prefix, $period->year % 100, $period->month, $sequence);
     }
 
     private function createBilling(
         BillingPeriod $period,
-        CustomerService $service
+        CustomerService $service,
+        string $invoiceNumber,
+        Carbon $dueDate,
+        ?int $userId
     ): void {
-
         Billing::create([
-
             'billing_period_id' => $period->id,
-
             'customer_id' => $service->customer_id,
-
             'customer_service_id' => $service->id,
-
-            'invoice_number' => $this->generateInvoiceNumber($period),
-
+            'invoice_number' => $invoiceNumber,
             'customer_name' => $service->customer->name,
-
             'service_number' => $service->service_number,
-
             'package_name' => $service->package->name,
-
             'monthly_price' => $service->monthly_price,
-
             'installation_fee' => 0,
-
             'discount' => 0,
-
             'tax' => 0,
-
             'total_amount' => $service->monthly_price,
-
-            'due_date' => $period->billing_date,
-
-            'status' => 'unpaid',
-
-            'created_by' => Auth::id(),
-
+            'due_date' => $dueDate->toDateString(),
+            'status' => Billing::STATUS_UNPAID,
+            'created_by' => $userId,
+            'updated_by' => $userId,
         ]);
-
-    }
-
-    private function updateBillingPeriod(
-    BillingPeriod $period
-    ): void {
-
-        $period->update([
-
-            'status' => 'generated',
-
-            'generated_at' => now(),
-
-        ]);
-
     }
 
     public function getSuspensionCandidates()
@@ -210,20 +224,13 @@ class BillingService
 
             foreach ($service->billings as $billing) {
 
-                $totalPaid = $billing->payments_sum_amount ?? 0;
+                $outstanding = $billing->outstandingAmount();
 
-                $outstanding = max(
-                    0,
-                    $billing->total_amount - $totalPaid
-                );
-
-                if ($outstanding <= 0) {
+                if ($outstanding <= 0 || ! $billing->isOverdue()) {
                     continue;
                 }
 
-                $daysOverdue = $billing->due_date
-                    ->startOfDay()
-                    ->diffInDays(now()->startOfDay());
+                $daysOverdue = $billing->daysPastDue();
 
                 if ($daysOverdue >= $suspendAfterDays) {
 

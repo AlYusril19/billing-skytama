@@ -70,7 +70,7 @@ class ConfigurationSeeder extends Seeder
                 'value' => 'global',
                 'type' => 'select',
                 'group' => 'billing',
-                'description' => 'Mode penagihan',
+                'description' => 'Mode penagihan (global / per layanan)',
             ],
 
             [
@@ -79,6 +79,22 @@ class ConfigurationSeeder extends Seeder
                 'type' => 'integer',
                 'group' => 'billing',
                 'description' => 'Tanggal penagihan global',
+            ],
+
+            [
+                'key' => 'auto_generate_enabled',
+                'value' => '0',
+                'type' => 'boolean',
+                'group' => 'billing',
+                'description' => 'Generate billing otomatis setiap bulan',
+            ],
+
+            [
+                'key' => 'auto_generate_day',
+                'value' => '1',
+                'type' => 'integer',
+                'group' => 'billing',
+                'description' => 'Tanggal generate billing otomatis (1–28)',
             ],
 
             [
@@ -117,10 +133,9 @@ class ConfigurationSeeder extends Seeder
         ];
 
         foreach ($configurations as $configuration) {
-            Configuration::updateOrCreate(
-                [
-                    'key' => $configuration['key'],
-                ],
+            // firstOrCreate: seeding ulang tidak menimpa nilai yang sudah diatur user.
+            Configuration::firstOrCreate(
+                ['key' => $configuration['key']],
                 $configuration
             );
         }

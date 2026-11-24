@@ -46,7 +46,7 @@
 
                             <option
                                 value="{{ $month }}"
-                                @selected(old('month') == $month)>
+                                @selected(old('month', $defaults['month']) == $month)>
 
                                 {{ \Carbon\Carbon::create()
                                     ->month($month)
@@ -84,7 +84,7 @@
                         name="year"
                         id="year"
                         class="form-control @error('year') is-invalid @enderror"
-                        value="{{ old('year', now()->year) }}"
+                        value="{{ old('year', $defaults['year']) }}"
                         min="2020"
                         max="2100">
 
@@ -114,7 +114,7 @@
                         name="billing_date"
                         id="billing_date"
                         class="form-control @error('billing_date') is-invalid @enderror"
-                        value="{{ old('billing_date') }}">
+                        value="{{ old('billing_date', $defaults['billing_date']) }}">
 
                     @error('billing_date')
 

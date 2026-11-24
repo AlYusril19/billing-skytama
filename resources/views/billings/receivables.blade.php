@@ -172,7 +172,7 @@
 
                             <td>
 
-                                @if($billing->due_date->isPast())
+                                @if($billing->isOverdue())
 
                                     <span class="badge bg-danger">
                                         Overdue

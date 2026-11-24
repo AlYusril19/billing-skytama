@@ -54,3 +54,37 @@ Accepted
 
 Tanggal:
 28 Juli 2026
+---
+
+## Overdue dihitung, bukan disimpan (Phase 7)
+
+Status billing tersimpan hanya `unpaid`, `paid`, `cancelled`.
+"Overdue" dihitung otomatis: status `unpaid` dan hari ini sudah melewati `due_date`
+(jatuh tempo hari ini belum overdue). Aturan tunggal ada di `App\Models\Billing`
+(`isOverdue()`, `daysPastDue()`, `outstandingAmount()`, scope `overdue()`).
+
+Alasan:
+
+- Tidak perlu job untuk mengubah status setiap hari; selalu akurat.
+- Satu definisi untuk dashboard, laporan, suspend, dan API.
+
+Status:
+Accepted
+
+Tanggal:
+24 November 2026
+
+---
+
+## Generate billing idempotent & mode penagihan (Phase 7)
+
+Generate periode boleh diulang: hanya layanan aktif yang belum punya billing di periode
+tersebut yang ditagih (dijaga index unik `billing_period_id + customer_service_id`).
+Mode `global` memakai `billing_date` periode; mode `per_service` memakai `billing_day` layanan.
+Generate otomatis lewat scheduler `billing:generate-monthly` (default nonaktif).
+
+Status:
+Accepted
+
+Tanggal:
+24 November 2026

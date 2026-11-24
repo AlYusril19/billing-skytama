@@ -21,13 +21,6 @@
 
     <div class="card-body">
 
-        @if(session('success'))
-
-            <div class="alert alert-success">
-                {{ session('success') }}
-            </div>
-
-        @endif
 
         <div class="table-responsive">
             <form
@@ -229,7 +222,7 @@
 
                                 @else
 
-                                    @if($billing->due_date->isPast())
+                                    @if($billing->isOverdue())
 
                                         <span class="badge bg-danger">
                                             Overdue

@@ -270,7 +270,7 @@
                     CANCELLED
                 </span>
 
-            @elseif($billing->due_date->isPast())
+            @elseif($billing->isOverdue())
 
                 <span class="badge bg-danger fs-6">
                     OVERDUE

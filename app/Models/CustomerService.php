@@ -41,6 +41,13 @@ class CustomerService extends Model
     public const STATUS_SUSPENDED  = 'suspended';
     public const STATUS_TERMINATED = 'terminated';
 
+    public const STATUSES = [
+        self::STATUS_PENDING,
+        self::STATUS_ACTIVE,
+        self::STATUS_SUSPENDED,
+        self::STATUS_TERMINATED,
+    ];
+
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'customer_id', 'id');

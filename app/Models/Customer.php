@@ -10,6 +10,13 @@ class Customer extends Model
 {
     use HasAuditUsers, SoftDeletes;
 
+    /** Status customer & label tampilannya. */
+    public const STATUSES = [
+        'prospect' => 'Prospek',
+        'active' => 'Aktif',
+        'inactive' => 'Nonaktif',
+    ];
+
     protected $fillable = [
 
         'customer_code',

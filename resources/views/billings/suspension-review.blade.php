@@ -9,13 +9,6 @@
         subtitle="Daftar layanan yang perlu ditinjau karena tunggakan"
     />
 
-    @if(session('success'))
-
-        <div class="alert alert-success">
-            {{ session('success') }}
-        </div>
-
-    @endif
 
 
     @if($candidates->count() > 0)

@@ -19,6 +19,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Nama hari/bulan Indonesia di tampilan (translatedFormat), tanpa
+        // mengubah bahasa pesan validasi aplikasi.
+        \Carbon\Carbon::setLocale('id');
+
+        // Pagination bawaan memakai markup Bootstrap 5 (tema Sneat).
+        \Illuminate\Pagination\Paginator::useBootstrapFive();
     }
 }

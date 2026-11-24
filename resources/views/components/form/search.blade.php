@@ -1,20 +1,16 @@
 @props([
-    'name'=>'search'
+    'name' => 'search',
+    'label' => 'Pencarian',
+    'placeholder' => 'Cari data…',
 ])
 
-<div class="col-md-6">
-
-    <label class="form-label">
-
-        Pencarian
-
-    </label>
-
+<div {{ $attributes->merge(['class' => 'col-md-5']) }}>
+    <label for="filter-{{ $name }}" class="form-label">{{ $label }}</label>
     <input
-        type="text"
+        id="filter-{{ $name }}"
+        type="search"
         name="{{ $name }}"
         value="{{ request($name) }}"
         class="form-control"
-        placeholder="Cari data...">
-
+        placeholder="{{ $placeholder }}">
 </div>

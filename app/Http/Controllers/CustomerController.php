@@ -17,11 +17,17 @@ class CustomerController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $customers = $this->customerService->paginate();
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:'.implode(',', array_keys(Customer::STATUSES))],
+        ]);
 
-        return view('customers.index', compact('customers'));
+        return view('customers.index', [
+            'customers' => $this->customerService->filter($filters),
+            'statuses' => Customer::STATUSES,
+        ]);
     }
 
     /**
@@ -49,9 +55,9 @@ class CustomerController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Customer $customer)
     {
-        //
+        return view('customers.show', $this->customerService->detail($customer));
     }
 
     /**

@@ -182,26 +182,13 @@ class BillingController extends Controller
             'payments_sum_amount'
         );
 
-        $totalRemaining = $billings->sum(function ($billing) {
-            return max(
-                0,
-                $billing->total_amount -
-                $billing->payments_sum_amount
-            );
-        });
+        $totalRemaining = $billings->sum(
+            fn (Billing $billing) => $billing->outstandingAmount()
+        );
 
         $totalOverdue = $billings
-            ->filter(function ($billing) {
-                return $billing->status === 'unpaid'
-                    && $billing->due_date->isPast();
-            })
-            ->sum(function ($billing) {
-                return max(
-                    0,
-                    $billing->total_amount -
-                    $billing->payments_sum_amount
-                );
-            });
+            ->filter(fn (Billing $billing) => $billing->isOverdue())
+            ->sum(fn (Billing $billing) => $billing->outstandingAmount());
 
         $billingPeriods = BillingPeriod::query()
             ->latest('year')
@@ -446,26 +433,13 @@ class BillingController extends Controller
             'payments_sum_amount'
         );
 
-        $totalOutstanding = $summaryBillings->sum(function ($billing) {
-            return max(
-                0,
-                $billing->total_amount
-                    - ($billing->payments_sum_amount ?? 0)
-            );
-        });
+        $totalOutstanding = $summaryBillings->sum(fn (Billing $billing) => $billing->outstandingAmount());
 
         $overdueBillings = $summaryBillings->filter(function ($billing) {
-            return $billing->status === 'unpaid'
-                && $billing->due_date->isPast();
+            return $billing->isOverdue();
         });
 
-        $totalOverdue = $overdueBillings->sum(function ($billing) {
-            return max(
-                0,
-                $billing->total_amount
-                    - ($billing->payments_sum_amount ?? 0)
-            );
-        });
+        $totalOverdue = $overdueBillings->sum(fn (Billing $billing) => $billing->outstandingAmount());
 
         $totalOverdueBilling = $overdueBillings->count();
 
@@ -586,21 +560,16 @@ class BillingController extends Controller
 
         foreach ($billings as $billing) {
 
-            $totalPaid = $billing->payments_sum_amount ?? 0;
-
-            $outstanding = max(
-                0,
-                $billing->total_amount - $totalPaid
-            );
+            $outstanding = $billing->outstandingAmount();
 
             if ($outstanding <= 0) {
                 continue;
             }
 
-            $daysOverdue = $billing->due_date->startOfDay()
-                ->diffInDays(now()->startOfDay());
+            $daysOverdue = $billing->daysPastDue();
 
-            if ($daysOverdue < 0) {
+            // Jatuh tempo hari ini belum overdue (aturan Billing::isOverdue).
+            if ($daysOverdue <= 0) {
 
                 $bucket = 'current';
 
@@ -690,26 +659,14 @@ class BillingController extends Controller
             'payments_sum_amount'
         );
 
-        $totalOutstanding = $summaryBillings->sum(function ($billing) {
-            return max(
-                0,
-                $billing->total_amount
-                    - ($billing->payments_sum_amount ?? 0)
-            );
-        });
+        $totalOutstanding = $summaryBillings->sum(fn (Billing $billing) => $billing->outstandingAmount());
 
         $totalOverdue = $summaryBillings
             ->filter(function ($billing) {
                 return $billing->status === 'unpaid'
-                    && $billing->due_date->isPast();
+                    && $billing->isOverdue();
             })
-            ->sum(function ($billing) {
-                return max(
-                    0,
-                    $billing->total_amount
-                        - ($billing->payments_sum_amount ?? 0)
-                );
-            });
+            ->sum(fn (Billing $billing) => $billing->outstandingAmount());
 
         $billings = $query
             ->with([
@@ -786,12 +743,7 @@ class BillingController extends Controller
 
         foreach ($summaryBillings as $billing) {
 
-            $totalPaid = $billing->payments_sum_amount ?? 0;
-
-            $outstanding = max(
-                0,
-                $billing->total_amount - $totalPaid
-            );
+            $outstanding = $billing->outstandingAmount();
 
             if ($outstanding <= 0) {
                 continue;
@@ -801,7 +753,7 @@ class BillingController extends Controller
 
             $totalOutstandingAmount += $outstanding;
 
-            if ($billing->due_date->isPast()) {
+            if ($billing->isOverdue()) {
                 $totalOverdueBilling++;
                 $totalOverdueAmount += $outstanding;
             }

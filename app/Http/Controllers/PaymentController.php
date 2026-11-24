@@ -2,16 +2,26 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Billing;
-use App\Models\Payment;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use App\Services\Payment\PaymentService;
+use Illuminate\Http\Request;
 
 class PaymentController extends Controller
 {
+    public function __construct(
+        private PaymentService $paymentService
+    ) {}
+
     public function create(Billing $billing)
     {
+        if ($billing->status !== Billing::STATUS_UNPAID) {
+            return redirect()
+                ->route('billings.show', $billing)
+                ->with('error', $billing->status === Billing::STATUS_PAID
+                    ? 'Billing ini sudah lunas.'
+                    : 'Billing ini dibatalkan dan tidak dapat dibayar.');
+        }
+
         return view('payments.create', [
             'billing' => $billing,
         ]);
@@ -19,80 +29,26 @@ class PaymentController extends Controller
 
     public function store(Request $request, Billing $billing)
     {
-        $totalPaid = $billing->payments()
-            ->sum('amount');
+        $remaining = $billing->outstandingAmount();
 
-        $remainingAmount = $billing->total_amount - $totalPaid;
-
-        if ($remainingAmount <= 0) {
+        if ($remaining <= 0) {
             return redirect()
                 ->route('billings.show', $billing)
-                ->with('error', 'Billing ini sudah lunas.');
+                ->with('error', 'Billing ini sudah lunas atau dibatalkan.');
         }
 
-        $validated = $request->validate([
-            'amount' => [
-                'required',
-                'numeric',
-                'min:1',
-                'max:' . $remainingAmount,
-            ],
+        $validated = $request->validate(
+            PaymentService::rules($remaining),
+            [
+                'amount.max' => 'Nominal melebihi sisa tagihan.',
+                'payment_date.before_or_equal' => 'Tanggal bayar tidak boleh di masa depan.',
+            ]
+        );
 
-            'payment_date' => [
-                'required',
-                'date',
-            ],
-
-            'payment_method' => [
-                'nullable',
-                'string',
-                'max:50',
-            ],
-
-            'reference_number' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
-
-            'notes' => [
-                'nullable',
-                'string',
-            ],
-        ]);
-
-        DB::transaction(function () use (
-            $billing,
-            $validated
-        ) {
-
-            Payment::create([
-                'billing_id' => $billing->id,
-                'amount' => $validated['amount'],
-                'payment_date' => $validated['payment_date'],
-                'payment_method' => $validated['payment_method'] ?? null,
-                'reference_number' => $validated['reference_number'] ?? null,
-                'notes' => $validated['notes'] ?? null,
-                'created_by' => Auth::id(),
-            ]);
-
-            $totalPaid = $billing->payments()
-                ->sum('amount');
-
-            if ($totalPaid >= $billing->total_amount) {
-
-                $billing->update([
-                    'status' => 'paid',
-                    'paid_at' => now(),
-                ]);
-            }
-        });
+        $this->paymentService->record($billing, $validated, $request->user()?->id);
 
         return redirect()
             ->route('billings.show', $billing)
-            ->with(
-                'success',
-                'Pembayaran berhasil dicatat.'
-            );
+            ->with('success', 'Pembayaran berhasil dicatat.');
     }
 }

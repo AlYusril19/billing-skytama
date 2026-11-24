@@ -115,6 +115,9 @@ class CustomerService
             ->search($filters['search'] ?? null)
             ->status($filters['status'] ?? null)
             ->with('services.package')
+            ->withCount([
+                'billings as unpaid_billings_count' => fn ($query) => $query->where('status', 'unpaid'),
+            ])
             ->latest()
             ->paginate($perPage)
             ->withQueryString();
@@ -135,6 +138,33 @@ class CustomerService
                 }
             })
             ->firstOrFail();
+    }
+
+    /**
+     * Data halaman detail customer: layanan, ringkasan piutang, billing terakhir.
+     *
+     * @return array{customer: Customer, outstanding: float, overdue: float, unpaidCount: int, recentBillings: \Illuminate\Support\Collection}
+     */
+    public function detail(Customer $customer): array
+    {
+        $customer->load(['services' => fn ($q) => $q->with('package')->orderBy('id'), 'creator', 'updater']);
+
+        $unpaid = $customer->billings()
+            ->unpaid()
+            ->withSum('payments', 'amount')
+            ->get();
+
+        return [
+            'customer' => $customer,
+            'outstanding' => $unpaid->sum(fn ($billing) => $billing->outstandingAmount()),
+            'overdue' => $unpaid->filter->isOverdue()->sum(fn ($billing) => $billing->outstandingAmount()),
+            'unpaidCount' => $unpaid->count(),
+            'recentBillings' => $customer->billings()
+                ->withSum('payments', 'amount')
+                ->latest('due_date')
+                ->limit(6)
+                ->get(),
+        ];
     }
 
     public function paginateArchived(?string $search = null)

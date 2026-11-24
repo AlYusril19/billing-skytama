@@ -10,34 +10,15 @@
 
     <x-slot:actions>
 
-        <x-button.cancel
-            :href="route('customers.index')" />
+        <x-button.cancel :href="route('customers.index')">Daftar Customer</x-button.cancel>
 
     </x-slot:actions>
 
 </x-page-header>
 
-<form method="GET" action="{{ route('customers.archived') }}">
-
-    <x-filter>
-
-        <x-form.search />
-
-        <div class="col-md-2 d-flex align-items-end">
-
-            <button type="submit" class="btn btn-primary">
-
-                <i class="bx bx-search"></i>
-
-                Cari
-
-            </button>
-
-        </div>
-
-    </x-filter>
-
-</form>
+<x-filter :action="route('customers.archived')">
+    <x-form.search label="Cari customer arsip" placeholder="Kode, nama, atau no. HP" />
+</x-filter>
 
 <x-table>
 

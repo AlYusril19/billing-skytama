@@ -1,21 +1,4 @@
-{{-- <div
-    class="btn-group">
-
+{{-- Wadah tombol aksi per baris tabel. --}}
+<div {{ $attributes->merge(['class' => 'd-flex flex-wrap gap-1', 'role' => 'group', 'aria-label' => 'Aksi']) }}>
     {{ $slot }}
-
-</div> --}}
-@props([
-    'href' => '#'
-])
-
-<a
-    href="{{ $href }}"
-    {{ $attributes->merge([
-        'class' => 'btn btn-primary'
-    ]) }}>
-
-    <i class="bx bx-plus me-1"></i>
-
-    {{ $slot ?: 'Edit' }}
-
-</a>
+</div>

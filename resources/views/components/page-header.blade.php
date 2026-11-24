@@ -3,32 +3,20 @@
     'subtitle' => null,
 ])
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
 
     <div>
-
-        <h4 class="fw-bold mb-1">
-
-            {{ $title }}
-
-        </h4>
+        <h1 class="h4 fw-bold mb-1">{{ $title }}</h1>
 
         @if($subtitle)
-
-            <small class="text-muted">
-
-                {{ $subtitle }}
-
-            </small>
-
+            <p class="text-muted small mb-0">{{ $subtitle }}</p>
         @endif
-
     </div>
 
-    <div>
-
-        {{ $actions ?? '' }}
-
-    </div>
+    @isset($actions)
+        <div class="d-flex flex-wrap gap-2">
+            {{ $actions }}
+        </div>
+    @endisset
 
 </div>
