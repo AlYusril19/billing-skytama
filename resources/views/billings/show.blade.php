@@ -1,436 +1,194 @@
 @extends('layouts.app')
 
-@section('title', 'Detail Billing')
+@section('title', 'Billing '.$billing->invoice_number)
 
 @section('content')
 
-<x-page-header
-    title="Detail Billing"
-    subtitle="Informasi tagihan pelanggan">
+<x-page-header :title="'Billing '.$billing->invoice_number"
+               subtitle="{{ $billing->customer_name }} · {{ \Carbon\Carbon::create($billing->billingPeriod->year, $billing->billingPeriod->month, 1)->translatedFormat('F Y') }}">
+    <x-slot:actions>
+        @if($billing->customer)
+            <a href="{{ route('customers.billing-history', $billing->customer) }}" class="btn btn-outline-secondary">
+                <i class="bx bx-history me-1" aria-hidden="true"></i>Riwayat Pelanggan
+            </a>
+        @endif
+        <a href="{{ route('billings.invoice', $billing) }}" target="_blank" rel="noopener" class="btn btn-outline-primary">
+            <i class="bx bx-printer me-1" aria-hidden="true"></i>Invoice<span class="visually-hidden"> (tab baru)</span>
+        </a>
+        @if($billing->status === 'unpaid' && $whatsappEnabled)
+            <form action="{{ route('billings.remind', $billing) }}" method="POST" class="d-inline"
+                  onsubmit="return confirm('Kirim pengingat WhatsApp ke {{ addslashes($billing->customer?->phone ?? '') }}?')">
+                @csrf
+                <button type="submit" class="btn btn-outline-success">
+                    <i class="bx bxl-whatsapp me-1" aria-hidden="true"></i>Kirim Pengingat
+                </button>
+            </form>
+        @endif
+        @if($billing->status === 'unpaid')
+            <a href="{{ route('billings.payments.create', $billing) }}" class="btn btn-success">
+                <i class="bx bx-money me-1" aria-hidden="true"></i>Catat Pembayaran
+            </a>
+        @endif
+    </x-slot:actions>
 </x-page-header>
 
-<div class="row">
-
-    {{-- Informasi Billing --}}
-    <div class="col-md-8">
-
-        <div class="card mb-4">
-
-            <div class="card-header">
-
-                <h5 class="mb-0">
-                    Informasi Billing
-                </h5>
-
-            </div>
-
-            <div class="card-body">
-
-                <div class="row">
-
-                    <div class="col-md-6 mb-3">
-
-                        <label class="form-label text-muted">
-                            Invoice
-                        </label>
-
-                        <div>
-                            {{ $billing->invoice_number }}
-                        </div>
-
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-
-                        <label class="form-label text-muted">
-                            Periode
-                        </label>
-
-                        <div>
-                            {{ $billing->billingPeriod->code }}
-                        </div>
-
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-
-                        <label class="form-label text-muted">
-                            Pelanggan
-                        </label>
-
-                        <div>
-                            {{ $billing->customer_name }}
-                        </div>
-
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-
-                        <label class="form-label text-muted">
-                            Nomor Layanan
-                        </label>
-
-                        <div>
-                            {{ $billing->service_number }}
-                        </div>
-
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-
-                        <label class="form-label text-muted">
-                            Paket
-                        </label>
-
-                        <div>
-                            {{ $billing->package_name }}
-                        </div>
-
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-
-                        <label class="form-label text-muted">
-                            Jatuh Tempo
-                        </label>
-
-                        <div>
-                            {{ $billing->due_date->format('d-m-Y') }}
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-        {{-- Rincian Tagihan --}}
-        <div class="card">
-
-            <div class="card-header">
-
-                <h5 class="mb-0">
-                    Rincian Tagihan
-                </h5>
-
-            </div>
-
-            <div class="card-body">
-
-                <table class="table">
-
-                    <tbody>
-
-                        <tr>
-
-                            <td>
-                                Biaya Bulanan
-                            </td>
-
-                            <td class="text-end">
-                                Rp {{ number_format($billing->monthly_price, 0, ',', '.') }}
-                            </td>
-
-                        </tr>
-
-                        <tr>
-
-                            <td>
-                                Biaya Instalasi
-                            </td>
-
-                            <td class="text-end">
-                                Rp {{ number_format($billing->installation_fee, 0, ',', '.') }}
-                            </td>
-
-                        </tr>
-
-                        <tr>
-
-                            <td>
-                                Diskon
-                            </td>
-
-                            <td class="text-end">
-                                Rp {{ number_format($billing->discount, 0, ',', '.') }}
-                            </td>
-
-                        </tr>
-
-                        <tr>
-
-                            <td>
-                                Pajak
-                            </td>
-
-                            <td class="text-end">
-                                Rp {{ number_format($billing->tax, 0, ',', '.') }}
-                            </td>
-
-                        </tr>
-
-                        <tr>
-
-                            <th>
-                                Total
-                            </th>
-
-                            <th class="text-end">
-
-                                Rp {{ number_format($billing->total_amount, 0, ',', '.') }}
-
-                            </th>
-
-                        </tr>
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </div>
-
-        {{-- Pembayaran --}}
-        <div class="card mt-4">
-
-            <div class="card-header">
-
-                <h5 class="mb-0">
-                    Pembayaran
-                </h5>
-
-            </div>
-
-            <div class="card-body">
-
-                <div class="row">
-
-                    <div class="col-md-4 mb-3">
-
-                        <div class="text-muted">
-                            Total Tagihan
-                        </div>
-
-                        <div class="fw-bold">
-                            Rp {{ number_format($billing->total_amount, 0, ',', '.') }}
-                        </div>
-
-                    </div>
-
-                    <div class="col-md-4 mb-3">
-
-                        <div class="text-muted">
-                            Total Dibayar
-                        </div>
-
-                        <div class="fw-bold text-success">
-                            Rp {{ number_format($totalPaid, 0, ',', '.') }}
-                        </div>
-
-                    </div>
-
-                    <div class="col-md-4 mb-3">
-
-                        <div class="text-muted">
-                            Sisa Tagihan
-                        </div>
-
-                        <div class="fw-bold text-danger">
-                            Rp {{ number_format($remainingAmount, 0, ',', '.') }}
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-        <div class="card mt-4">
-
-            <div class="card-header">
-
-                <h5 class="mb-0">
-                    Riwayat Pembayaran
-                </h5>
-
-            </div>
-
-            <div class="card-body">
-
-                <div class="table-responsive">
-
-                    <table class="table table-bordered">
-
-                        <thead>
-
-                            <tr>
-
-                                <th>No</th>
-                                <th>Tanggal</th>
-                                <th>Nominal</th>
-                                <th>Metode</th>
-                                <th>Referensi</th>
-                                <th>Catatan</th>
-
-                            </tr>
-
-                        </thead>
-
-                        <tbody>
-
-                            @forelse($billing->payments as $payment)
-
-                                <tr>
-
-                                    <td>
-                                        {{ $loop->iteration }}
-                                    </td>
-
-                                    <td>
-                                        {{ $payment->payment_date->format('d-m-Y') }}
-                                    </td>
-
-                                    <td>
-                                        Rp {{ number_format($payment->amount, 0, ',', '.') }}
-                                    </td>
-
-                                    <td>
-                                        {{ $payment->payment_method ?? '-' }}
-                                    </td>
-
-                                    <td>
-                                        {{ $payment->reference_number ?? '-' }}
-                                    </td>
-
-                                    <td>
-                                        {{ $payment->notes ?? '-' }}
-                                    </td>
-
-                                </tr>
-
-                            @empty
-
-                                <tr>
-
-                                    <td
-                                        colspan="6"
-                                        class="text-center">
-
-                                        Belum ada pembayaran.
-
-                                    </td>
-
-                                </tr>
-
-                            @endforelse
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            </div>
-
-        </div>
-
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100"><div class="card-body">
+            <p class="text-muted small mb-1">Status</p>
+            <x-status-badge type="billing" :status="$billing->status" :overdue="$billing->isOverdue()" class="fs-6" />
+            @if($billing->isOverdue())
+                <small class="text-danger d-block mt-1">{{ $billing->daysPastDue() }} hari lewat jatuh tempo</small>
+            @elseif($billing->paid_at)
+                <small class="text-muted d-block mt-1">Lunas {{ $billing->paid_at->format('d/m/Y') }}</small>
+            @endif
+        </div></div>
     </div>
+    <div class="col-sm-6 col-xl-3">
+        <x-stat label="Total Tagihan" :value="$billing->total_amount" money icon="bx-receipt" color="primary"
+                hint="Jatuh tempo {{ $billing->due_date->format('d/m/Y') }}" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <x-stat label="Sudah Dibayar" :value="$totalPaid" money icon="bx-check-circle" color="success" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <x-stat label="Sisa Tagihan" :value="$billing->outstandingAmount()" money icon="bx-wallet"
+                :color="$billing->outstandingAmount() > 0 ? 'warning' : 'success'" />
+    </div>
+</div>
 
-    {{-- Status --}}
-    <div class="col-md-4">
-
-        <div class="card mb-4">
-
-            <div class="card-header">
-
-                <h5 class="mb-0">
-                    Status
-                </h5>
-
-            </div>
-
-            <div class="card-body text-center">
-
-                @if($billing->status === 'paid')
-
-                    <span class="badge bg-success fs-6">
-                        Paid
-                    </span>
-
-                @elseif($billing->status === 'cancelled')
-
-                    <span class="badge bg-dark fs-6">
-                        Cancelled
-                    </span>
-
-                @else
-
-                    @if($billing->isOverdue())
-
-                        <span class="badge bg-danger fs-6">
-                            Overdue
-                        </span>
-
+<div class="row g-4">
+    <div class="col-lg-5">
+        <x-card title="Informasi Tagihan" class="mb-4">
+            <dl class="row small mb-0">
+                <dt class="col-5 text-muted fw-normal">Pelanggan</dt>
+                <dd class="col-7">
+                    @if($billing->customer)
+                        <a href="{{ route('customers.show', $billing->customer) }}">{{ $billing->customer_name }}</a>
+                        @if($billing->customer->trashed())<span class="badge bg-label-secondary ms-1">Arsip</span>@endif
+                        <br><a href="tel:{{ $billing->customer->phone }}" class="text-muted">{{ $billing->customer->phone }}</a>
                     @else
-
-                        <span class="badge bg-warning text-dark fs-6">
-                            Unpaid
-                        </span>
-
+                        {{ $billing->customer_name }}
                     @endif
+                </dd>
 
+                <dt class="col-5 text-muted fw-normal">No. Layanan</dt>
+                <dd class="col-7">{{ $billing->service_number }}</dd>
+
+                <dt class="col-5 text-muted fw-normal">Paket</dt>
+                <dd class="col-7">{{ $billing->package_name }}</dd>
+
+                <dt class="col-5 text-muted fw-normal">Periode</dt>
+                <dd class="col-7">{{ $billing->billingPeriod->code }}</dd>
+
+                <dt class="col-5 text-muted fw-normal">Jatuh Tempo</dt>
+                <dd class="col-7">{{ $billing->due_date->translatedFormat('d F Y') }}</dd>
+
+                @if($billing->notes)
+                    <dt class="col-5 text-muted fw-normal">Catatan</dt>
+                    <dd class="col-7">{{ $billing->notes }}</dd>
                 @endif
+            </dl>
+        </x-card>
 
-                <div class="mt-3">
-
-                    <a
-                        href="{{ route('billings.invoice', $billing) }}"
-                        target="_blank"
-                        class="btn btn-outline-primary w-100">
-
-                        Lihat Invoice
-
-                    </a>
-
-                </div>
-
-            </div>
-
-        </div>
-
-        <div class="card">
-
-            <div class="card-body">
-
-                @if($billing->status === 'unpaid')
-                    <div class="mb-2">
-                        <a
-                            href="{{ route('billings.payments.create', $billing) }}"
-                            class="btn btn-primary w-100">
-                            Catat Pembayaran
-                        </a>
-                    </div>
-                @endif
-
-                <a
-                    href="{{ route('billings.index') }}"
-                    class="btn btn-secondary w-100">
-
-                    Kembali
-
-                </a>
-
-            </div>
-
-        </div>
-
+        <x-card title="Rincian">
+            <table class="table table-sm mb-0">
+                <caption class="visually-hidden">Rincian tagihan</caption>
+                <tbody>
+                    <tr><th scope="row" class="fw-normal">Biaya bulanan</th><td class="text-end">@rupiah($billing->monthly_price)</td></tr>
+                    @if((float) $billing->installation_fee > 0)
+                        <tr><th scope="row" class="fw-normal">Biaya instalasi</th><td class="text-end">@rupiah($billing->installation_fee)</td></tr>
+                    @endif
+                    @if((float) $billing->discount > 0)
+                        <tr><th scope="row" class="fw-normal">Diskon</th><td class="text-end">− @rupiah($billing->discount)</td></tr>
+                    @endif
+                    @if((float) $billing->tax > 0)
+                        <tr><th scope="row" class="fw-normal">Pajak</th><td class="text-end">@rupiah($billing->tax)</td></tr>
+                    @endif
+                    <tr class="fw-semibold"><th scope="row">Total</th><td class="text-end">@rupiah($billing->total_amount)</td></tr>
+                </tbody>
+            </table>
+        </x-card>
     </div>
 
+    <div class="col-lg-7">
+        <x-card>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 mb-0">Riwayat Pembayaran</h2>
+                @if($billing->status === 'unpaid')
+                    <a href="{{ route('billings.payments.create', $billing) }}" class="btn btn-sm btn-success">
+                        <i class="bx bx-plus me-1" aria-hidden="true"></i>Tambah
+                    </a>
+                @endif
+            </div>
+
+            @if($billing->payments->isEmpty())
+                <x-empty text="Belum ada pembayaran." />
+            @else
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <caption class="visually-hidden">Riwayat pembayaran</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Tanggal</th>
+                                <th scope="col">Metode</th>
+                                <th scope="col">Referensi / Catatan</th>
+                                <th scope="col" class="text-end">Nominal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($billing->payments->sortBy('payment_date') as $payment)
+                                <tr>
+                                    <td class="text-nowrap">{{ $payment->payment_date->format('d/m/Y') }}</td>
+                                    <td>{{ $payment->methodLabel() }}</td>
+                                    <td>
+                                        {{ $payment->reference_number ?: '-' }}
+                                        @if($payment->notes)<small class="text-muted d-block">{{ $payment->notes }}</small>@endif
+                                    </td>
+                                    <td class="text-end text-nowrap">@rupiah($payment->amount)</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row" colspan="3" class="text-end">Total dibayar</th>
+                                <th class="text-end text-nowrap">@rupiah($totalPaid)</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            @endif
+        </x-card>
+
+        <x-card class="mt-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 mb-0">Notifikasi</h2>
+                <a href="{{ route('notifications.index', ['search' => $billing->invoice_number]) }}" class="small">Lihat semua</a>
+            </div>
+
+            @if($notifications->isEmpty())
+                <p class="text-muted small mb-0">
+                    Belum ada notifikasi untuk tagihan ini.
+                    @unless($whatsappEnabled)
+                        Notifikasi WhatsApp masih nonaktif — aktifkan di <a href="{{ route('configurations.index') }}#notifikasi">Konfigurasi</a>.
+                    @endunless
+                </p>
+            @else
+                <ul class="list-unstyled mb-0 small">
+                    @foreach($notifications as $log)
+                        <li class="d-flex justify-content-between gap-2 py-2 {{ $loop->last ? '' : 'border-bottom' }}">
+                            <span>
+                                <i class="bx {{ $log->channel === 'whatsapp' ? 'bxl-whatsapp' : 'bxl-telegram' }}" aria-hidden="true"></i>
+                                {{ $log->typeLabel() }}
+                                <span class="text-muted">· {{ $log->created_at->format('d/m/Y H:i') }}</span>
+                            </span>
+                            <x-status-badge type="notification" :status="$log->status" />
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </x-card>
+    </div>
 </div>
 
 @endsection

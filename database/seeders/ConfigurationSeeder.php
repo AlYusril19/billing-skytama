@@ -132,6 +132,11 @@ class ConfigurationSeeder extends Seeder
 
         ];
 
+        // Notifikasi WhatsApp / Telegram (Phase 8)
+        foreach (\App\Services\Notification\NotificationSettings::defaults() as $notification) {
+            $configurations[] = $notification + ['group' => 'notification'];
+        }
+
         foreach ($configurations as $configuration) {
             // firstOrCreate: seeding ulang tidak menimpa nilai yang sudah diatur user.
             Configuration::firstOrCreate(

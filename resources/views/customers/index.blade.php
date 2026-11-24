@@ -74,7 +74,8 @@
                 <td>
                     <x-button.action class="justify-content-end" aria-label="Aksi untuk {{ $customer->name }}">
                         <x-button.icon :href="route('customers.show', $customer)" icon="bx-show" label="Detail" variant="primary" />
-                        <x-button.icon :href="route('customers.services.index', $customer)" icon="bx-wifi" label="Layanan" variant="info" />
+                        <x-button.icon :href="route('customers.services.create', $customer)" icon="bx-plus-circle" label="Tambah layanan" variant="success" />
+                        <x-button.icon :href="route('customers.services.index', $customer)" icon="bx-wifi" label="Daftar layanan" variant="info" />
                         <x-button.icon :href="route('customers.billing-history', $customer)" icon="bx-receipt" label="Riwayat tagihan" variant="secondary" />
                         <x-button.icon :href="route('customers.edit', $customer)" icon="bx-edit" label="Edit" variant="warning" />
                         <form action="{{ route('customers.destroy', $customer) }}" method="POST" class="d-inline"

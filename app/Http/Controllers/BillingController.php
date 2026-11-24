@@ -8,6 +8,8 @@ use App\Services\Configuration\ConfigurationService;
 use App\Models\BillingPeriod;
 use App\Services\Billing\BillingService;
 use App\Models\Customer;
+use App\Models\CustomerService;
+use App\Models\Payment;
 
 class BillingController extends Controller
 {
@@ -16,66 +18,17 @@ class BillingController extends Controller
         private BillingService $billingService
     ) {}
 
-    public function index(Request $request)
+    public function index(Request $request, \App\Services\Billing\BillingQueryService $queryService)
     {
-        $query = Billing::query();
-
-        if ($request->filled('search')) {
-
-            $search = $request->search;
-
-            $query->where(function ($query) use ($search) {
-
-                $query->where(
-                    'invoice_number',
-                    'like',
-                    "%{$search}%"
-                );
-
-                $query->orWhere(
-                    'customer_name',
-                    'like',
-                    "%{$search}%"
-                );
-
-                $query->orWhere(
-                    'service_number',
-                    'like',
-                    "%{$search}%"
-                );
-
-            });
-        }
-
-        if ($request->filled('status')) {
-
-            $query->where(
-                'status',
-                $request->status
-            );
-        }
-
-        if ($request->filled('billing_period_id')) {
-
-            $query->where(
-                'billing_period_id',
-                $request->billing_period_id
-            );
-        }
-
-        $billings = $query
-            ->latest()
-            ->paginate(20)
-            ->withQueryString();
-
-        $billingPeriods = \App\Models\BillingPeriod::query()
-            ->latest('year')
-            ->latest('month')
-            ->get();
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:unpaid,paid,cancelled,overdue'],
+            'billing_period_id' => ['nullable', 'integer'],
+        ]);
 
         return view('billings.index', [
-            'billings' => $billings,
-            'billingPeriods' => $billingPeriods,
+            'billings' => $queryService->filter($filters + ['per_page' => 20]),
+            'billingPeriods' => BillingPeriod::query()->latest('year')->latest('month')->get(),
         ]);
     }
 
@@ -99,6 +52,12 @@ class BillingController extends Controller
             'billing' => $billing,
             'totalPaid' => $totalPaid,
             'remainingAmount' => $remainingAmount,
+            'notifications' => \App\Models\NotificationLog::query()
+                ->where('billing_id', $billing->id)
+                ->latest('id')
+                ->limit(10)
+                ->get(),
+            'whatsappEnabled' => app(\App\Services\Notification\NotificationSettings::class)->whatsappEnabled(),
         ]);
     }
 
@@ -159,196 +118,130 @@ class BillingController extends Controller
 
     public function dashboard(Request $request)
     {
-        $billingPeriodId = $request->billing_period_id;
+        $billingPeriodId = $request->integer('billing_period_id') ?: null;
 
-        $query = Billing::query();
-
-        if ($billingPeriodId) {
-            $query->where(
-                'billing_period_id',
-                $billingPeriodId
-            );
-        }
-
-        $billings = $query
+        $billings = Billing::query()
+            ->when($billingPeriodId, fn ($q) => $q->where('billing_period_id', $billingPeriodId))
             ->withSum('payments', 'amount')
             ->get();
 
-        $totalBilling = $billings->count();
+        // Billing yang dibatalkan tidak dihitung sebagai tagihan.
+        $billable = $billings->where('status', '!=', Billing::STATUS_CANCELLED);
+        $overdue = $billable->filter(fn (Billing $billing) => $billing->isOverdue());
 
-        $totalAmount = $billings->sum('total_amount');
+        $totalAmount = (float) $billable->sum('total_amount');
+        $totalPaid = (float) $billable->sum(fn (Billing $billing) => $billing->paidAmount());
 
-        $totalPaid = $billings->sum(
-            'payments_sum_amount'
-        );
-
-        $totalRemaining = $billings->sum(
-            fn (Billing $billing) => $billing->outstandingAmount()
-        );
-
-        $totalOverdue = $billings
-            ->filter(fn (Billing $billing) => $billing->isOverdue())
-            ->sum(fn (Billing $billing) => $billing->outstandingAmount());
-
-        $billingPeriods = BillingPeriod::query()
-            ->latest('year')
-            ->latest('month')
+        $recentPayments = Payment::query()
+            ->with('billing')
+            ->when($billingPeriodId, fn ($q) => $q->whereHas('billing', fn ($b) => $b->where('billing_period_id', $billingPeriodId)))
+            ->latest('payment_date')
+            ->latest('id')
+            ->limit(6)
             ->get();
 
         return view('billings.dashboard', [
-            'totalBilling' => $totalBilling,
+            'totalBilling' => $billable->count(),
             'totalAmount' => $totalAmount,
             'totalPaid' => $totalPaid,
-            'totalRemaining' => $totalRemaining,
-            'totalOverdue' => $totalOverdue,
-            'billingPeriods' => $billingPeriods,
+            'totalRemaining' => $billable->sum(fn (Billing $billing) => $billing->outstandingAmount()),
+            'totalOverdue' => $overdue->sum(fn (Billing $billing) => $billing->outstandingAmount()),
+            'collectionRate' => $totalAmount > 0 ? round($totalPaid / $totalAmount * 100, 1) : 0,
+            'statusCounts' => [
+                'paid' => $billable->where('status', Billing::STATUS_PAID)->count(),
+                'unpaid' => $billable->where('status', Billing::STATUS_UNPAID)->count() - $overdue->count(),
+                'overdue' => $overdue->count(),
+                'cancelled' => $billings->where('status', Billing::STATUS_CANCELLED)->count(),
+            ],
+            'activeServices' => CustomerService::where('status', CustomerService::STATUS_ACTIVE)->whereHas('customer')->count(),
+            'suspensionCandidates' => $this->billingService->getSuspensionCandidates()->count(),
+            'recentPayments' => $recentPayments,
+            'billingPeriods' => BillingPeriod::query()->latest('year')->latest('month')->get(),
             'billingPeriodId' => $billingPeriodId,
         ]);
     }
 
     public function receivables(Request $request)
     {
+        $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'billing_period_id' => ['nullable', 'integer'],
+            'overdue_only' => ['nullable', 'boolean'],
+        ]);
+
+        $search = $request->input('search');
+
         $query = Billing::query()
+            ->unpaid()
+            ->with('customer')
             ->withSum('payments', 'amount')
-            ->where('status', 'unpaid');
+            ->when($request->boolean('overdue_only'), fn ($q) => $q->overdue())
+            ->when($request->integer('billing_period_id'), fn ($q, $id) => $q->where('billing_period_id', $id))
+            ->when($search, fn ($q) => $q->where(fn ($q) => $q
+                ->where('customer_name', 'like', "%{$search}%")
+                ->orWhere('service_number', 'like', "%{$search}%")
+                ->orWhere('invoice_number', 'like', "%{$search}%")));
 
-        if ($request->filled('billing_period_id')) {
-
-            $query->where(
-                'billing_period_id',
-                $request->billing_period_id
-            );
-        }
-
-        if ($request->filled('search')) {
-
-            $search = $request->search;
-
-            $query->where(function ($query) use ($search) {
-
-                $query->where(
-                    'customer_name',
-                    'like',
-                    "%{$search}%"
-                );
-
-                $query->orWhere(
-                    'service_number',
-                    'like',
-                    "%{$search}%"
-                );
-
-                $query->orWhere(
-                    'invoice_number',
-                    'like',
-                    "%{$search}%"
-                );
-
-            });
-        }
-
-        $billings = $query
-            ->latest('due_date')
-            ->paginate(20)
-            ->withQueryString();
-
-        $billingPeriods = BillingPeriod::query()
-            ->latest('year')
-            ->latest('month')
-            ->get();
+        $all = (clone $query)->get();
+        $overdue = $all->filter(fn (Billing $billing) => $billing->isOverdue());
 
         return view('billings.receivables', [
-            'billings' => $billings,
-            'billingPeriods' => $billingPeriods,
+            'billings' => $query->orderBy('due_date')->orderBy('id')->paginate(20)->withQueryString(),
+            'billingPeriods' => BillingPeriod::query()->latest('year')->latest('month')->get(),
+            'summary' => [
+                'count' => $all->count(),
+                'outstanding' => $all->sum(fn (Billing $billing) => $billing->outstandingAmount()),
+                'overdueCount' => $overdue->count(),
+                'overdue' => $overdue->sum(fn (Billing $billing) => $billing->outstandingAmount()),
+                'customers' => $all->pluck('customer_id')->unique()->count(),
+            ],
         ]);
     }
 
     public function paymentReport(Request $request)
     {
-        $query = \App\Models\Payment::query()
-            ->with(['billing']);
+        $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'payment_method' => ['nullable', 'string', 'max:50'],
+            'billing_period_id' => ['nullable', 'integer'],
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
 
-        if ($request->filled('start_date')) {
-            $query->whereDate('payment_date', '>=', $request->start_date);
-        }
+        $search = $request->input('search');
 
-        if ($request->filled('end_date')) {
-            $query->whereDate('payment_date', '<=', $request->end_date);
-        }
+        $query = Payment::query()
+            ->with(['billing', 'creator'])
+            ->when($request->input('start_date'), fn ($q, $date) => $q->whereDate('payment_date', '>=', $date))
+            ->when($request->input('end_date'), fn ($q, $date) => $q->whereDate('payment_date', '<=', $date))
+            ->when($request->input('payment_method'), fn ($q, $method) => $q->where('payment_method', $method))
+            ->when($request->integer('billing_period_id'), fn ($q, $id) => $q->whereHas('billing', fn ($b) => $b->where('billing_period_id', $id)))
+            ->when($search, fn ($q) => $q->whereHas('billing', fn ($b) => $b->where(fn ($b) => $b
+                ->where('invoice_number', 'like', "%{$search}%")
+                ->orWhere('customer_name', 'like', "%{$search}%")
+                ->orWhere('service_number', 'like', "%{$search}%"))));
 
-        if ($request->filled('payment_method')) {
-            $query->where('payment_method', $request->payment_method);
-        }
-
-        if ($request->filled('billing_period_id')) {
-            $query->whereHas('billing', function ($query) use ($request) {
-                $query->where('billing_period_id', $request->billing_period_id);
-            });
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-
-            $query->whereHas('billing', function ($query) use ($search) {
-                $query->where('invoice_number', 'like', "%{$search}%");
-                $query->orWhere('customer_name', 'like', "%{$search}%");
-                $query->orWhere('service_number', 'like', "%{$search}%");
-            });
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Summary
-        |--------------------------------------------------------------------------
-        */
-
-        $totalTransactions = (clone $query)->count();
-
-        $totalAmount = (clone $query)->sum('amount');
-
-        $cashAmount = (clone $query)
-            ->where('payment_method', 'cash')
-            ->sum('amount');
-
-        $transferAmount = (clone $query)
-            ->where('payment_method', 'transfer')
-            ->sum('amount');
-
-        $qrisAmount = (clone $query)
-            ->where('payment_method', 'qris')
-            ->sum('amount');
-
-        $otherAmount = (clone $query)
-            ->where('payment_method', 'other')
-            ->sum('amount');
-
-        /*
-        |--------------------------------------------------------------------------
-        | Pagination
-        |--------------------------------------------------------------------------
-        */
-
-        $payments = $query
-            ->latest('payment_date')
-            ->latest('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $billingPeriods = \App\Models\BillingPeriod::query()
-            ->latest('year')
-            ->latest('month')
-            ->get();
+        // Ringkasan per metode (metode tak dikenal/kosong tetap tampil).
+        $byMethod = (clone $query)
+            ->reorder()
+            ->selectRaw('payment_method, COUNT(*) as transactions, SUM(amount) as total')
+            ->groupBy('payment_method')
+            ->get()
+            ->map(fn ($row) => [
+                'label' => Payment::METHODS[$row->payment_method] ?? ($row->payment_method ?: 'Tanpa metode'),
+                'transactions' => (int) $row->transactions,
+                'total' => (float) $row->total,
+            ])
+            ->sortByDesc('total')
+            ->values();
 
         return view('payments.report', [
-            'payments' => $payments,
-            'billingPeriods' => $billingPeriods,
-
-            'totalTransactions' => $totalTransactions,
-            'totalAmount' => $totalAmount,
-            'cashAmount' => $cashAmount,
-            'transferAmount' => $transferAmount,
-            'qrisAmount' => $qrisAmount,
-            'otherAmount' => $otherAmount,
+            'payments' => $query->latest('payment_date')->latest('id')->paginate(20)->withQueryString(),
+            'billingPeriods' => BillingPeriod::query()->latest('year')->latest('month')->get(),
+            'methods' => Payment::METHODS,
+            'byMethod' => $byMethod,
+            'totalTransactions' => $byMethod->sum('transactions'),
+            'totalAmount' => $byMethod->sum('total'),
         ]);
     }
 
@@ -386,11 +279,10 @@ class BillingController extends Controller
             );
         }
 
-        if ($request->filled('status')) {
-            $query->where(
-                'status',
-                $request->status
-            );
+        if ($request->input('status') === 'overdue') {
+            $query->overdue();
+        } elseif ($request->filled('status')) {
+            $query->where('status', $request->status);
         }
 
         if ($request->filled('search')) {
@@ -425,13 +317,14 @@ class BillingController extends Controller
 
         $summaryBillings = (clone $query)->get();
 
-        $totalBilling = $summaryBillings->count();
+        // Billing yang dibatalkan tidak dihitung dalam total tagihan.
+        $billableBillings = $summaryBillings->where('status', '!=', Billing::STATUS_CANCELLED);
 
-        $totalAmount = $summaryBillings->sum('total_amount');
+        $totalBilling = $billableBillings->count();
 
-        $totalPaid = $summaryBillings->sum(
-            'payments_sum_amount'
-        );
+        $totalAmount = $billableBillings->sum('total_amount');
+
+        $totalPaid = $billableBillings->sum(fn (Billing $billing) => $billing->paidAmount());
 
         $totalOutstanding = $summaryBillings->sum(fn (Billing $billing) => $billing->outstandingAmount());
 
@@ -604,8 +497,15 @@ class BillingController extends Controller
             ->latest('month')
             ->get();
 
+        // Hanya billing yang masih bersisa; opsional saring per kelompok umur.
+        $billings = $billings->filter(fn (Billing $billing) => isset($billing->aging_bucket));
+
+        if (array_key_exists((string) $request->input('bucket'), $aging)) {
+            $billings = $billings->where('aging_bucket', $request->input('bucket'));
+        }
+
         return view('billings.receivable-aging', [
-            'billings' => $billings,
+            'billings' => $billings->values(),
             'aging' => $aging,
             'billingPeriods' => $billingPeriods,
         ]);
@@ -624,11 +524,10 @@ class BillingController extends Controller
             );
         }
 
-        if ($request->filled('status')) {
-            $query->where(
-                'status',
-                $request->status
-            );
+        if ($request->input('status') === 'overdue') {
+            $query->overdue();
+        } elseif ($request->filled('status')) {
+            $query->where('status', $request->status);
         }
 
         if ($request->filled('search')) {
@@ -651,13 +550,13 @@ class BillingController extends Controller
 
         $summaryBillings = (clone $query)->get();
 
-        $totalBilling = $summaryBillings->count();
+        $billable = $summaryBillings->where('status', '!=', Billing::STATUS_CANCELLED);
 
-        $totalAmount = $summaryBillings->sum('total_amount');
+        $totalBilling = $billable->count();
 
-        $totalPaid = $summaryBillings->sum(
-            'payments_sum_amount'
-        );
+        $totalAmount = $billable->sum('total_amount');
+
+        $totalPaid = $billable->sum(fn (Billing $billing) => $billing->paidAmount());
 
         $totalOutstanding = $summaryBillings->sum(fn (Billing $billing) => $billing->outstandingAmount());
 
@@ -671,6 +570,7 @@ class BillingController extends Controller
         $billings = $query
             ->with([
                 'customerService',
+                'billingPeriod',
                 'payments',
             ])
             ->latest('due_date')
@@ -771,8 +671,8 @@ class BillingController extends Controller
                 'billingPeriod',
                 'payments',
             ])
-            ->latest('due_date')
-            ->latest('id')
+            ->orderBy('due_date')
+            ->orderBy('id')
             ->paginate(20)
             ->withQueryString();
 
@@ -800,6 +700,7 @@ class BillingController extends Controller
 
         return view('billings.suspension-review', [
             'candidates' => $candidates,
+            'suspendAfterDays' => (int) $this->configurationService->get('suspend_after_days', 15),
         ]);
     }
 

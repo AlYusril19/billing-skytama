@@ -23,6 +23,9 @@ class ConfigurationController extends Controller
             'billingConfigurations' => $this->configurationService->getByGroup('billing'),
             'serviceConfigurations' => $this->configurationService->getByGroup('service'),
             'generalConfigurations' => $this->configurationService->getByGroup('general'),
+            'notificationConfigurations' => $this->configurationService->getByGroup('notification')
+                ->sortBy(fn ($c) => array_search($c->key, array_column(\App\Services\Notification\NotificationSettings::defaults(), 'key')))
+                ->values(),
         ]);
     }
 

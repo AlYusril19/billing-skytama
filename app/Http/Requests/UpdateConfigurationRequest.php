@@ -31,8 +31,29 @@ class UpdateConfigurationRequest extends FormRequest
             'configurations.auto_generate_enabled' => ['sometimes', 'required', Rule::in(['0', '1'])],
             'configurations.auto_generate_day' => ['sometimes', 'required', 'integer', 'between:1,28'],
 
+            'configurations.notification_whatsapp_enabled' => ['sometimes', 'required', Rule::in(['0', '1'])],
+            'configurations.notification_telegram_enabled' => ['sometimes', 'required', Rule::in(['0', '1'])],
+            'configurations.notify_invoice_issued' => ['sometimes', 'required', Rule::in(['0', '1'])],
+            'configurations.notify_payment_received' => ['sometimes', 'required', Rule::in(['0', '1'])],
+            'configurations.telegram_admin_chat_ids' => ['sometimes', 'nullable', 'string', 'max:255', 'regex:/^\s*-?\d+(\s*,\s*-?\d+)*\s*$/'],
+            'configurations.notify_due_reminder_days' => ['sometimes', 'nullable', 'string', 'max:50', 'regex:/^\s*\d{1,3}(\s*,\s*\d{1,3})*\s*$/'],
+            'configurations.notify_overdue_days' => ['sometimes', 'nullable', 'string', 'max:50', 'regex:/^\s*\d{1,3}(\s*,\s*\d{1,3})*\s*$/'],
+            'configurations.template_invoice_issued' => ['sometimes', 'required', 'string', 'max:2000'],
+            'configurations.template_due_reminder' => ['sometimes', 'required', 'string', 'max:2000'],
+            'configurations.template_overdue_reminder' => ['sometimes', 'required', 'string', 'max:2000'],
+            'configurations.template_payment_received' => ['sometimes', 'required', 'string', 'max:2000'],
+
             'configurations.service_prefix' => ['sometimes', 'required', 'alpha_num', 'max:10'],
             'configurations.timezone' => ['sometimes', 'required', 'timezone'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'configurations.telegram_admin_chat_ids.regex' => 'Chat ID Telegram berupa angka, pisahkan dengan koma. Contoh: 123456789, -100987654321.',
+            'configurations.notify_due_reminder_days.regex' => 'Isi angka hari dipisah koma, contoh: 3,1. Kosongkan untuk menonaktifkan.',
+            'configurations.notify_overdue_days.regex' => 'Isi angka hari dipisah koma, contoh: 1,7. Kosongkan untuk menonaktifkan.',
         ];
     }
 
@@ -49,6 +70,13 @@ class UpdateConfigurationRequest extends FormRequest
             'configurations.auto_generate_enabled' => 'generate otomatis',
             'configurations.auto_generate_day' => 'tanggal generate otomatis',
             'configurations.service_prefix' => 'prefix layanan',
+            'configurations.telegram_admin_chat_ids' => 'chat ID Telegram admin',
+            'configurations.notify_due_reminder_days' => 'hari pengingat sebelum jatuh tempo',
+            'configurations.notify_overdue_days' => 'hari pengingat setelah jatuh tempo',
+            'configurations.template_invoice_issued' => 'template tagihan baru',
+            'configurations.template_due_reminder' => 'template pengingat jatuh tempo',
+            'configurations.template_overdue_reminder' => 'template lewat jatuh tempo',
+            'configurations.template_payment_received' => 'template bukti pembayaran',
             'configurations.timezone' => 'zona waktu',
         ];
     }

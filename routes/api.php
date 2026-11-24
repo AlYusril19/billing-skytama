@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BillingController;
 use App\Http\Controllers\Api\V1\BillingPeriodController;
 use App\Http\Controllers\Api\V1\CustomerController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use Illuminate\Support\Facades\Route;
 
@@ -67,6 +68,16 @@ Route::prefix('v1')
                 ->name('billings.payments.index');
             Route::post('billings/{billing}/payments', [PaymentController::class, 'store'])
                 ->name('billings.payments.store');
+
+            // Notifikasi WhatsApp / Telegram (Phase 8)
+            Route::post('billings/{billing}/remind', [NotificationController::class, 'remind'])
+                ->middleware('throttle:20,1')
+                ->name('billings.remind');
+            Route::get('notifications', [NotificationController::class, 'index'])
+                ->name('notifications.index');
+            Route::post('notifications/{notification}/resend', [NotificationController::class, 'resend'])
+                ->middleware('throttle:20,1')
+                ->name('notifications.resend');
 
         });
 

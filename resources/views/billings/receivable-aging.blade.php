@@ -1,288 +1,113 @@
 @extends('layouts.app')
 
+@section('title', 'Umur Piutang')
+
+@php
+    $bucketColors = ['current' => 'info', '1_7' => 'warning', '8_30' => 'warning', '31_60' => 'danger', 'over_60' => 'danger'];
+    $activeBucket = request('bucket');
+    $grandTotal = collect($aging)->sum('amount');
+@endphp
+
 @section('content')
 
-<div class="container-fluid">
+<x-page-header title="Umur Piutang" subtitle="Sisa tagihan dikelompokkan berdasarkan lama lewat jatuh tempo">
+    <x-slot:actions>
+        <a href="{{ route('billings.receivables') }}" class="btn btn-outline-primary">
+            <i class="bx bx-wallet me-1" aria-hidden="true"></i>Daftar Piutang
+        </a>
+        <button type="button" class="btn btn-outline-secondary" onclick="window.print()">
+            <i class="bx bx-printer me-1" aria-hidden="true"></i>Cetak
+        </button>
+    </x-slot:actions>
+</x-page-header>
 
-    <x-page-header
-        title="Receivable Aging"
-        subtitle="Analisis umur piutang pelanggan"
-    />
+<x-filter :action="route('billings.receivable-aging')">
+    <div class="col-md-4">
+        @include('billings._period-options')
+    </div>
+    <x-form.search label="Cari" placeholder="Invoice, pelanggan, layanan" col="col-md-5" />
+    @if($activeBucket)
+        <input type="hidden" name="bucket" value="{{ $activeBucket }}">
+    @endif
+</x-filter>
 
-    {{-- Filter --}}
-    <div class="card mb-4">
-        <div class="card-body">
-
-            <form
-                action="{{ route('billings.receivable-aging') }}"
-                method="GET"
-            >
-
-                <div class="row g-3">
-
-                    <div class="col-md-4">
-                        <label class="form-label">
-                            Periode Billing
-                        </label>
-
-                        <select
-                            name="billing_period_id"
-                            class="form-select"
-                        >
-                            <option value="">
-                                Semua Periode
-                            </option>
-
-                            @foreach($billingPeriods as $period)
-
-                                <option
-                                    value="{{ $period->id }}"
-                                    @selected(
-                                        request('billing_period_id') == $period->id
-                                    )
-                                >
-                                    {{ $period->code }}
-                                </option>
-
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div class="col-md-5">
-                        <label class="form-label">
-                            Pencarian
-                        </label>
-
-                        <input
-                            type="text"
-                            name="search"
-                            class="form-control"
-                            placeholder="Invoice / pelanggan / layanan"
-                            value="{{ request('search') }}"
-                        >
-                    </div>
-
-                    <div class="col-md-3 d-flex align-items-end">
-
-                        <button
-                            type="submit"
-                            class="btn btn-primary me-2"
-                        >
-                            Filter
-                        </button>
-
-                        <a
-                            href="{{ route('billings.receivable-aging') }}"
-                            class="btn btn-secondary"
-                        >
-                            Reset
-                        </a>
-
-                    </div>
-
+<nav aria-label="Kelompok umur piutang" class="row g-3 mb-4">
+    @foreach($aging as $key => $bucket)
+        @php($isActive = $activeBucket === $key)
+        <div class="col-6 col-md-4 col-xl">
+            <a href="{{ route('billings.receivable-aging', array_filter(request()->only('billing_period_id', 'search')) + ($isActive ? [] : ['bucket' => $key])) }}"
+               class="card h-100 text-body {{ $isActive ? 'border border-2 border-primary' : '' }}"
+               @if($isActive) aria-current="true" @endif>
+                <div class="card-body">
+                    <span class="badge bg-label-{{ $bucketColors[$key] ?? 'secondary' }} mb-2">{{ $bucket['label'] }}</span>
+                    <p class="h5 mb-0 text-nowrap">@rupiah($bucket['amount'])</p>
+                    <small class="text-muted">
+                        {{ $bucket['count'] }} billing
+                        @if($grandTotal > 0) · {{ round($bucket['amount'] / $grandTotal * 100) }}%@endif
+                    </small>
                 </div>
-
-            </form>
-
+            </a>
         </div>
-    </div>
-
-
-    {{-- Aging Summary --}}
-    <div class="row g-3 mb-4">
-
-        @foreach($aging as $item)
-
-            <div class="col-md-6 col-xl">
-
-                <div class="card h-100">
-
-                    <div class="card-body">
-
-                        <div class="text-muted mb-1">
-                            {{ $item['label'] }}
-                        </div>
-
-                        <h5 class="mb-1">
-                            Rp {{ number_format($item['amount'], 0, ',', '.') }}
-                        </h5>
-
-                        <small class="text-muted">
-                            {{ number_format($item['count'], 0, ',', '.') }}
-                            billing
-                        </small>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        @endforeach
-
-    </div>
-
-
-    {{-- Detail --}}
-    <div class="card">
-
-        <div class="card-header">
-            <h5 class="mb-0">
-                Detail Piutang
-            </h5>
-        </div>
-
-        <div class="table-responsive">
-
-            <table class="table table-hover mb-0">
-
-                <thead>
-
-                    <tr>
-                        <th>No</th>
-                        <th>Invoice</th>
-                        <th>Pelanggan</th>
-                        <th>Layanan</th>
-                        <th>Jatuh Tempo</th>
-                        <th>Umur</th>
-                        <th>Outstanding</th>
-                        <th>Kategori</th>
-                    </tr>
-
-                </thead>
-
-                <tbody>
-
-                    @forelse($billings as $billing)
-
-                        @if(($billing->outstanding_amount ?? 0) <= 0)
-                            @continue
-                        @endif
-
-                        <tr>
-
-                            <td>
-                                {{ $loop->iteration }}
-                            </td>
-
-                            <td>
-                                <a
-                                    href="{{ route('billings.show', $billing) }}"
-                                >
-                                    {{ $billing->invoice_number }}
-                                </a>
-                            </td>
-
-                            <td>
-                                {{ $billing->customer_name }}
-                            </td>
-
-                            <td>
-                                {{ $billing->service_number }}
-                            </td>
-
-                            <td>
-                                {{ $billing->due_date->format('d/m/Y') }}
-                            </td>
-
-                            <td>
-
-                                @if($billing->aging_days <= 0)
-
-                                    Belum jatuh tempo
-
-                                @else
-
-                                    {{ $billing->aging_days }} hari
-
-                                @endif
-
-                            </td>
-
-                            <td>
-                                Rp
-                                {{ number_format(
-                                    $billing->outstanding_amount,
-                                    0,
-                                    ',',
-                                    '.'
-                                ) }}
-                            </td>
-
-                            <td>
-
-                                @switch($billing->aging_bucket)
-
-                                    @case('current')
-
-                                        <span class="badge bg-success">
-                                            Belum Jatuh Tempo
-                                        </span>
-
-                                        @break
-
-                                    @case('1_7')
-
-                                        <span class="badge bg-warning text-dark">
-                                            1–7 Hari
-                                        </span>
-
-                                        @break
-
-                                    @case('8_30')
-
-                                        <span class="badge bg-warning text-dark">
-                                            8–30 Hari
-                                        </span>
-
-                                        @break
-
-                                    @case('31_60')
-
-                                        <span class="badge bg-danger">
-                                            31–60 Hari
-                                        </span>
-
-                                        @break
-
-                                    @case('over_60')
-
-                                        <span class="badge bg-danger">
-                                            >60 Hari
-                                        </span>
-
-                                        @break
-
-                                @endswitch
-
-                            </td>
-
-                        </tr>
-
-                    @empty
-
-                        <tr>
-
-                            <td
-                                colspan="8"
-                                class="text-center py-4"
-                            >
-                                Tidak ada piutang.
-
-                            </td>
-
-                        </tr>
-
-                    @endforelse
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-    </div>
-
-</div>
+    @endforeach
+</nav>
+
+@if($activeBucket && isset($aging[$activeBucket]))
+    <p class="mb-3">
+        Menampilkan kelompok <strong>{{ $aging[$activeBucket]['label'] }}</strong>.
+        <a href="{{ route('billings.receivable-aging', array_filter(request()->only('billing_period_id', 'search'))) }}">Tampilkan semua</a>
+    </p>
+@endif
+
+<x-table>
+    <caption class="visually-hidden">Detail umur piutang</caption>
+    <thead>
+        <tr>
+            <th scope="col">Pelanggan</th>
+            <th scope="col">Invoice</th>
+            <th scope="col">Jatuh Tempo</th>
+            <th scope="col">Umur</th>
+            <th scope="col" class="text-end">Sisa</th>
+            <th scope="col" class="text-end d-print-none">Aksi</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse($billings as $billing)
+            <tr>
+                <td>
+                    {{ $billing->customer_name }}
+                    <small class="text-muted d-block">{{ $billing->service_number }}</small>
+                </td>
+                <td><a href="{{ route('billings.show', $billing) }}">{{ $billing->invoice_number }}</a></td>
+                <td class="text-nowrap">{{ $billing->due_date->format('d/m/Y') }}</td>
+                <td>
+                    <span class="badge bg-label-{{ $bucketColors[$billing->aging_bucket] ?? 'secondary' }}">
+                        {{ $billing->aging_days > 0 ? $billing->aging_days.' hari' : $aging[$billing->aging_bucket]['label'] }}
+                    </span>
+                </td>
+                <td class="text-end text-nowrap fw-semibold">@rupiah($billing->outstanding_amount)</td>
+                <td class="text-end d-print-none">
+                    <a href="{{ route('billings.payments.create', $billing) }}" class="btn btn-sm btn-success">
+                        Bayar<span class="visually-hidden"> {{ $billing->invoice_number }}</span>
+                    </a>
+                </td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="6">
+                    <x-empty text="Tidak ada piutang pada filter ini." />
+                </td>
+            </tr>
+        @endforelse
+    </tbody>
+    @if($billings->isNotEmpty())
+        <tfoot>
+            <tr>
+                <th scope="row" colspan="4" class="text-end">Total</th>
+                <th class="text-end text-nowrap">@rupiah($billings->sum('outstanding_amount'))</th>
+                <th class="d-print-none"></th>
+            </tr>
+        </tfoot>
+    @endif
+</x-table>
 
 @endsection

@@ -63,3 +63,49 @@ php artisan billing:generate-monthly --date=2026-12-01 --force  # abaikan aktif/
 ```
 
 Hasil generate otomatis dicatat di `storage/logs/laravel.log`.
+
+## Notifikasi WhatsApp / Telegram (Phase 8)
+
+Migration `2026_11_24_110000_create_notification_logs_table` menambah tabel `notification_logs`
+(antrian + riwayat pesan) dan konfigurasi grup **Notifikasi** (default **nonaktif**).
+
+### 1. Provider (`.env`)
+
+```dotenv
+# WhatsApp ke pelanggan: log (uji, hanya dicatat ke laravel.log) | fonnte
+WHATSAPP_DRIVER=fonnte
+FONNTE_TOKEN=token-device-dari-dashboard-fonnte
+
+# Telegram ke admin: log | telegram
+TELEGRAM_DRIVER=telegram
+TELEGRAM_BOT_TOKEN=123456:ABC-token-dari-BotFather
+```
+
+Setelah mengubah `.env`: `php artisan config:clear` (atau `config:cache` di production).
+Token hanya disimpan di `.env`, tidak di database dan tidak tampil di aplikasi.
+
+Chat ID admin Telegram: kirim pesan apa saja ke bot, lalu buka
+`https://api.telegram.org/bot<TOKEN>/getUpdates` dan salin `chat.id`.
+
+### 2. Aktifkan di aplikasi
+
+**Konfigurasi → Notifikasi**: aktifkan WhatsApp/Telegram, isi chat ID admin, atur hari pengingat
+dan template pesan. Uji dulu lewat **Notifikasi → Kirim Pesan Uji**.
+
+### 3. Jadwal (butuh `schedule:run` setiap menit, lihat bagian Scheduler)
+
+| Perintah | Jadwal | Fungsi |
+|---|---|---|
+| `notifications:send-reminders` | 08:00 WIB | antrikan pengingat H-n sebelum & n hari setelah jatuh tempo |
+| `notifications:dispatch` | tiap menit, 07:00–21:00 WIB | kirim antrian; gagal dicoba ulang maks. 3× (jeda 10 menit) |
+
+Tagihan baru dari generate otomatis (01:00) ikut menunggu dan baru terkirim mulai 07:00.
+Pesan otomatis tidak pernah terkirim dua kali (kunci unik `dedupe_key`).
+Tanpa scheduler, antrian bisa dikirim manual dari tombol **Kirim Antrian Sekarang**.
+
+Uji manual:
+
+```bash
+php artisan notifications:send-reminders --date=2026-12-07
+php artisan notifications:dispatch
+```

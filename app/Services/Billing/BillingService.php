@@ -6,6 +6,7 @@ use App\Models\Billing;
 use App\Models\BillingPeriod;
 use App\Models\CustomerService;
 use App\Services\Configuration\ConfigurationService;
+use App\Services\Notification\BillingNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -13,7 +14,8 @@ use Carbon\Carbon;
 class BillingService
 {
     public function __construct(
-        private ConfigurationService $configurationService
+        private ConfigurationService $configurationService,
+        private BillingNotifier $notifier,
     ) {}
     public const MODE_GLOBAL = 'global';
     public const MODE_PER_SERVICE = 'per_service';
@@ -34,8 +36,9 @@ class BillingService
     public function generate(BillingPeriod $period, ?int $userId = null): int
     {
         $userId ??= Auth::id();
+        $createdIds = [];
 
-        return DB::transaction(function () use ($period, $userId) {
+        $count = DB::transaction(function () use ($period, $userId, &$createdIds) {
 
             /** @var BillingPeriod $locked */
             $locked = BillingPeriod::query()
@@ -54,7 +57,7 @@ class BillingService
 
             foreach ($this->billableServices($locked) as $service) {
 
-                $this->createBilling(
+                $createdIds[] = $this->createBilling(
                     $locked,
                     $service,
                     $this->formatInvoiceNumber($prefix, $locked, ++$sequence),
@@ -75,6 +78,14 @@ class BillingService
 
             return $count;
         });
+
+        // Notifikasi diantrikan setelah commit; kegagalannya tidak membatalkan generate.
+        if ($createdIds !== []) {
+            rescue(fn () => $this->notifier->invoicesIssued($createdIds));
+            rescue(fn () => $this->notifier->generateSummary($period, $count));
+        }
+
+        return $count;
     }
 
     /** Jumlah layanan yang akan ditagih bila generate dijalankan sekarang. */
@@ -163,8 +174,8 @@ class BillingService
         string $invoiceNumber,
         Carbon $dueDate,
         ?int $userId
-    ): void {
-        Billing::create([
+    ): int {
+        return Billing::create([
             'billing_period_id' => $period->id,
             'customer_id' => $service->customer_id,
             'customer_service_id' => $service->id,
@@ -181,7 +192,7 @@ class BillingService
             'status' => Billing::STATUS_UNPAID,
             'created_by' => $userId,
             'updated_by' => $userId,
-        ]);
+        ])->id;
     }
 
     public function getSuspensionCandidates()

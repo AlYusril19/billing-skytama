@@ -88,3 +88,23 @@ Accepted
 
 Tanggal:
 24 November 2026
+
+---
+
+## Notifikasi lewat antrian tabel, bukan queue worker (Phase 8)
+
+Semua pesan dicatat dulu di `notification_logs` (pending) lalu dikirim oleh scheduler
+`notifications:dispatch` setiap menit pada jam 07:00–21:00 WIB. Tidak memakai `queue:work`
+karena server XAMPP/Windows hanya menjalankan `schedule:run`. Keuntungan: riwayat & status
+kirim terlihat di aplikasi, kirim ulang mudah, pesan otomatis anti-dobel (`dedupe_key` unik),
+dan pelanggan tidak menerima pesan tengah malam. Kegagalan notifikasi tidak pernah
+membatalkan generate atau pembayaran.
+
+WhatsApp memakai driver yang dapat diganti (`log` default, `fonnte`); provider lain cukup
+menambah kelas `ChannelDriver`. Token provider hanya di `.env`.
+
+Status:
+Accepted
+
+Tanggal:
+24 November 2026

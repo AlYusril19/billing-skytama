@@ -73,6 +73,7 @@
 
         ['header' => 'Pelanggan'],
         ['label' => 'Customer', 'icon' => 'bx-user', 'route' => 'customers.index', 'active' => ['customers.index', 'customers.create', 'customers.edit', 'customers.show', 'customers.services.*', 'customers.billing-history', 'customers.outstanding']],
+        ['label' => 'Layanan Pelanggan', 'icon' => 'bx-wifi', 'route' => 'services.index', 'active' => 'services.*'],
         ['label' => 'Arsip Customer', 'icon' => 'bx-archive', 'route' => 'customers.archived', 'active' => 'customers.archived'],
 
         ['header' => 'Penagihan'],
@@ -81,6 +82,7 @@
         ['label' => 'Piutang', 'icon' => 'bx-wallet', 'route' => 'billings.receivables', 'active' => 'billings.receivables'],
         ['label' => 'Umur Piutang', 'icon' => 'bx-time-five', 'route' => 'billings.receivable-aging', 'active' => 'billings.receivable-aging'],
         ['label' => 'Review Suspend', 'icon' => 'bx-block', 'route' => 'billings.suspension-review', 'active' => 'billings.suspension-review*'],
+        ['label' => 'Notifikasi', 'icon' => 'bx-bell', 'route' => 'notifications.index', 'active' => 'notifications.*'],
 
         ['header' => 'Laporan'],
         ['label' => 'Laporan Billing', 'icon' => 'bx-bar-chart-alt-2', 'route' => 'billings.report', 'active' => 'billings.report'],

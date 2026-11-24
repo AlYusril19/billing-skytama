@@ -7,7 +7,7 @@
     'action' => url()->current(),
 ])
 
-<div class="card mb-4">
+<div class="card mb-4 d-print-none">
     <div class="card-body">
         <form method="GET" action="{{ $action }}" role="search" aria-label="Filter data">
             <div class="row g-3 align-items-end">

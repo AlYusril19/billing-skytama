@@ -4,6 +4,7 @@ namespace App\Services\Payment;
 
 use App\Models\Billing;
 use App\Models\Payment;
+use App\Services\Notification\BillingNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -12,6 +13,8 @@ use Illuminate\Validation\ValidationException;
  */
 class PaymentService
 {
+    public function __construct(private BillingNotifier $notifier) {}
+
     /**
      * Catat satu pembayaran. Baris billing dikunci (lockForUpdate) agar dua
      * pembayaran bersamaan tidak melebihi total tagihan.
@@ -21,6 +24,17 @@ class PaymentService
      * @throws ValidationException
      */
     public function record(Billing $billing, array $data, ?int $userId = null): Payment
+    {
+        $payment = $this->recordInTransaction($billing, $data, $userId);
+
+        // Bukti bayar (WA) & info admin (Telegram) diantrikan setelah commit;
+        // kegagalan notifikasi tidak membatalkan pembayaran.
+        rescue(fn () => $this->notifier->paymentReceived($payment));
+
+        return $payment;
+    }
+
+    private function recordInTransaction(Billing $billing, array $data, ?int $userId): Payment
     {
         return DB::transaction(function () use ($billing, $data, $userId) {
 

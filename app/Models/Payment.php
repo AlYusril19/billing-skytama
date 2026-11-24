@@ -7,6 +7,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Payment extends Model
 {
+    /** Metode pembayaran & labelnya (form, filter, laporan). */
+    public const METHODS = [
+        'cash' => 'Tunai',
+        'transfer' => 'Transfer Bank',
+        'qris' => 'QRIS',
+        'other' => 'Lainnya',
+    ];
+
+    public function methodLabel(): string
+    {
+        return self::METHODS[$this->payment_method] ?? ($this->payment_method ?: '-');
+    }
+
     protected $fillable = [
         'billing_id',
         'amount',

@@ -52,6 +52,16 @@ class PageSmokeTest extends TestCase
             'billing invoice' => ['/billings/{billing}/invoice'],
             'payment create' => ['/billings/{billing}/payments/create'],
             'payment report' => ['/payments/report'],
+            'payment report filtered' => ['/payments/report?start_date=2026-01-01&end_date=2026-12-31&payment_method=cash'],
+            'services' => ['/services'],
+            'services filtered' => ['/services?search=Customer&status=active'],
+            'service create (pick customer)' => ['/services/create'],
+            'billings overdue filter' => ['/billings?status=overdue'],
+            'receivables overdue only' => ['/billings/receivables?overdue_only=1'],
+            'aging bucket' => ['/billings/receivable-aging?bucket=over_60'],
+            'report overdue filter' => ['/billings/report?status=overdue'],
+            'customer history overdue' => ['/customers/{customer}/billing-history?status=overdue'],
+            'archived customer history' => ['/customers/{archived}/billing-history'],
         ];
     }
 
@@ -65,12 +75,16 @@ class PageSmokeTest extends TestCase
         $service = $this->makeService($customer, $user);
         $period = $this->makePeriod($user);
 
+        $archived = $this->makeCustomer();
+        $archived->delete();
+
         $this->actingAs($user);
         app(BillingService::class)->generate($period);
         $billing = Billing::firstOrFail();
 
         $uri = strtr($uri, [
             '{customer}' => $customer->id,
+            '{archived}' => $archived->id,
             '{service}' => $service->id,
             '{billing}' => $billing->id,
             '{package}' => $service->service_package_id,

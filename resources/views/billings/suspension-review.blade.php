@@ -1,396 +1,169 @@
 @extends('layouts.app')
 
+@section('title', 'Review Suspend')
+
 @section('content')
 
-<div class="container-fluid">
-
-    <x-page-header
-        title="Suspension Review"
-        subtitle="Daftar layanan yang perlu ditinjau karena tunggakan"
-    />
-
-
-
-    @if($candidates->count() > 0)
-
-        <form
-            action="{{ route('billings.suspension-review.process') }}"
-            method="POST"
-            id="suspensionForm"
-        >
-
-            @csrf
-
-            <input
-                type="hidden"
-                name="action"
-                id="action"
-                value=""
-            >
-
-            <div class="card">
-
-                <div class="card-header">
-
-                    <div class="d-flex justify-content-between align-items-center">
-
-                        <div>
-                            <h5 class="mb-1">
-                                Kandidat Suspend
-                            </h5>
-
-                            <small class="text-muted">
-                                {{ $candidates->count() }}
-                                layanan perlu ditinjau
-                            </small>
-                        </div>
-
-                        <div>
-
-                            <button
-                                type="button"
-                                class="btn btn-danger"
-                                onclick="submitSuspension('suspend')"
-                            >
-                                Suspend yang Dipilih
-                            </button>
-
-                            <button
-                                type="button"
-                                class="btn btn-warning"
-                                onclick="showToleranceModal()"
-                            >
-                                Beri Toleransi
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <div class="table-responsive">
-
-                    <table class="table table-hover mb-0">
-
-                        <thead>
-
-                            <tr>
-
-                                <th style="width: 40px;">
-                                    <input
-                                        type="checkbox"
-                                        class="form-check-input"
-                                        id="selectAll"
-                                    >
-                                </th>
-
-                                <th>Pelanggan</th>
-
-                                <th>Layanan</th>
-
-                                <th>Invoice</th>
-
-                                <th>Jatuh Tempo</th>
-
-                                <th>Overdue</th>
-
-                                <th>Outstanding</th>
-
-                            </tr>
-
-                        </thead>
-
-                        <tbody>
-
-                            @foreach($candidates as $service)
-
-                                <tr>
-
-                                    <td>
-
-                                        <input
-                                            type="checkbox"
-                                            class="form-check-input service-checkbox"
-                                            name="service_ids[]"
-                                            value="{{ $service->id }}"
-                                        >
-
-                                    </td>
-
-                                    <td>
-
-                                        <strong>
-                                            {{ $service->customer->name }}
-                                        </strong>
-
-                                    </td>
-
-                                    <td>
-                                        {{ $service->service_number }}
-                                    </td>
-
-                                    <td>
-
-                                        <a
-                                            href="{{ route(
-                                                'billings.show',
-                                                $service->suspension_billing
-                                            ) }}"
-                                        >
-                                            {{ $service->suspension_billing->invoice_number }}
-                                        </a>
-
-                                    </td>
-
-                                    <td>
-                                        {{ $service->suspension_billing->due_date->format('d/m/Y') }}
-                                    </td>
-
-                                    <td>
-
-                                        <span class="badge bg-danger">
-
-                                            {{ $service->suspension_days_overdue }}
-                                            hari
-
-                                        </span>
-
-                                    </td>
-
-                                    <td>
-
-                                        <strong>
-
-                                            Rp {{ number_format(
-                                                $service->suspension_outstanding,
-                                                0,
-                                                ',',
-                                                '.'
-                                            ) }}
-
-                                        </strong>
-
-                                    </td>
-
-                                </tr>
-
-                            @endforeach
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            </div>
-
-        </form>
-
-    @else
+<x-page-header title="Review Suspend"
+               subtitle="Layanan aktif dengan tagihan lewat jatuh tempo ≥ {{ $suspendAfterDays }} hari dan tanpa toleransi aktif">
+    <x-slot:actions>
+        <a href="{{ route('configurations.index') }}" class="btn btn-outline-secondary">
+            <i class="bx bx-cog me-1" aria-hidden="true"></i>Atur Batas Hari
+        </a>
+    </x-slot:actions>
+</x-page-header>
+
+@if($errors->any())
+    <div class="alert alert-danger" role="alert">
+        <ul class="mb-0 ps-3">
+            @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
+@if($candidates->isEmpty())
+    <x-card>
+        <x-empty text="Tidak ada layanan yang perlu disuspend." />
+        <p class="text-muted text-center mb-0">Semua layanan masih dalam batas pembayaran atau sedang diberi toleransi.</p>
+    </x-card>
+@else
+    <form action="{{ route('billings.suspension-review.process') }}" method="POST" id="suspensionForm">
+        @csrf
+        <input type="hidden" name="action" id="action" value="">
 
         <div class="card">
-
-            <div class="card-body text-center py-5">
-
-                <h5>
-                    Tidak ada layanan yang perlu disuspend.
-                </h5>
-
-                <p class="text-muted mb-0">
-                    Semua layanan masih dalam batas pembayaran
-                    atau memiliki toleransi aktif.
-                </p>
-
-            </div>
-
-        </div>
-
-    @endif
-
-</div>
-
-
-{{-- Tolerance Modal --}}
-<div
-    class="modal fade"
-    id="toleranceModal"
-    tabindex="-1"
->
-
-    <div class="modal-dialog">
-
-        <div class="modal-content">
-
-            <div class="modal-header">
-
-                <h5 class="modal-title">
-                    Berikan Toleransi
-                </h5>
-
-                <button
-                    type="button"
-                    class="btn-close"
-                    data-bs-dismiss="modal"
-                ></button>
-
-            </div>
-
-            <div class="modal-body">
-
-                <div class="mb-3">
-
-                    <label class="form-label">
-                        Toleransi Sampai
-                    </label>
-
-                    <input
-                        type="date"
-                        name="tolerance_until"
-                        form="suspensionForm"
-                        class="form-control"
-                        min="{{ now()->toDateString() }}"
-                        required
-                    >
-
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h2 class="h5 mb-1">Kandidat Suspend</h2>
+                    <small class="text-muted"><span id="selectedCount">0</span> dari {{ $candidates->count() }} layanan dipilih</small>
                 </div>
-
-                <div class="mb-3">
-
-                    <label class="form-label">
-                        Catatan
-                    </label>
-
-                    <textarea
-                        name="tolerance_note"
-                        form="suspensionForm"
-                        class="form-control"
-                        rows="3"
-                        placeholder="Contoh: Janji bayar akhir bulan"
-                    ></textarea>
-
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-warning" onclick="showToleranceModal()">
+                        <i class="bx bx-time me-1" aria-hidden="true"></i>Beri Toleransi
+                    </button>
+                    <button type="button" class="btn btn-danger" onclick="submitSuspension()">
+                        <i class="bx bx-block me-1" aria-hidden="true"></i>Suspend yang Dipilih
+                    </button>
                 </div>
-
             </div>
 
-            <div class="modal-footer">
-
-                <button
-                    type="button"
-                    class="btn btn-secondary"
-                    data-bs-dismiss="modal"
-                >
-                    Batal
-                </button>
-
-                <button
-                    type="button"
-                    class="btn btn-warning"
-                    onclick="submitTolerance()"
-                >
-                    Simpan Toleransi
-                </button>
-
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <caption class="visually-hidden">Kandidat suspend</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" style="width: 40px">
+                                <input type="checkbox" class="form-check-input" id="selectAll" aria-label="Pilih semua layanan">
+                            </th>
+                            <th scope="col">Pelanggan</th>
+                            <th scope="col">Layanan</th>
+                            <th scope="col">Invoice Tertua</th>
+                            <th scope="col">Lewat</th>
+                            <th scope="col" class="text-end">Sisa</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($candidates as $service)
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input service-checkbox" name="service_ids[]"
+                                           value="{{ $service->id }}" id="svc-{{ $service->id }}"
+                                           @checked(in_array($service->id, old('service_ids', [])))>
+                                    <label for="svc-{{ $service->id }}" class="visually-hidden">Pilih {{ $service->customer->name }} {{ $service->service_number }}</label>
+                                </td>
+                                <td>
+                                    <a href="{{ route('customers.outstanding', $service->customer) }}" class="fw-semibold">{{ $service->customer->name }}</a>
+                                    <small class="d-block"><a href="tel:{{ $service->customer->phone }}" class="text-muted">{{ $service->customer->phone }}</a></small>
+                                </td>
+                                <td>{{ $service->service_number }}</td>
+                                <td>
+                                    <a href="{{ route('billings.show', $service->suspension_billing) }}">{{ $service->suspension_billing->invoice_number }}</a>
+                                    <small class="text-muted d-block">jatuh tempo {{ $service->suspension_billing->due_date->format('d/m/Y') }}</small>
+                                </td>
+                                <td><span class="badge bg-label-danger">{{ $service->suspension_days_overdue }} hari</span></td>
+                                <td class="text-end text-nowrap fw-semibold">@rupiah($service->suspension_outstanding)</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
-
         </div>
+    </form>
 
+    <div class="modal fade" id="toleranceModal" tabindex="-1" aria-labelledby="toleranceModalTitle" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="toleranceModalTitle">Beri Toleransi</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">Layanan terpilih tidak muncul sebagai kandidat suspend sampai tanggal ini.</p>
+                    <div class="mb-3">
+                        <label for="tolerance_until" class="form-label">Toleransi sampai <span class="text-danger" aria-hidden="true">*</span></label>
+                        <input id="tolerance_until" type="date" name="tolerance_until" form="suspensionForm" class="form-control"
+                               min="{{ now()->toDateString() }}" value="{{ old('tolerance_until', now()->addDays(7)->toDateString()) }}" required>
+                    </div>
+                    <div class="mb-0">
+                        <label for="tolerance_note" class="form-label">Catatan</label>
+                        <textarea id="tolerance_note" name="tolerance_note" form="suspensionForm" class="form-control" rows="3"
+                                  placeholder="Contoh: janji bayar akhir bulan">{{ old('tolerance_note') }}</textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-warning" onclick="submitTolerance()">Simpan Toleransi</button>
+                </div>
+            </div>
+        </div>
     </div>
-
-</div>
-
-
-@push('scripts')
-
-<script>
-
-    document.getElementById('selectAll')?.addEventListener(
-        'change',
-        function () {
-
-            document
-                .querySelectorAll('.service-checkbox')
-                .forEach(function (checkbox) {
-
-                    checkbox.checked = this.checked;
-
-                }, this);
-
-        }
-    );
-
-
-    function getSelectedServices()
-    {
-        return document.querySelectorAll(
-            '.service-checkbox:checked'
-        );
-    }
-
-
-    function submitSuspension(action)
-    {
-        const selected = getSelectedServices();
-
-        if (selected.length === 0) {
-
-            alert('Pilih minimal satu layanan.');
-
-            return;
-        }
-
-        if (
-            !confirm(
-                'Suspend layanan yang dipilih?'
-            )
-        ) {
-            return;
-        }
-
-        document.getElementById('action').value = action;
-
-        document.getElementById('suspensionForm').submit();
-    }
-
-
-    function showToleranceModal()
-    {
-        const selected = getSelectedServices();
-
-        if (selected.length === 0) {
-
-            alert('Pilih minimal satu layanan.');
-
-            return;
-        }
-
-        const modal = new bootstrap.Modal(
-            document.getElementById('toleranceModal')
-        );
-
-        modal.show();
-    }
-
-
-    function submitTolerance()
-    {
-        const selected = getSelectedServices();
-
-        if (selected.length === 0) {
-
-            alert('Pilih minimal satu layanan.');
-
-            return;
-        }
-
-        document.getElementById('action').value = 'tolerance';
-
-        document.getElementById('suspensionForm').submit();
-    }
-
-</script>
-
-@endpush
+@endif
 
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const boxes = () => document.querySelectorAll('.service-checkbox');
+    const selected = () => document.querySelectorAll('.service-checkbox:checked');
+    const counter = document.getElementById('selectedCount');
+    const selectAll = document.getElementById('selectAll');
+    const updateCount = () => { if (counter) counter.textContent = selected().length; };
+
+    selectAll?.addEventListener('change', function () {
+        boxes().forEach((box) => { box.checked = this.checked; });
+        updateCount();
+    });
+    boxes().forEach((box) => box.addEventListener('change', updateCount));
+    updateCount();
+
+    function requireSelection() {
+        if (selected().length === 0) {
+            alert('Pilih minimal satu layanan terlebih dahulu.');
+            return false;
+        }
+        return true;
+    }
+
+    window.submitSuspension = function () {
+        if (!requireSelection()) return;
+        if (!confirm('Suspend ' + selected().length + ' layanan yang dipilih?')) return;
+        document.getElementById('action').value = 'suspend';
+        document.getElementById('suspensionForm').submit();
+    };
+
+    window.showToleranceModal = function () {
+        if (!requireSelection()) return;
+        new bootstrap.Modal(document.getElementById('toleranceModal')).show();
+    };
+
+    window.submitTolerance = function () {
+        if (!requireSelection()) return;
+        document.getElementById('action').value = 'tolerance';
+        document.getElementById('suspensionForm').submit();
+    };
+})();
+</script>
+@endpush

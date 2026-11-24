@@ -403,7 +403,64 @@ Pencatatan dikunci per billing, jadi dua kasir yang membayar bersamaan tidak bis
 
 ---
 
-## 7. Contoh
+## 7. Notifikasi (WhatsApp / Telegram)
+
+WhatsApp dikirim ke pelanggan (tagihan baru, pengingat, bukti bayar); Telegram ke admin
+(pembayaran masuk, ringkasan generate). Pesan otomatis masuk antrian lalu dikirim scheduler
+(07:00–21:00 WIB). Endpoint di bawah mengirim **langsung** tanpa menunggu antrian.
+
+### Objek Notifikasi
+
+```json
+{
+  "id": 12,
+  "channel": "whatsapp",
+  "type": "payment_received",
+  "type_label": "Bukti pembayaran",
+  "recipient": "6281234567890",
+  "recipient_name": "Andi",
+  "message": "Yth. Andi, ...",
+  "status": "sent",
+  "status_label": "Terkirim",
+  "attempts": 1,
+  "last_error": null,
+  "driver": "fonnte",
+  "sent_at": "2026-11-25T08:01:04+07:00",
+  "customer_id": 3,
+  "billing_id": 41,
+  "payment_id": 7,
+  "invoice_number": "INV261100041",
+  "created_by": null,
+  "created_at": "2026-11-25T07:59:30+07:00"
+}
+```
+
+- `channel`: `whatsapp` | `telegram`
+- `status`: `pending` | `sending` | `sent` | `failed` (gagal dicoba ulang otomatis maks. 3×, jeda 10 menit)
+- `type`: `invoice_issued`, `due_reminder`, `overdue_reminder`, `manual_reminder`, `payment_received`,
+  `admin_payment`, `admin_generate`, `test`
+- `driver`: `log` berarti mode uji — pesan hanya dicatat di log server, tidak terkirim.
+
+### `GET /notifications`
+
+Filter: `status`, `channel`, `type`, `search` (nama/nomor/invoice), `billing_id`, `customer_id`,
+`date_from`, `date_to`, `per_page` (1–100). Terbaru di atas. Tambahan `meta.status_counts`
+berisi jumlah per status (`{"pending": 2, "sending": 0, "sent": 120, "failed": 1}`).
+
+### `POST /notifications/{id}/resend` → `200`
+
+Kirim sekarang pesan berstatus `pending`/`failed`. `409` bila sudah terkirim / sedang diproses,
+`502` bila provider menolak (detail di `data.last_error`).
+
+### `POST /billings/{id | invoice_number}/remind` → `201`
+
+Kirim pengingat WhatsApp untuk tagihan belum lunas (template mengikuti status jatuh tempo).
+`422` bila WhatsApp nonaktif, tagihan sudah lunas/dibatalkan, atau nomor pelanggan tidak valid.
+`502` bila provider menolak.
+
+---
+
+## 8. Contoh
 
 ```bash
 # Login
@@ -431,9 +488,9 @@ const { data, meta } = await res.json();
 
 ---
 
-## 8. Untuk backend / deployment
+## 9. Untuk backend / deployment
 
 - `.env`: `APP_URL_API` (alamat Gudang), `BILLING_API_KEY` (untuk server-to-server; kosong = API key ditolak).
 - Setelah mengubah `.env` di production: `php artisan config:cache && php artisan route:cache`.
 - CORS: atur `config/cors.php` sesuai domain frontend sebelum frontend dipakai dari domain lain.
-- Generate otomatis & scheduler: lihat `docs/OPERATIONS.md`.
+- Generate otomatis, notifikasi & scheduler: lihat `docs/OPERATIONS.md`.

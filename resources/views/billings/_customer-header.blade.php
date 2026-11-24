@@ -1,0 +1,34 @@
+{{-- Header & navigasi tab halaman tagihan per pelanggan. Variabel: $customer, $title, $active --}}
+<x-page-header :title="$title" subtitle="{{ $customer->name }} · {{ $customer->customer_code }}{{ $customer->trashed() ? ' · diarsipkan' : '' }}">
+    <x-slot:actions>
+        @unless($customer->trashed())
+            <a href="{{ route('customers.show', $customer) }}" class="btn btn-outline-secondary">
+                <i class="bx bx-user me-1" aria-hidden="true"></i>Detail Pelanggan
+            </a>
+        @else
+            <a href="{{ route('customers.archived') }}" class="btn btn-outline-secondary">
+                <i class="bx bx-archive me-1" aria-hidden="true"></i>Arsip Customer
+            </a>
+        @endunless
+        <button type="button" class="btn btn-outline-secondary" onclick="window.print()">
+            <i class="bx bx-printer me-1" aria-hidden="true"></i>Cetak
+        </button>
+    </x-slot:actions>
+</x-page-header>
+
+@if($customer->trashed())
+    <div class="alert alert-secondary" role="note">
+        Pelanggan ini <strong>diarsipkan</strong> sejak {{ $customer->deleted_at->format('d/m/Y') }}. Histori tagihan tetap dapat dilihat.
+    </div>
+@endif
+
+<ul class="nav nav-pills mb-4 d-print-none">
+    <li class="nav-item">
+        <a class="nav-link {{ $active === 'history' ? 'active' : '' }}" @if($active === 'history') aria-current="page" @endif
+           href="{{ route('customers.billing-history', $customer) }}">Riwayat Tagihan</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {{ $active === 'outstanding' ? 'active' : '' }}" @if($active === 'outstanding') aria-current="page" @endif
+           href="{{ route('customers.outstanding', $customer) }}">Belum Lunas</a>
+    </li>
+</ul>

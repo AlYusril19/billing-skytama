@@ -11,7 +11,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Satu instance per proses agar driver notifikasi dipakai bersama.
+        $this->app->singleton(\App\Services\Notification\NotificationService::class);
     }
 
     /**
@@ -25,5 +26,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Pagination bawaan memakai markup Bootstrap 5 (tema Sneat).
         \Illuminate\Pagination\Paginator::useBootstrapFive();
+
+        // @rupiah($nilai) → "Rp 150.000"
+        \Illuminate\Support\Facades\Blade::directive('rupiah', fn (string $expression) => "<?php echo 'Rp '.number_format((float) ({$expression}), 0, ',', '.'); ?>");
     }
 }

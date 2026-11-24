@@ -12,6 +12,16 @@
             '0' => 'Nonaktif — generate manual dari menu Periode',
             '1' => 'Aktif — periode & billing dibuat otomatis setiap bulan',
         ],
+        'notification_whatsapp_enabled' => ['0' => 'Nonaktif', '1' => 'Aktif'],
+        'notification_telegram_enabled' => ['0' => 'Nonaktif', '1' => 'Aktif'],
+        'notify_invoice_issued' => ['0' => 'Tidak', '1' => 'Ya'],
+        'notify_payment_received' => ['0' => 'Tidak', '1' => 'Ya'],
+    ];
+
+    $fieldHelp = [
+        'telegram_admin_chat_ids' => 'Dapatkan chat ID dengan mengirim pesan ke bot, lalu buka getUpdates. Pisahkan beberapa admin dengan koma.',
+        'notify_due_reminder_days' => 'Contoh "3,1" = H-3 dan H-1. Kosongkan untuk menonaktifkan.',
+        'notify_overdue_days' => 'Contoh "1,7" = 1 dan 7 hari setelah jatuh tempo. Kosongkan untuk menonaktifkan.',
     ];
 
     $numberRange = [
@@ -23,6 +33,7 @@
     $groups = [
         'Perusahaan' => [$companyConfigurations, 'Ditampilkan pada invoice.'],
         'Penagihan' => [$billingConfigurations, 'Aturan pembuatan tagihan dan suspend.'],
+        'Notifikasi' => [$notificationConfigurations, 'WhatsApp ke pelanggan & Telegram ke admin. Token provider diatur di file .env.'],
         'Layanan' => [$serviceConfigurations, null],
         'Umum' => [$generalConfigurations, null],
     ];
@@ -45,7 +56,7 @@
     @foreach($groups as $title => [$configurations, $subtitle])
         @continue($configurations->isEmpty())
 
-        <x-card :title="$title" :subtitle="$subtitle" class="mb-4">
+        <x-card :title="$title" :subtitle="$subtitle" class="mb-4" id="{{ \Illuminate\Support\Str::slug($title) }}">
             <div class="row">
                 @foreach($configurations as $configuration)
                     @php
@@ -55,8 +66,12 @@
                         $label = $configuration->description ?: \Illuminate\Support\Str::headline($key);
                     @endphp
 
-                    <div class="col-md-6">
-                        @if($key === 'company_logo')
+                    <div class="{{ $configuration->type === 'text' ? 'col-12' : 'col-md-6' }}">
+                        @if($configuration->type === 'text')
+                            <x-form.textarea :name="$field" :label="$label" rows="6" id="cfg-{{ $key }}"
+                                             aria-describedby="cfg-placeholders">{{ $configuration->value }}</x-form.textarea>
+
+                        @elseif($key === 'company_logo')
                             <div class="mb-3">
                                 <label for="cfg-{{ $key }}" class="form-label">{{ $label }}</label>
                                 <input id="cfg-{{ $key }}" type="file" name="{{ $field }}" accept=".jpg,.jpeg,.png,.webp"
@@ -82,11 +97,26 @@
                             @php([$min, $max] = $numberRange[$key] ?? [null, null])
                             <x-form.input :name="$field" :label="$label" :value="$configuration->value" id="cfg-{{ $key }}"
                                           :type="$configuration->type === 'integer' ? 'number' : ($key === 'company_email' ? 'email' : 'text')"
-                                          :min="$min" :max="$max" />
+                                          :min="$min" :max="$max" :help="$fieldHelp[$key] ?? null" />
                         @endif
                     </div>
                 @endforeach
             </div>
+
+            @if($title === 'Notifikasi')
+                <div class="alert alert-info small mb-0" role="note" id="cfg-placeholders">
+                    <p class="mb-2">
+                        Pesan dikirim scheduler setiap menit pada pukul 07:00–21:00 WIB; pengingat dibuat setiap hari pukul 08:00.
+                        Riwayat & pesan uji ada di menu <a href="{{ route('notifications.index') }}">Notifikasi</a>.
+                    </p>
+                    <p class="mb-1"><strong>Kode yang bisa dipakai di template:</strong></p>
+                    <ul class="mb-0 ps-3 row row-cols-md-2">
+                        @foreach(\App\Services\Notification\NotificationSettings::PLACEHOLDERS as $code => $meaning)
+                            <li class="col"><code>{{ $code }}</code> {{ $meaning }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
             @if($title === 'Penagihan')
                 <div class="alert alert-info small mb-0" role="note">

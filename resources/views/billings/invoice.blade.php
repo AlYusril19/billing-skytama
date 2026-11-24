@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Invoice {{ $billing->invoice_number }}')
+@section('title', 'Invoice '.$billing->invoice_number)
 
 @section('content')
 
@@ -34,7 +34,7 @@
                             alt="{{ $companyName }}"
                             style="max-height: 70px; max-width: 220px;"> --}}
                         <img
-                            src="{{ asset('storage/'.$companyLogo) }}"
+                            src="{{ \Illuminate\Support\Str::startsWith($companyLogo, ['http://', 'https://']) ? $companyLogo : asset('storage/'.$companyLogo) }}"
                             alt="{{ $companyName }}"
                             style="max-height: 70px; max-width: 220px;">
 

@@ -2,9 +2,10 @@
     'name' => 'search',
     'label' => 'Pencarian',
     'placeholder' => 'Cari data…',
+    'col' => 'col-md-5',
 ])
 
-<div {{ $attributes->merge(['class' => 'col-md-5']) }}>
+<div class="{{ $col }}">
     <label for="filter-{{ $name }}" class="form-label">{{ $label }}</label>
     <input
         id="filter-{{ $name }}"

@@ -1,7 +1,7 @@
 {{--
     Badge status yang konsisten di semua halaman.
     <x-status-badge type="customer" :status="$customer->status" />
-    type: customer | service | billing
+    type: customer | service | billing | notification
 --}}
 @props([
     'type',
@@ -26,6 +26,12 @@
             'unpaid' => ['Belum Lunas', 'warning'],
             'paid' => ['Lunas', 'success'],
             'cancelled' => ['Dibatalkan', 'secondary'],
+        ],
+        'notification' => [
+            'pending' => ['Menunggu', 'warning'],
+            'sending' => ['Mengirim', 'info'],
+            'sent' => ['Terkirim', 'success'],
+            'failed' => ['Gagal', 'danger'],
         ],
     ];
 

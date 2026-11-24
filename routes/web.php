@@ -12,6 +12,7 @@ use App\Http\Controllers\ServiceCatalogController;
 use App\Http\Controllers\ServicePackageController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\NotificationController;
 
 // Route::get('/test-api', function (ApiAuthService $api) {
 
@@ -46,6 +47,11 @@ Route::middleware('auth')->group(function () {
     Route::patch('customers/{customer}/restore', [CustomerController::class, 'restore'])
         ->withTrashed()
         ->name('customers.restore');
+
+    // Layanan pelanggan (semua customer): tambah layanan dengan memilih customer.
+    Route::get('services', [CustomerServiceController::class, 'all'])->name('services.index');
+    Route::get('services/create', [CustomerServiceController::class, 'createAny'])->name('services.create');
+    Route::post('services', [CustomerServiceController::class, 'storeAny'])->name('services.store');
 
     Route::resource('customers', CustomerController::class);
     // Route::resource('customer-services', CustomerServiceController::class);
@@ -132,6 +138,17 @@ Route::middleware('auth')->group(function () {
         'billing-periods/{billing_period}/generate',
         [BillingPeriodController::class, 'generate']
     )->name('billing-periods.generate');
+
+    // Notifikasi WhatsApp / Telegram (Phase 8)
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/dispatch', [NotificationController::class, 'dispatch'])
+        ->middleware('throttle:10,1')->name('notifications.dispatch');
+    Route::post('notifications/test', [NotificationController::class, 'test'])
+        ->middleware('throttle:10,1')->name('notifications.test');
+    Route::post('notifications/{notification}/resend', [NotificationController::class, 'resend'])
+        ->middleware('throttle:30,1')->name('notifications.resend');
+    Route::post('billings/{billing}/remind', [NotificationController::class, 'remind'])
+        ->middleware('throttle:30,1')->name('billings.remind');
 
     Route::prefix('configurations')
     ->name('configurations.')

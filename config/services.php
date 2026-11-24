@@ -44,6 +44,22 @@ return [
     | API key untuk aplikasi eksternal yang mengakses Billing API
     | (header: X-API-Key). Kosong = API ditolak seluruhnya.
     */
+    /*
+    | Notifikasi (Phase 8). Token provider hanya di .env, tidak di database.
+    | WHATSAPP_DRIVER : log (default, hanya dicatat ke laravel.log) | fonnte
+    | TELEGRAM_DRIVER : log (default) | telegram
+    */
+    'whatsapp' => [
+        'driver' => env('WHATSAPP_DRIVER', 'log'),
+        'fonnte_token' => env('FONNTE_TOKEN'),
+        'fonnte_url' => env('FONNTE_URL', 'https://api.fonnte.com/send'),
+    ],
+
+    'telegram' => [
+        'driver' => env('TELEGRAM_DRIVER', 'log'),
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+    ],
+
     'billing_api' => [
         'key' => env('BILLING_API_KEY'),
     ],

@@ -2,63 +2,26 @@
 
 @section('title', 'Tambah Layanan')
 
+@php($backUrl = $customer ? route('customers.show', $customer) : route('services.index'))
+
 @section('content')
 
-<x-page-header
-    title="Tambah Layanan"
-    subtitle="Tambah layanan customer">
-
+<x-page-header title="Tambah Layanan"
+               subtitle="{{ $customer ? 'Untuk '.$customer->name.' ('.$customer->customer_code.')' : 'Pilih pelanggan lalu isi paket layanannya' }}">
     <x-slot:actions>
-
-        <x-button.cancel
-            :href="route('customers.services.index', $customer)" />
-
+        <x-button.cancel :href="$backUrl">Kembali</x-button.cancel>
     </x-slot:actions>
-
 </x-page-header>
 
-<div class="card">
-    <div class="card-body">
+<form action="{{ $customer ? route('customers.services.store', $customer) : route('services.store') }}" method="POST" novalidate>
+    @csrf
 
-        <form action="{{ route('customers.services.store', $customer) }}" method="POST">
+    @include('customer-services._form')
 
-            @csrf
-
-            @include('customer-services._form')
-
-            <div class="d-flex justify-content-end gap-2 mt-3">
-                <x-button.cancel :href="route('customers.services.index', $customer)" />
-                <x-button.save />
-            </div>
-
-        </form>
-
+    <div class="d-flex justify-content-end gap-2 mb-4">
+        <x-button.cancel :href="$backUrl" />
+        <x-button.save>Simpan Layanan</x-button.save>
     </div>
-</div>
+</form>
 
 @endsection
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-
-    const packageSelect = document.getElementById('service_package_id');
-    const monthlyPrice = document.getElementById('monthly_price');
-    const installationFee = document.getElementById('installation_fee');
-
-    if (!packageSelect || !monthlyPrice || !installationFee) {
-        return;
-    }
-
-    packageSelect.addEventListener('change', function () {
-
-        const option = this.options[this.selectedIndex];
-
-        monthlyPrice.value = option.dataset.price || '';
-        installationFee.value = option.dataset.installation || 0;
-
-    });
-
-});
-</script>
-@endpush

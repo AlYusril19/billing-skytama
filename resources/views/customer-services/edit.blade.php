@@ -4,52 +4,22 @@
 
 @section('content')
 
-<x-page-header title="Edit Layanan {{ $customer->name }}">
+<x-page-header title="Edit Layanan {{ $service->service_number }}" subtitle="{{ $customer->name }} ({{ $customer->customer_code }})">
     <x-slot:actions>
-        <x-button.cancel
-            :href="route('customers.services.index', $customer)">
-            Kembali
-        </x-button.cancel>
+        <x-button.cancel :href="route('customers.show', $customer)">Kembali</x-button.cancel>
     </x-slot:actions>
 </x-page-header>
 
-<form
-    action="{{ route('customers.services.update', [$customer, $service]) }}"
-    method="POST">
-
+<form action="{{ route('customers.services.update', [$customer, $service]) }}" method="POST" novalidate>
     @csrf
     @method('PUT')
 
     @include('customer-services._form')
 
-    <div class="d-flex justify-content-end gap-2 mt-3">
-        <x-button.cancel :href="route('customers.services.index', $customer)" />
+    <div class="d-flex justify-content-end gap-2 mb-4">
+        <x-button.cancel :href="route('customers.show', $customer)" />
         <x-button.save />
     </div>
-
 </form>
 
 @endsection
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-
-    const packageSelect = document.getElementById('service_package_id');
-    const monthlyPrice = document.getElementById('monthly_price');
-    const installationFee = document.getElementById('installation_fee');
-
-    if (!packageSelect || !monthlyPrice || !installationFee) {
-        return;
-    }
-
-    packageSelect.addEventListener('change', function () {
-        const option = this.options[this.selectedIndex];
-
-        monthlyPrice.value = option.dataset.price || '';
-        installationFee.value = option.dataset.installation || 0;
-    });
-
-});
-</script>
-@endpush

@@ -1,273 +1,98 @@
 @extends('layouts.app')
 
-@section('title', 'Billing')
+@section('title', 'Daftar Billing')
 
 @section('content')
 
-<x-page-header
-    title="Billing"
-    subtitle="Daftar tagihan pelanggan">
+<x-page-header title="Daftar Billing" subtitle="Tagihan pelanggan per periode">
+    <x-slot:actions>
+        <a href="{{ route('billing-periods.index') }}" class="btn btn-outline-primary">
+            <i class="bx bx-calendar me-1" aria-hidden="true"></i>Periode & Generate
+        </a>
+    </x-slot:actions>
 </x-page-header>
 
-<div class="card">
+<x-filter :action="route('billings.index')">
+    <x-form.search label="Cari" placeholder="Invoice, pelanggan, atau no. layanan" col="col-md-4" />
 
-    <div class="card-header">
-
-        <h5 class="mb-0">
-            Daftar Billing
-        </h5>
-
+    <div class="col-md-3">
+        <label for="filter-status" class="form-label">Status</label>
+        <select id="filter-status" name="status" class="form-select">
+            <option value="">Semua status</option>
+            @foreach(['unpaid' => 'Belum lunas', 'overdue' => 'Lewat jatuh tempo', 'paid' => 'Lunas', 'cancelled' => 'Dibatalkan'] as $value => $label)
+                <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
     </div>
 
-    <div class="card-body">
-
-
-        <div class="table-responsive">
-            <form
-                action="{{ route('billings.index') }}"
-                method="GET"
-                class="mb-4">
-
-                <div class="row">
-
-                    <div class="col-md-4 mb-3">
-
-                        <label class="form-label">
-                            Cari
-                        </label>
-
-                        <input
-                            type="text"
-                            name="search"
-                            class="form-control"
-                            value="{{ request('search') }}"
-                            placeholder="Invoice / pelanggan / layanan">
-
-                    </div>
-
-                    <div class="col-md-3 mb-3">
-
-                        <label class="form-label">
-                            Status
-                        </label>
-
-                        <select
-                            name="status"
-                            class="form-select">
-
-                            <option value="">
-                                Semua Status
-                            </option>
-
-                            <option
-                                value="unpaid"
-                                @selected(request('status') === 'unpaid')>
-
-                                Unpaid
-
-                            </option>
-
-                            <option
-                                value="paid"
-                                @selected(request('status') === 'paid')>
-
-                                Paid
-
-                            </option>
-
-                            <option
-                                value="cancelled"
-                                @selected(request('status') === 'cancelled')>
-
-                                Cancelled
-
-                            </option>
-
-                        </select>
-
-                    </div>
-
-                    <div class="col-md-3 mb-3">
-
-                        <label class="form-label">
-                            Periode
-                        </label>
-
-                        <select
-                            name="billing_period_id"
-                            class="form-select">
-
-                            <option value="">
-                                Semua Periode
-                            </option>
-
-                            @foreach($billingPeriods as $period)
-
-                                <option
-                                    value="{{ $period->id }}"
-                                    @selected(request('billing_period_id') == $period->id)>
-
-                                    {{ $period->code }}
-
-                                </option>
-
-                            @endforeach
-
-                        </select>
-
-                    </div>
-
-                    <div class="col-md-2 mb-3 d-flex align-items-end">
-
-                        <button
-                            type="submit"
-                            class="btn btn-primary me-2">
-
-                            Filter
-
-                        </button>
-
-                        <a
-                            href="{{ route('billings.index') }}"
-                            class="btn btn-secondary">
-
-                            Reset
-
-                        </a>
-
-                    </div>
-
-                </div>
-
-            </form>
-
-            <table class="table table-bordered table-hover">
-
-                <thead>
-
-                    <tr>
-
-                        <th>No</th>
-
-                        <th>Invoice</th>
-
-                        <th>Pelanggan</th>
-
-                        <th>Layanan</th>
-
-                        <th>Periode</th>
-
-                        <th>Total</th>
-
-                        <th>Jatuh Tempo</th>
-
-                        <th>Status</th>
-
-                    </tr>
-
-                </thead>
-
-                <tbody>
-
-                    @forelse($billings as $billing)
-
-                        <tr>
-
-                            <td>
-                                {{ $billings->firstItem() + $loop->index }}
-                            </td>
-
-                            <td>
-                                <a
-                                    href="{{ route('billings.show', $billing) }}">
-
-                                    {{ $billing->invoice_number }}
-
-                                </a>
-                            </td>
-
-                            <td>
-                                {{ $billing->customer_name }}
-                            </td>
-
-                            <td>
-                                {{ $billing->service_number }}
-                            </td>
-
-                            <td>
-                                {{ $billing->package_name }}
-                            </td>
-
-                            <td>
-                                Rp {{ number_format($billing->total_amount, 0, ',', '.') }}
-                            </td>
-
-                            <td>
-                                {{ $billing->due_date->format('d-m-Y') }}
-                            </td>
-
-                            <td>
-
-                                @if($billing->status === 'paid')
-
-                                    <span class="badge bg-success">
-                                        Paid
-                                    </span>
-
-                                @elseif($billing->status === 'cancelled')
-
-                                    <span class="badge bg-dark">
-                                        Cancelled
-                                    </span>
-
-                                @else
-
-                                    @if($billing->isOverdue())
-
-                                        <span class="badge bg-danger">
-                                            Overdue
-                                        </span>
-
-                                    @else
-
-                                        <span class="badge bg-warning text-dark">
-                                            Unpaid
-                                        </span>
-
-                                    @endif
-
-                                @endif
-
-                            </td>
-
-                        </tr>
-
-                    @empty
-
-                        <tr>
-
-                            <td
-                                colspan="8"
-                                class="text-center">
-
-                                Belum ada billing.
-
-                            </td>
-
-                        </tr>
-
-                    @endforelse
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-        {{ $billings->links() }}
-
+    <div class="col-md-3">
+        @include('billings._period-options')
     </div>
+</x-filter>
 
+<x-table>
+    <caption class="visually-hidden">Daftar billing</caption>
+    <thead>
+        <tr>
+            <th scope="col">Invoice</th>
+            <th scope="col">Pelanggan</th>
+            <th scope="col">Paket</th>
+            <th scope="col">Jatuh Tempo</th>
+            <th scope="col" class="text-end">Total</th>
+            <th scope="col" class="text-end">Sisa</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-end">Aksi</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse($billings as $billing)
+            <tr>
+                <td>
+                    <a href="{{ route('billings.show', $billing) }}" class="fw-semibold">{{ $billing->invoice_number }}</a>
+                    <small class="text-muted d-block">{{ $billing->billingPeriod?->code }}</small>
+                </td>
+                <td>
+                    @if($billing->customer)
+                        <a href="{{ route('customers.billing-history', $billing->customer) }}" class="text-body">{{ $billing->customer_name }}</a>
+                    @else
+                        {{ $billing->customer_name }}
+                    @endif
+                    <small class="text-muted d-block">{{ $billing->service_number }}</small>
+                </td>
+                <td>{{ $billing->package_name }}</td>
+                <td class="text-nowrap">
+                    {{ $billing->due_date->format('d/m/Y') }}
+                    @if($billing->isOverdue())
+                        <small class="text-danger d-block">{{ $billing->daysPastDue() }} hari lewat</small>
+                    @endif
+                </td>
+                <td class="text-end text-nowrap">@rupiah($billing->total_amount)</td>
+                <td class="text-end text-nowrap">@rupiah($billing->outstandingAmount())</td>
+                <td><x-status-badge type="billing" :status="$billing->status" :overdue="$billing->isOverdue()" /></td>
+                <td>
+                    <x-button.action class="justify-content-end flex-nowrap" aria-label="Aksi untuk {{ $billing->invoice_number }}">
+                        @if($billing->status === 'unpaid')
+                            <a href="{{ route('billings.payments.create', $billing) }}" class="btn btn-sm btn-success">
+                                <i class="bx bx-money me-1" aria-hidden="true"></i>Bayar
+                            </a>
+                        @endif
+                        <x-button.icon :href="route('billings.show', $billing)" icon="bx-show" label="Detail" variant="primary" />
+                        <x-button.icon :href="route('billings.invoice', $billing)" icon="bx-printer" label="Cetak invoice" variant="secondary" target="_blank" />
+                    </x-button.action>
+                </td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="8">
+                    <x-empty text="{{ request()->hasAny(['search', 'status', 'billing_period_id']) ? 'Tidak ada billing yang cocok dengan filter.' : 'Belum ada billing. Generate dari menu Periode & Generate.' }}" />
+                </td>
+            </tr>
+        @endforelse
+    </tbody>
+</x-table>
+
+<div class="mt-3">
+    {{ $billings->links() }}
 </div>
 
 @endsection

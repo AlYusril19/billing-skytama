@@ -24,6 +24,16 @@
   <!-- Vendors CSS -->
   <link rel="stylesheet" href="{{ asset('assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css') }}" />
   <!-- Page CSS -->
+  <style>
+    /* Cetak laporan: hanya konten utama. */
+    @media print {
+      #layout-menu, #layout-navbar, .content-footer, .layout-overlay, .alert-dismissible { display: none !important; }
+      .layout-page, .layout-wrapper, .layout-container { padding: 0 !important; margin: 0 !important; }
+      .content-wrapper .container-xxl { max-width: 100% !important; padding: 0 !important; }
+      .card { box-shadow: none !important; border: 1px solid #ddd !important; break-inside: avoid; }
+      a { color: inherit !important; text-decoration: none !important; }
+    }
+  </style>
   @stack('styles')
   <!-- Helpers -->
   <script src="{{ asset('assets/vendor/js/helpers.js') }}"></script>
