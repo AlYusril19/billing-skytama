@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\DuitkuCallbackController;
 use App\Http\Controllers\Api\V1\AccessController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\Api\V1\BillingController;
 use App\Http\Controllers\Api\V1\BillingPeriodController;
 use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\OnlinePaymentController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +23,11 @@ use Illuminate\Support\Facades\Route;
 | Hak akses (Phase 10): 'perm:...' sama dengan web. API key default hanya
 | boleh membaca (BILLING_API_PERMISSIONS untuk menambah).
 */
+
+// Callback payment gateway Duitku (tanpa login; diverifikasi signature HMAC-SHA256).
+Route::post('payments/duitku/callback', DuitkuCallbackController::class)
+    ->middleware('throttle:120,1')
+    ->name('payments.duitku.callback');
 
 Route::prefix('v1')
     ->name('api.v1.')
@@ -81,6 +88,14 @@ Route::prefix('v1')
             Route::post('notifications/{notification}/resend', [NotificationController::class, 'resend'])
                 ->middleware(['perm:notifications.manage', 'throttle:20,1'])
                 ->name('notifications.resend');
+
+            // Pembayaran online (Duitku)
+            Route::get('billings/{billing}/payment-link', [OnlinePaymentController::class, 'link'])
+                ->middleware('perm:payments.online')->name('billings.payment-link');
+            Route::get('online-payments', [OnlinePaymentController::class, 'index'])
+                ->middleware('perm:payments.online')->name('online-payments.index');
+            Route::post('online-payments/{onlinePayment}/check', [OnlinePaymentController::class, 'check'])
+                ->middleware(['perm:payments.online', 'throttle:10,1'])->name('online-payments.check');
 
             // Hak akses (Phase 10)
             Route::get('permissions', [AccessController::class, 'permissions'])

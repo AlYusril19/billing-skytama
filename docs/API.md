@@ -490,7 +490,7 @@ Daftar tetap (ditentukan di kode). Role bawaan: `superadmin` (semua, tidak dapat
 | Layanan | `services.view`, `services.create`, `services.update`, `services.delete` |
 | Paket & katalog | `catalog.view`, `catalog.manage` |
 | Billing | `billings.view`, `billing-periods.view`, `billing-periods.manage`, `billings.suspension` |
-| Pembayaran | `payments.create` |
+| Pembayaran | `payments.create`, `payments.online` |
 | Laporan | `reports.view` |
 | Notifikasi | `notifications.view`, `notifications.remind`, `notifications.manage` |
 | Konfigurasi | `configurations.manage` |
@@ -565,7 +565,77 @@ Catatan audit tidak dapat diubah atau dihapus (tidak ada endpoint, ditolak juga 
 
 ---
 
-## 9. Contoh
+## 9. Pembayaran Online (Duitku)
+
+Permission `payments.online`. Pelanggan membayar lewat **link publik** aplikasi (signed URL,
+tidak perlu login) yang mengarah ke halaman pembayaran Duitku. Pembayaran sukses tercatat otomatis
+sebagai pembayaran billing (`payment_method: "duitku"`).
+
+### `GET /billings/{id | invoice_number}/payment-link`
+
+```json
+{
+  "data": {
+    "enabled": true,
+    "payable": true,
+    "amount": 150000,
+    "url": "https://billing.example/bayar/INV261100041?signature=...",
+    "transactions": [ { "...": "objek transaksi online, lihat di bawah" } ]
+  }
+}
+```
+
+`url` = `null` bila Duitku nonaktif atau tagihan sudah lunas. Kirim `url` ke pelanggan (WhatsApp, dsb.).
+
+### Objek transaksi online
+
+```json
+{
+  "id": 5,
+  "gateway": "duitku",
+  "merchant_order_id": "INV261100041-1",
+  "reference": "DXXXXS875LXXXX32IJZ7",
+  "amount": 150000,
+  "status": "paid",
+  "status_label": "Dibayar",
+  "payment_code": "BC",
+  "payment_method_label": "BCA VA",
+  "fee": 4000,
+  "expires_at": "2026-11-26T09:00:00+07:00",
+  "paid_at": "2026-11-25T10:12:00+07:00",
+  "needs_review": false,
+  "review_note": null,
+  "billing_id": 41,
+  "invoice_number": "INV261100041",
+  "customer_name": "Andi",
+  "payment_id": 77,
+  "created_at": "2026-11-25T09:00:00+07:00"
+}
+```
+
+`status`: `pending` | `paid` | `failed` | `expired`. `needs_review = true`: uang diterima tetapi
+tagihan sudah lunas/terbayar sebagian sebelumnya — perlu ditangani manual.
+
+### `GET /online-payments`
+
+Filter: `status`, `needs_review`, `billing_id`, `search` (invoice, order ID, referensi, nama),
+`date_from`, `date_to`, `per_page`. Tambahan `meta.status_counts`
+(`pending`, `paid`, `failed` (termasuk kedaluwarsa), `needs_review`).
+
+### `POST /online-payments/{id}/check` → `200`
+
+Cek status ke Duitku untuk transaksi `pending` (bila callback belum diterima). `409` bila bukan
+pending, `502` bila Duitku tidak dapat dihubungi. Jangan dipanggil berulang otomatis — Duitku
+membatasi frekuensi API ini.
+
+### Callback Duitku (bukan untuk frontend)
+
+`POST {APP_URL}/api/payments/duitku/callback` — diisi di dashboard Duitku. Diverifikasi signature
+HMAC-SHA256 `merchantCode + amount + merchantOrderId` dengan API key, nominal harus cocok.
+
+---
+
+## 10. Contoh
 
 ```bash
 # Login
@@ -593,7 +663,7 @@ const { data, meta } = await res.json();
 
 ---
 
-## 10. Untuk backend / deployment
+## 11. Untuk backend / deployment
 
 - `.env`: `APP_URL_API` (alamat Gudang), `BILLING_API_KEY` (untuk server-to-server; kosong = API key ditolak),
   `BILLING_API_PERMISSIONS` (hak API key; kosong = hanya baca).

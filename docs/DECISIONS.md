@@ -147,3 +147,43 @@ Accepted
 
 Tanggal:
 25 November 2026
+
+---
+
+## Ringkasan billing dihitung di database (kinerja)
+
+Dashboard, laporan billing, piutang, umur piutang, dan review suspend sebelumnya memuat seluruh
+tagihan ke memori PHP lalu menjumlahkannya (±2–3 detik pada 20 ribu tagihan). Sekarang memakai
+`BillingStatsService`: SUM/COUNT dengan join total pembayaran per billing, kelompok umur memakai
+batas tanggal yang dihitung di PHP (query portabel MySQL/SQLite). Aturan bisnis tidak berubah —
+dibuktikan `BillingStatsTest` yang membandingkan hasil SQL dengan perhitungan model lama.
+Daftar umur piutang kini dipaginasi. Index baru: `billings(status, due_date)`,
+`billings(customer_id, status)`, `customer_services(status)`, `payments(payment_date)`.
+
+Status:
+Accepted
+
+Tanggal:
+25 November 2026
+
+---
+
+## Payment gateway Duitku: link publik aplikasi + Duitku POP, status hanya dari callback
+
+Pelanggan menerima link `/bayar/{invoice}` bertanda tangan (signed URL) dari aplikasi, bukan URL
+Duitku langsung, sehingga link tetap berlaku walau invoice Duitku kedaluwarsa (invoice baru dibuat
+otomatis sebesar sisa tagihan saat itu). Integrasi memakai Duitku POP *Create Invoice* (halaman
+pilihan metode bayar milik Duitku) dengan signature HMAC-SHA256 sesuai dokumentasi Duitku
+(April 2026; MD5/SHA256 lama sudah usang). Tabel `online_payments` menyimpan setiap invoice.
+
+Status hanya berubah lewat callback terverifikasi (signature, merchant code, nominal, opsional IP)
+atau API cek status Duitku; return URL hanya untuk tampilan. Pencatatan memakai `PaymentService`
+yang sama dengan kasir (lock baris billing), diklaim atomik sehingga callback ulang tidak
+mencatat ganda. Pembayaran yang masuk setelah tagihan lunas tidak ditolak (uang sudah diterima)
+tetapi ditandai *perlu dicek* dan dikirim ke admin. Biaya transaksi ditanggung merchant.
+
+Status:
+Accepted
+
+Tanggal:
+25 November 2026

@@ -4,152 +4,86 @@
 
 @section('content')
 
-<x-page-header
-    title="Paket Layanan"
-    subtitle="Kelola master paket layanan">
-
+<x-page-header title="Paket Layanan" subtitle="Paket internet beserta kecepatan dan harga yang dipakai saat membuat layanan pelanggan">
     <x-slot:actions>
-        
-        @can('catalog.manage')
-        <a href="{{ route('service-packages.create') }}"
-           class="btn btn-primary">
-
-            <i class="bx bx-plus"></i>
-
-            Tambah Paket
-
+        <a href="{{ route('service-catalogs.index') }}" class="btn btn-outline-secondary">
+            <i class="bx bx-category me-1" aria-hidden="true"></i>Katalog Layanan
         </a>
+        @can('catalog.manage')
+            <a href="{{ route('service-packages.create') }}" class="btn btn-primary">
+                <i class="bx bx-plus me-1" aria-hidden="true"></i>Tambah Paket
+            </a>
         @endcan
-
     </x-slot:actions>
-
 </x-page-header>
 
-<x-card>
-
-    @if ($packages->isEmpty())
-
-        <x-empty
-            title="Belum ada paket"
-            subtitle="Silakan tambahkan paket layanan pertama." />
-
-    @else
-
-        <x-table>
-
-            <x-slot:head>
-
-                <tr>
-
-                    <th>Katalog</th>
-                    <th>Kode</th>
-                    <th>Nama Paket</th>
-                    <th>Kecepatan</th>
-                    <th>Harga</th>
-                    <th>Status</th>
-                    <th width="120">Aksi</th>
-
-                </tr>
-
-            </x-slot:head>
-            {{-- {{ dd($packages->toArray()) }} --}}
-
-            @foreach($packages as $package)
-
-                <tr>
-
+<x-table>
+    <caption class="visually-hidden">Daftar paket layanan, terbaru di atas</caption>
+    <thead>
+        <tr>
+            <th scope="col">Paket</th>
+            <th scope="col">Katalog</th>
+            <th scope="col">Kecepatan</th>
+            <th scope="col" class="text-end">Harga / bulan</th>
+            <th scope="col" class="text-end">Biaya Instalasi</th>
+            <th scope="col">Status</th>
+            @can('catalog.manage')
+                <th scope="col" class="text-end">Aksi</th>
+            @endcan
+        </tr>
+    </thead>
+    <tbody>
+        @forelse($packages as $package)
+            <tr>
+                <td>
+                    <span class="fw-semibold">{{ $package->name }}</span>
+                    <small class="text-muted d-block">{{ $package->package_code }}</small>
+                </td>
+                <td>{{ $package->catalog?->name ?? '-' }}</td>
+                <td class="text-nowrap">
+                    <i class="bx bx-down-arrow-alt text-success" aria-hidden="true"></i>{{ $package->download_speed }}
+                    <i class="bx bx-up-arrow-alt text-primary ms-1" aria-hidden="true"></i>{{ $package->upload_speed }} Mbps
+                    <span class="visually-hidden">(unduh {{ $package->download_speed }}, unggah {{ $package->upload_speed }} Mbps)</span>
+                </td>
+                <td class="text-end text-nowrap fw-semibold">@rupiah($package->monthly_price)</td>
+                <td class="text-end text-nowrap">
+                    @if((float) $package->installation_fee > 0)
+                        @rupiah($package->installation_fee)
+                    @else
+                        <span class="text-muted">Gratis</span>
+                    @endif
+                </td>
+                <td>
+                    <span class="badge bg-label-{{ $package->is_active ? 'success' : 'secondary' }}">
+                        {{ $package->is_active ? 'Aktif' : 'Nonaktif' }}
+                    </span>
+                </td>
+                @can('catalog.manage')
                     <td>
-
-                        {{ $package->catalog->name }}
-
-                    </td>
-
-                    <td>
-
-                        {{ $package->package_code }}
-
-                    </td>
-
-                    <td>
-
-                        {{ $package->name }}
-
-                    </td>
-
-                    <td>
-
-                        {{ $package->download_speed }}/{{ $package->upload_speed }} Mbps
-
-                    </td>
-
-                    <td>
-
-                        Rp {{ number_format($package->monthly_price, 0, ',', '.') }}
-
-                    </td>
-
-                    <td>
-
-                        @if($package->is_active)
-
-                            <span class="badge bg-label-success">
-
-                                Aktif
-
-                            </span>
-
-                        @else
-
-                            <span class="badge bg-label-danger">
-
-                                Nonaktif
-
-                            </span>
-
-                        @endif
-
-                    </td>
-
-                    <td>
-
-                        @can('catalog.manage')
-                        <x-button.action>
-
-                            <x-button.edit
-                                :href="route('service-packages.edit', $package)" />
-
-                            <form
-                                action="{{ route('service-packages.destroy', $package) }}"
-                                method="POST"
-                                class="d-inline"
-                                onsubmit="return confirm('Yakin ingin menghapus paket layanan ini?')"
-                            >
+                        <x-button.action class="justify-content-end" aria-label="Aksi untuk paket {{ $package->name }}">
+                            <x-button.icon :href="route('service-packages.edit', $package)" icon="bx-edit" label="Edit paket {{ $package->name }}" variant="warning" />
+                            <form action="{{ route('service-packages.destroy', $package) }}" method="POST" class="d-inline"
+                                  onsubmit="return confirm('Hapus paket {{ addslashes($package->name) }}?')">
                                 @csrf
                                 @method('DELETE')
-
-                                <x-button.delete />
-
+                                <x-button.icon type="submit" icon="bx-trash" label="Hapus paket {{ $package->name }}" variant="danger" />
                             </form>
-
                         </x-button.action>
-                        @endcan
-
                     </td>
+                @endcan
+            </tr>
+        @empty
+            <tr>
+                <td colspan="7">
+                    <x-empty text="Belum ada paket layanan." />
+                </td>
+            </tr>
+        @endforelse
+    </tbody>
+</x-table>
 
-                </tr>
-
-            @endforeach
-
-        </x-table>
-
-        <div class="mt-3">
-
-            {{ $packages->links() }}
-
-        </div>
-
-    @endif
-
-</x-card>
+<div class="mt-3">
+    {{ $packages->links() }}
+</div>
 
 @endsection

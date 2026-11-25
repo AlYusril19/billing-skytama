@@ -36,7 +36,7 @@ class ServicePackageService
     {
         $data['package_code'] = $this->generateCode();
         $data['created_by'] = Auth::id();
-        $data['is_active'] = true;
+        $data['is_active'] ??= true; // ikuti pilihan status di form; default aktif
 
         return ServicePackage::create($data);
     }

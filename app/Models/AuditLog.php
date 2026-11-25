@@ -50,6 +50,8 @@ class AuditLog extends Model
         'billing.generated' => 'Generate billing',
         'billing.suspension' => 'Proses suspend / toleransi',
         'payment.recorded' => 'Pembayaran dicatat',
+        'payment.link_created' => 'Invoice online dibuat',
+        'payment.online_paid' => 'Pembayaran online diterima',
         'notification.reminder' => 'Kirim pengingat',
         'notification.resend' => 'Kirim ulang notifikasi',
         'notification.test' => 'Kirim pesan uji',

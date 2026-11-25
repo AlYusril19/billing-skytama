@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Billing;
+use App\Services\Billing\BillingStatsService;
 use Illuminate\Http\Request;
 use App\Services\Configuration\ConfigurationService;
 use App\Models\BillingPeriod;
@@ -52,6 +53,13 @@ class BillingController extends Controller
             'billing' => $billing,
             'totalPaid' => $totalPaid,
             'remainingAmount' => $remainingAmount,
+            'onlinePayments' => \App\Models\OnlinePayment::query()
+                ->where('billing_id', $billing->id)
+                ->latest('id')
+                ->limit(5)
+                ->get(),
+            'payLink' => app(\App\Services\PaymentGateway\OnlinePaymentService::class)->publicUrlIfPayable($billing),
+            'onlineEnabled' => app(\App\Services\PaymentGateway\OnlinePaymentService::class)->enabled(),
             'notifications' => \App\Models\NotificationLog::query()
                 ->where('billing_id', $billing->id)
                 ->latest('id')
@@ -116,21 +124,14 @@ class BillingController extends Controller
         ]);
     }
 
-    public function dashboard(Request $request)
+    public function dashboard(Request $request, BillingStatsService $stats)
     {
         $billingPeriodId = $request->integer('billing_period_id') ?: null;
 
-        $billings = Billing::query()
-            ->when($billingPeriodId, fn ($q) => $q->where('billing_period_id', $billingPeriodId))
-            ->withSum('payments', 'amount')
-            ->get();
-
-        // Billing yang dibatalkan tidak dihitung sebagai tagihan.
-        $billable = $billings->where('status', '!=', Billing::STATUS_CANCELLED);
-        $overdue = $billable->filter(fn (Billing $billing) => $billing->isOverdue());
-
-        $totalAmount = (float) $billable->sum('total_amount');
-        $totalPaid = (float) $billable->sum(fn (Billing $billing) => $billing->paidAmount());
+        // Ringkasan dihitung di database (tidak memuat semua tagihan ke memori).
+        $summary = $stats->summary(
+            Billing::query()->when($billingPeriodId, fn ($q) => $q->where('billing_period_id', $billingPeriodId))
+        );
 
         $recentPayments = Payment::query()
             ->with('billing')
@@ -141,20 +142,20 @@ class BillingController extends Controller
             ->get();
 
         return view('billings.dashboard', [
-            'totalBilling' => $billable->count(),
-            'totalAmount' => $totalAmount,
-            'totalPaid' => $totalPaid,
-            'totalRemaining' => $billable->sum(fn (Billing $billing) => $billing->outstandingAmount()),
-            'totalOverdue' => $overdue->sum(fn (Billing $billing) => $billing->outstandingAmount()),
-            'collectionRate' => $totalAmount > 0 ? round($totalPaid / $totalAmount * 100, 1) : 0,
+            'totalBilling' => $summary['count'],
+            'totalAmount' => $summary['amount'],
+            'totalPaid' => $summary['paid'],
+            'totalRemaining' => $summary['outstanding'],
+            'totalOverdue' => $summary['overdue_amount'],
+            'collectionRate' => $summary['amount'] > 0 ? round($summary['paid'] / $summary['amount'] * 100, 1) : 0,
             'statusCounts' => [
-                'paid' => $billable->where('status', Billing::STATUS_PAID)->count(),
-                'unpaid' => $billable->where('status', Billing::STATUS_UNPAID)->count() - $overdue->count(),
-                'overdue' => $overdue->count(),
-                'cancelled' => $billings->where('status', Billing::STATUS_CANCELLED)->count(),
+                'paid' => $summary['paid_count'],
+                'unpaid' => $summary['unpaid_count'] - $summary['overdue_count'],
+                'overdue' => $summary['overdue_count'],
+                'cancelled' => $summary['cancelled_count'],
             ],
             'activeServices' => CustomerService::where('status', CustomerService::STATUS_ACTIVE)->whereHas('customer')->count(),
-            'suspensionCandidates' => $this->billingService->getSuspensionCandidates()->count(),
+            'suspensionCandidates' => $stats->countSuspensionCandidates((int) $this->configurationService->get('suspend_after_days', 15)),
             'recentPayments' => $recentPayments,
             'billingPeriods' => BillingPeriod::query()->latest('year')->latest('month')->get(),
             'billingPeriodId' => $billingPeriodId,
@@ -182,18 +183,17 @@ class BillingController extends Controller
                 ->orWhere('service_number', 'like', "%{$search}%")
                 ->orWhere('invoice_number', 'like', "%{$search}%")));
 
-        $all = (clone $query)->get();
-        $overdue = $all->filter(fn (Billing $billing) => $billing->isOverdue());
+        $summary = app(BillingStatsService::class)->summary($query);
 
         return view('billings.receivables', [
             'billings' => $query->orderBy('due_date')->orderBy('id')->paginate(20)->withQueryString(),
             'billingPeriods' => BillingPeriod::query()->latest('year')->latest('month')->get(),
             'summary' => [
-                'count' => $all->count(),
-                'outstanding' => $all->sum(fn (Billing $billing) => $billing->outstandingAmount()),
-                'overdueCount' => $overdue->count(),
-                'overdue' => $overdue->sum(fn (Billing $billing) => $billing->outstandingAmount()),
-                'customers' => $all->pluck('customer_id')->unique()->count(),
+                'count' => $summary['unpaid_count'],
+                'outstanding' => $summary['outstanding'],
+                'overdueCount' => $summary['overdue_count'],
+                'overdue' => $summary['overdue_amount'],
+                'customers' => $summary['customers'],
             ],
         ]);
     }
@@ -228,7 +228,7 @@ class BillingController extends Controller
             ->groupBy('payment_method')
             ->get()
             ->map(fn ($row) => [
-                'label' => Payment::METHODS[$row->payment_method] ?? ($row->payment_method ?: 'Tanpa metode'),
+                'label' => $row->payment_method ? Payment::labelFor($row->payment_method) : 'Tanpa metode',
                 'transactions' => (int) $row->transactions,
                 'total' => (float) $row->total,
             ])
@@ -238,7 +238,7 @@ class BillingController extends Controller
         return view('payments.report', [
             'payments' => $query->latest('payment_date')->latest('id')->paginate(20)->withQueryString(),
             'billingPeriods' => BillingPeriod::query()->latest('year')->latest('month')->get(),
-            'methods' => Payment::METHODS,
+            'methods' => Payment::METHODS + Payment::ONLINE_METHODS,
             'byMethod' => $byMethod,
             'totalTransactions' => $byMethod->sum('transactions'),
             'totalAmount' => $byMethod->sum('total'),
@@ -315,26 +315,15 @@ class BillingController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $summaryBillings = (clone $query)->get();
+        // Dihitung di database; billing dibatalkan tidak masuk total tagihan.
+        $summary = app(BillingStatsService::class)->summary($query);
 
-        // Billing yang dibatalkan tidak dihitung dalam total tagihan.
-        $billableBillings = $summaryBillings->where('status', '!=', Billing::STATUS_CANCELLED);
-
-        $totalBilling = $billableBillings->count();
-
-        $totalAmount = $billableBillings->sum('total_amount');
-
-        $totalPaid = $billableBillings->sum(fn (Billing $billing) => $billing->paidAmount());
-
-        $totalOutstanding = $summaryBillings->sum(fn (Billing $billing) => $billing->outstandingAmount());
-
-        $overdueBillings = $summaryBillings->filter(function ($billing) {
-            return $billing->isOverdue();
-        });
-
-        $totalOverdue = $overdueBillings->sum(fn (Billing $billing) => $billing->outstandingAmount());
-
-        $totalOverdueBilling = $overdueBillings->count();
+        $totalBilling = $summary['count'];
+        $totalAmount = $summary['amount'];
+        $totalPaid = $summary['paid'];
+        $totalOutstanding = $summary['outstanding'];
+        $totalOverdue = $summary['overdue_amount'];
+        $totalOverdueBilling = $summary['overdue_count'];
 
         /*
         |--------------------------------------------------------------------------
@@ -409,104 +398,34 @@ class BillingController extends Controller
             });
         }
 
-        $billings = $query
-            ->orderBy('due_date')
-            ->get();
+        // Kelompok umur dihitung di database; daftar dipaginasi.
+        $stats = app(BillingStatsService::class);
+        $aging = $stats->aging($query);
+        $bucket = array_key_exists((string) $request->input('bucket'), $aging) ? $request->input('bucket') : null;
 
-        /*
-        |--------------------------------------------------------------------------
-        | Aging
-        |--------------------------------------------------------------------------
-        */
+        $list = $stats->outstandingList(clone $query)
+            ->when($bucket, fn ($q) => $stats->whereAgingBucket($q, $bucket))
+            ->orderBy('billings.due_date')
+            ->orderBy('billings.id')
+            ->paginate(25)
+            ->withQueryString();
 
-        $aging = [
-            'current' => [
-                'label' => 'Belum Jatuh Tempo',
-                'count' => 0,
-                'amount' => 0,
-            ],
-
-            '1_7' => [
-                'label' => '1–7 Hari',
-                'count' => 0,
-                'amount' => 0,
-            ],
-
-            '8_30' => [
-                'label' => '8–30 Hari',
-                'count' => 0,
-                'amount' => 0,
-            ],
-
-            '31_60' => [
-                'label' => '31–60 Hari',
-                'count' => 0,
-                'amount' => 0,
-            ],
-
-            'over_60' => [
-                'label' => '>60 Hari',
-                'count' => 0,
-                'amount' => 0,
-            ],
-        ];
-
-        foreach ($billings as $billing) {
-
-            $outstanding = $billing->outstandingAmount();
-
-            if ($outstanding <= 0) {
-                continue;
-            }
-
-            $daysOverdue = $billing->daysPastDue();
-
-            // Jatuh tempo hari ini belum overdue (aturan Billing::isOverdue).
-            if ($daysOverdue <= 0) {
-
-                $bucket = 'current';
-
-            } elseif ($daysOverdue <= 7) {
-
-                $bucket = '1_7';
-
-            } elseif ($daysOverdue <= 30) {
-
-                $bucket = '8_30';
-
-            } elseif ($daysOverdue <= 60) {
-
-                $bucket = '31_60';
-
-            } else {
-
-                $bucket = 'over_60';
-            }
-
-            $aging[$bucket]['count']++;
-
-            $aging[$bucket]['amount'] += $outstanding;
-
-            $billing->aging_days = max(0, $daysOverdue);
-            $billing->outstanding_amount = $outstanding;
-            $billing->aging_bucket = $bucket;
-        }
+        $list->getCollection()->each(function (Billing $billing) {
+            $days = $billing->daysPastDue();
+            $billing->aging_days = max(0, $days);
+            $billing->outstanding_amount = $billing->outstandingAmount();
+            $billing->aging_bucket = BillingStatsService::bucketFor($days);
+        });
 
         $billingPeriods = BillingPeriod::query()
             ->latest('year')
             ->latest('month')
             ->get();
 
-        // Hanya billing yang masih bersisa; opsional saring per kelompok umur.
-        $billings = $billings->filter(fn (Billing $billing) => isset($billing->aging_bucket));
-
-        if (array_key_exists((string) $request->input('bucket'), $aging)) {
-            $billings = $billings->where('aging_bucket', $request->input('bucket'));
-        }
-
         return view('billings.receivable-aging', [
-            'billings' => $billings->values(),
+            'billings' => $list,
             'aging' => $aging,
+            'listTotal' => $bucket ? $aging[$bucket]['amount'] : array_sum(array_column($aging, 'amount')),
             'billingPeriods' => $billingPeriods,
         ]);
     }

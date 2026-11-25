@@ -7,6 +7,8 @@ use App\Http\Controllers\ConfigurationController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerServiceController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OnlinePaymentController;
+use App\Http\Controllers\PayController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
@@ -26,6 +28,14 @@ use Illuminate\Support\Facades\Route;
 
 // Halaman awal & dashboard diarahkan ke dashboard billing.
 Route::redirect('/', '/dashboard');
+
+// ── Halaman bayar publik untuk pelanggan (tanpa login, link bertanda tangan) ──
+Route::middleware('throttle:30,1')->prefix('bayar/{billing:invoice_number}')->name('pay.')->group(function () {
+    Route::get('/', [PayController::class, 'show'])->middleware('signed')->name('show');
+    Route::post('checkout', [PayController::class, 'checkout'])->middleware(['signed', 'throttle:10,1'])->name('checkout');
+    // Signature dicek di controller (Duitku menambah parameter merchantOrderId, resultCode, reference).
+    Route::get('selesai', [PayController::class, 'finish'])->name('return');
+});
 
 Route::middleware('auth')->group(function () {
     // Data profil dikelola di Gudang: halaman ini hanya menampilkan data
@@ -143,6 +153,13 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
             ->name('billings.payments.create');
         Route::post('billings/{billing}/payments', [PaymentController::class, 'store'])
             ->name('billings.payments.store');
+    });
+
+    // ── Pembayaran online (Duitku) ────────────────────────────────────────
+    Route::middleware('perm:payments.online')->group(function () {
+        Route::get('online-payments', [OnlinePaymentController::class, 'index'])->name('online-payments.index');
+        Route::post('online-payments/{onlinePayment}/check', [OnlinePaymentController::class, 'check'])
+            ->middleware('throttle:10,1')->name('online-payments.check');
     });
 
     // ── Tagihan ───────────────────────────────────────────────────────────

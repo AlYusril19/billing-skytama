@@ -201,68 +201,15 @@ class BillingService
         ])->id;
     }
 
+    /**
+     * Layanan yang layak disuspend (tagihan tertua lewat >= suspend_after_days).
+     * Dihitung di database oleh BillingStatsService agar tetap ringan untuk ribuan layanan.
+     */
     public function getSuspensionCandidates()
     {
-        $suspendAfterDays = (int) $this->configurationService->get(
-            'suspend_after_days',
-            15
-        );
+        $suspendAfterDays = (int) $this->configurationService->get('suspend_after_days', 15);
 
-        $services = CustomerService::query()
-            ->with([
-                'customer',
-                'billings' => function ($query) {
-                    $query
-                        ->where('status', 'unpaid')
-                        ->withSum('payments', 'amount')
-                        ->orderBy('due_date');
-                },
-            ])
-            ->where('status', CustomerService::STATUS_ACTIVE)
-            ->whereHas('customer')
-            ->get();
-
-        $candidates = collect();
-
-        foreach ($services as $service) {
-
-            /*
-            |--------------------------------------------------------------------------
-            | Jika masih ada toleransi aktif, jangan tampilkan sebagai kandidat
-            |--------------------------------------------------------------------------
-            */
-
-            if (
-                $service->suspension_tolerance_until
-                && $service->suspension_tolerance_until->isFuture()
-            ) {
-                continue;
-            }
-
-            foreach ($service->billings as $billing) {
-
-                $outstanding = $billing->outstandingAmount();
-
-                if ($outstanding <= 0 || ! $billing->isOverdue()) {
-                    continue;
-                }
-
-                $daysOverdue = $billing->daysPastDue();
-
-                if ($daysOverdue >= $suspendAfterDays) {
-
-                    $service->suspension_billing = $billing;
-                    $service->suspension_outstanding = $outstanding;
-                    $service->suspension_days_overdue = $daysOverdue;
-
-                    $candidates->push($service);
-
-                    break;
-                }
-            }
-        }
-
-        return $candidates;
+        return app(BillingStatsService::class)->suspensionCandidates($suspendAfterDays);
     }
 
     public function processSuspensionReview(

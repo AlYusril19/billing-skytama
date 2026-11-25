@@ -151,6 +151,11 @@ class AuditLogger
     /** @return array{0: string, 1: ?User} */
     private function resolveActor(?User $actor): array
     {
+        // Proses otomatis dari luar (mis. callback payment gateway) dicatat sebagai Sistem.
+        if (! $actor && $this->currentRequest()?->attributes->get('audit_system')) {
+            return [AuditLog::ACTOR_SYSTEM, null];
+        }
+
         // Request dengan X-API-Key tidak pernah membawa user.
         if (! $actor && $this->currentRequest()?->attributes->get('api_key_principal')) {
             return [AuditLog::ACTOR_API_KEY, null];

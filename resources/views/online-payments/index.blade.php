@@ -1,0 +1,122 @@
+@extends('layouts.app')
+
+@section('title', 'Pembayaran Online')
+
+@section('content')
+
+<x-page-header title="Pembayaran Online" subtitle="Transaksi pelanggan lewat Duitku (VA, QRIS, e-wallet, retail). Pembayaran sukses tercatat otomatis ke tagihan." />
+
+@if(! $enabled)
+    <div class="alert alert-warning" role="alert">
+        Pembayaran online belum aktif. Isi <code>DUITKU_ENABLED</code>, <code>DUITKU_MERCHANT_CODE</code>, dan
+        <code>DUITKU_API_KEY</code> di <code>.env</code> (lihat <code>docs/OPERATIONS.md</code>).
+    </div>
+@elseif($sandbox)
+    <div class="alert alert-info" role="note">
+        Mode <strong>sandbox</strong> (uji coba Duitku): transaksi tidak memakai uang sungguhan.
+    </div>
+@endif
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <x-stat label="Menunggu Bayar" :value="$counts['pending']" icon="bx-time" color="warning"
+                :href="route('online-payments.index', ['status' => 'pending'])" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <x-stat label="Dibayar" :value="$counts['paid']" icon="bx-check-circle" color="success"
+                :href="route('online-payments.index', ['status' => 'paid'])" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <x-stat label="Gagal / Kedaluwarsa" :value="$counts['failed']" icon="bx-x-circle" color="secondary" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <x-stat label="Perlu Dicek" :value="$counts['needs_review']" icon="bx-error" color="danger"
+                :href="route('online-payments.index', ['needs_review' => 1])" />
+    </div>
+</div>
+
+<x-filter :action="route('online-payments.index')">
+    <x-form.search label="Cari" placeholder="Invoice, order ID, referensi, nama" col="col-md-4" />
+    <div class="col-md-3">
+        <label for="filter-status" class="form-label">Status</label>
+        <select id="filter-status" name="status" class="form-select">
+            <option value="">Semua status</option>
+            @foreach(\App\Models\OnlinePayment::STATUSES as $value => $label)
+                <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="col-md-2">
+        <div class="form-check mt-md-4">
+            <input class="form-check-input" type="checkbox" name="needs_review" value="1" id="filter-review" @checked(request()->boolean('needs_review'))>
+            <label class="form-check-label" for="filter-review">Perlu dicek</label>
+        </div>
+    </div>
+</x-filter>
+
+<x-table>
+    <caption class="visually-hidden">Transaksi pembayaran online, terbaru di atas</caption>
+    <thead>
+        <tr>
+            <th scope="col">Waktu</th>
+            <th scope="col">Tagihan</th>
+            <th scope="col">Order / Referensi</th>
+            <th scope="col">Metode</th>
+            <th scope="col" class="text-end">Nominal</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-end">Aksi</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse($payments as $online)
+            <tr>
+                <td class="text-nowrap small">
+                    {{ $online->created_at->format('d/m/Y H:i') }}
+                    @if($online->paid_at)
+                        <span class="d-block text-success">bayar {{ $online->paid_at->format('d/m H:i') }}</span>
+                    @endif
+                </td>
+                <td>
+                    @if($online->billing)
+                        <a href="{{ route('billings.show', $online->billing) }}" class="fw-semibold">{{ $online->billing->invoice_number }}</a>
+                        <small class="text-muted d-block">{{ $online->billing->customer_name }}</small>
+                    @else
+                        -
+                    @endif
+                </td>
+                <td class="small">
+                    {{ $online->merchant_order_id }}
+                    <span class="text-muted d-block">{{ $online->reference ?: '-' }}</span>
+                </td>
+                <td class="small">{{ $online->paymentCodeLabel() }}</td>
+                <td class="text-end text-nowrap fw-semibold">@rupiah($online->amount)</td>
+                <td>
+                    <x-status-badge type="online" :status="$online->status === 'pending' && $online->expires_at?->isPast() ? 'expired' : $online->status" />
+                    @if($online->needs_review)
+                        <small class="text-danger d-block" style="max-width: 220px;">{{ $online->review_note }}</small>
+                    @endif
+                </td>
+                <td class="text-end">
+                    @if($online->status === 'pending')
+                        <form action="{{ route('online-payments.check', $online) }}" method="POST" class="d-inline">
+                            @csrf
+                            <button type="submit" class="btn btn-sm btn-outline-primary">
+                                Cek Status<span class="visually-hidden"> {{ $online->merchant_order_id }}</span>
+                            </button>
+                        </form>
+                    @endif
+                </td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="7"><x-empty text="Belum ada transaksi pembayaran online." /></td>
+            </tr>
+        @endforelse
+    </tbody>
+</x-table>
+
+<div class="mt-3">
+    {{ $payments->links() }}
+</div>
+
+@endsection

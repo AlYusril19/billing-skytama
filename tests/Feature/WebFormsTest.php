@@ -125,4 +125,50 @@ class WebFormsTest extends TestCase
             ->assertOk()
             ->assertSee('Per layanan');
     }
+
+    public function test_catalog_and_package_can_be_managed_from_web_forms(): void
+    {
+        $this->get(route('service-catalogs.create'))
+            ->assertOk()
+            ->assertSee('Nama Katalog')
+            ->assertDontSee('Kecepatan Unduh');
+
+        $this->post(route('service-catalogs.store'), [
+            'name' => 'Broadband Rumah',
+            'is_active' => 1,
+        ])->assertRedirect(route('service-catalogs.index'));
+
+        $catalog = \App\Models\ServiceCatalog::where('name', 'Broadband Rumah')->sole();
+
+        $this->get(route('service-catalogs.index'))
+            ->assertOk()
+            ->assertSee('Broadband Rumah')
+            ->assertSee('<th scope="col">Katalog</th>', false);
+
+        $this->get(route('service-packages.create'))->assertOk()->assertSee('Kecepatan Unduh');
+
+        $this->post(route('service-packages.store'), [
+            'service_catalog_id' => $catalog->id,
+            'name' => 'Home 30',
+            'download_speed' => 30,
+            'upload_speed' => 10,
+            'monthly_price' => 200000,
+            'installation_fee' => '',
+            'is_active' => 0,
+        ])->assertSessionHasNoErrors()->assertRedirect(route('service-packages.index'));
+
+        $package = \App\Models\ServicePackage::where('name', 'Home 30')->sole();
+        $this->assertFalse($package->is_active);
+        $this->assertEquals(0, $package->installation_fee);
+
+        $this->get(route('service-packages.index'))
+            ->assertOk()
+            ->assertSee('Home 30')
+            ->assertSee('Rp 200.000')
+            ->assertSee('Gratis');
+
+        $this->get(route('service-packages.edit', $package))
+            ->assertOk()
+            ->assertSee($package->package_code);
+    }
 }

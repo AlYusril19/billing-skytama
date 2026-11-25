@@ -104,12 +104,16 @@
     @if($billings->isNotEmpty())
         <tfoot>
             <tr>
-                <th scope="row" colspan="4" class="text-end">Total</th>
-                <th class="text-end text-nowrap">@rupiah($billings->sum('outstanding_amount'))</th>
+                <th scope="row" colspan="4" class="text-end">Total ({{ number_format($billings->total(), 0, ',', '.') }} tagihan)</th>
+                <th class="text-end text-nowrap">@rupiah($listTotal)</th>
                 <th class="d-print-none"></th>
             </tr>
         </tfoot>
     @endif
 </x-table>
+
+<div class="mt-3 d-print-none">
+    {{ $billings->links() }}
+</div>
 
 @endsection

@@ -34,12 +34,7 @@ class ServiceCatalogController extends Controller
      */
     public function create()
     {
-        $catalogs = $this->serviceCatalogService->getActive();
-
-        return view(
-            'service-packages.create',
-            compact('catalogs')
-        );
+        return view('service-catalogs.create');
     }
 
     /**

@@ -35,3 +35,12 @@ Schedule::command('notifications:dispatch')
     ->timezone('Asia/Jakarta')
     ->between('07:00', '21:00')
     ->withoutOverlapping(10);
+
+/*
+| Pembayaran online (Duitku). Callback adalah jalur utama; perintah ini hanya
+| cadangan untuk transaksi pending yang callback-nya tidak sampai. Dibatasi
+| 20 transaksi per jalan karena Duitku membatasi frekuensi API cek status.
+*/
+Schedule::command('payments:sync-online')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping(10);

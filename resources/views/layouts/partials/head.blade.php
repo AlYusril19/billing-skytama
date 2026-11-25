@@ -7,14 +7,18 @@
   <title>@yield('title', 'Dashboard') | {{ str_replace('_', ' ', config('app.name', 'Skytama Billing')) }}</title>
   <meta name="description" content="" />
   <!-- Favicon -->
-  <link rel="icon" type="image/x-icon" href="assets/img/favicon/favicon.ico" />
-  <!-- Fonts -->
+  {{-- asset(): path absolut, agar halaman bertingkat (mis. /customers/1/edit) tidak memicu request 404 ke Laravel. --}}
+  <link rel="icon" type="image/x-icon" href="{{ asset('assets/img/favicon/favicon.ico') }}" />
+  <!-- Fonts: dimuat tanpa menahan tampilan; bila internet lambat, halaman tetap tampil dengan font sistem. -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap"
-    rel="stylesheet"
+    rel="stylesheet" media="print" onload="this.media='all'"
   />
+  <noscript>
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  </noscript>
   <!-- Icons. Uncomment required icon fonts -->
   <link rel="stylesheet" href="{{ asset('assets/vendor/fonts/boxicons.css') }}" />
   <!-- Core CSS -->

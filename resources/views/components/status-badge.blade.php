@@ -33,6 +33,12 @@
             'sent' => ['Terkirim', 'success'],
             'failed' => ['Gagal', 'danger'],
         ],
+        'online' => [
+            'pending' => ['Menunggu bayar', 'warning'],
+            'paid' => ['Dibayar', 'success'],
+            'failed' => ['Gagal', 'danger'],
+            'expired' => ['Kedaluwarsa', 'secondary'],
+        ],
     ];
 
     [$label, $color] = $map[$type][$status] ?? [ucfirst((string) $status), 'secondary'];

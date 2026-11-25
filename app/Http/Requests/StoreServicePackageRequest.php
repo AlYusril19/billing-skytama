@@ -62,6 +62,22 @@ class StoreServicePackageRequest extends FormRequest
                 'nullable',
                 'string',
             ],
+            'is_active' => [
+                'required',
+                'boolean',
+            ],
         ];
+    }
+
+    /**
+     * Biaya instalasi kosong = gratis (kolom database tidak boleh NULL);
+     * status default aktif bila tidak dikirim.
+     */
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'installation_fee' => $this->filled('installation_fee') ? $this->input('installation_fee') : 0,
+            'is_active' => $this->input('is_active', 1),
+        ]);
     }
 }

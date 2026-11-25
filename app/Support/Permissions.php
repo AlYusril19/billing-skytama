@@ -48,6 +48,7 @@ final class Permissions
         ]],
         'payments' => ['label' => 'Pembayaran', 'permissions' => [
             'payments.create' => 'Catat pembayaran',
+            'payments.online' => 'Buat link & pantau pembayaran online (Duitku)',
         ]],
         'reports' => ['label' => 'Laporan', 'permissions' => [
             'reports.view' => 'Lihat laporan, piutang & umur piutang',
@@ -76,7 +77,7 @@ final class Permissions
             'services.view', 'services.create', 'services.update', 'services.delete',
             'catalog.view', 'catalog.manage',
             'billings.view', 'billing-periods.view', 'billing-periods.manage', 'billings.suspension',
-            'payments.create', 'reports.view',
+            'payments.create', 'payments.online', 'reports.view',
             'notifications.view', 'notifications.remind', 'notifications.manage',
             'configurations.manage', 'audit.view',
         ],
@@ -84,7 +85,7 @@ final class Permissions
             'customers.view', 'customers.create', 'customers.update',
             'services.view', 'services.create', 'services.update',
             'billings.view', 'billing-periods.view',
-            'payments.create', 'reports.view', 'notifications.remind',
+            'payments.create', 'payments.online', 'reports.view', 'notifications.remind',
         ],
     ];
 

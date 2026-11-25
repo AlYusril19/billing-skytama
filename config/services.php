@@ -67,6 +67,27 @@ return [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
     ],
 
+    /*
+    | Payment gateway Duitku (pembayaran online pelanggan). Kredensial hanya
+    | di .env. DUITKU_SANDBOX=true memakai server uji Duitku.
+    | Callback: {APP_URL}/api/payments/duitku/callback (harus dapat diakses publik).
+    */
+    'duitku' => [
+        'enabled' => (bool) env('DUITKU_ENABLED', false),
+        'sandbox' => (bool) env('DUITKU_SANDBOX', true),
+        'merchant_code' => env('DUITKU_MERCHANT_CODE'),
+        'api_key' => env('DUITKU_API_KEY'),
+        // Masa berlaku invoice di Duitku (menit). Link di aplikasi tetap bisa dipakai; invoice baru dibuat otomatis.
+        'expiry_minutes' => (int) env('DUITKU_EXPIRY_MINUTES', 1440),
+        // Tolak callback dari IP di luar daftar resmi Duitku (aktifkan di production bila server tidak di belakang proxy).
+        'verify_callback_ip' => (bool) env('DUITKU_VERIFY_CALLBACK_IP', false),
+        'callback_ips' => [
+            'production' => ['182.23.85.14', '103.177.101.190', '182.23.85.8', '182.23.85.9', '182.23.85.10', '182.23.85.13', '103.177.101.184', '103.177.101.185', '103.177.101.186', '103.177.101.189'],
+            'sandbox' => ['182.23.85.11', '182.23.85.12', '103.177.101.187', '103.177.101.188'],
+        ],
+        'timeout' => (int) env('DUITKU_TIMEOUT', 15),
+    ],
+
     'billing_api' => [
         'key' => env('BILLING_API_KEY'),
         // Hak akses API key (Phase 10), dipisah koma. Kosong = hanya baca (semua *.view).

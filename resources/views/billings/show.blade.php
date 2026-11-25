@@ -166,6 +166,59 @@
             @endif
         </x-card>
 
+        @can('payments.online')
+        <x-card class="mt-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 mb-0">Pembayaran Online</h2>
+                <a href="{{ route('online-payments.index', ['search' => $billing->invoice_number]) }}" class="small">Lihat semua</a>
+            </div>
+
+            @if(! $onlineEnabled)
+                <p class="text-muted small mb-0">Pembayaran online (Duitku) belum diaktifkan. Lihat <code>docs/OPERATIONS.md</code>.</p>
+            @elseif($payLink)
+                <label for="pay-link" class="form-label small">Link bayar untuk pelanggan</label>
+                <div class="input-group input-group-sm mb-2">
+                    <input id="pay-link" type="text" class="form-control" value="{{ $payLink }}" readonly>
+                    <button type="button" class="btn btn-outline-primary" data-copy="#pay-link">
+                        <i class="bx bx-copy me-1" aria-hidden="true"></i>Salin
+                    </button>
+                </div>
+                <p class="small text-muted mb-3">
+                    Kirim lewat WhatsApp, atau tambahkan kode <code>{link_bayar}</code> pada template pengingat di Konfigurasi.
+                    Pembayaran yang berhasil tercatat otomatis.
+                </p>
+            @else
+                <p class="text-muted small mb-3">Tagihan sudah lunas / tidak dapat dibayar online.</p>
+            @endif
+
+            @if($onlinePayments->isNotEmpty())
+                <ul class="list-unstyled mb-0">
+                    @foreach($onlinePayments as $online)
+                        <li class="d-flex justify-content-between align-items-start border-top py-2 small gap-2">
+                            <div>
+                                <span class="fw-semibold">{{ $online->merchant_order_id }}</span>
+                                <span class="d-block text-muted">
+                                    @rupiah($online->amount) · {{ $online->paymentCodeLabel() }} · {{ $online->created_at->format('d/m/Y H:i') }}
+                                </span>
+                                @if($online->needs_review)
+                                    <span class="d-block text-danger">{{ $online->review_note }}</span>
+                                @endif
+                            </div>
+                            <div class="text-end">
+                                <x-status-badge type="online" :status="$online->status" />
+                                @if($online->status === 'pending')
+                                    <form action="{{ route('online-payments.check', $online) }}" method="POST" class="mt-1">
+                                        @csrf
+                                        <button type="submit" class="btn btn-link btn-sm p-0">Cek Status<span class="visually-hidden"> {{ $online->merchant_order_id }}</span></button>
+                                    </form>
+                                @endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </x-card>
+        @endcan
         <x-card class="mt-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h2 class="h5 mb-0">Notifikasi</h2>
@@ -198,5 +251,23 @@
         </x-card>
     </div>
 </div>
+
+@push('scripts')
+<script>
+    document.querySelectorAll('[data-copy]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var input = document.querySelector(button.dataset.copy);
+            input.select();
+            var done = function () { button.innerHTML = '<i class="bx bx-check me-1" aria-hidden="true"></i>Tersalin'; };
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(input.value).then(done);
+            } else {
+                document.execCommand('copy');
+                done();
+            }
+        });
+    });
+</script>
+@endpush
 
 @endsection

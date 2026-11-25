@@ -15,9 +15,19 @@ class Payment extends Model
         'other' => 'Lainnya',
     ];
 
+    /** Metode yang dicatat otomatis oleh sistem (tidak dipilih di form pembayaran manual). */
+    public const ONLINE_METHODS = [
+        'duitku' => 'Duitku (online)',
+    ];
+
+    public static function labelFor(?string $method): string
+    {
+        return self::METHODS[$method] ?? self::ONLINE_METHODS[$method] ?? ($method ?: '-');
+    }
+
     public function methodLabel(): string
     {
-        return self::METHODS[$this->payment_method] ?? ($this->payment_method ?: '-');
+        return self::labelFor($this->payment_method);
     }
 
     protected $fillable = [

@@ -33,6 +33,7 @@ class NotificationSettings
         '{tanggal_bayar}' => 'tanggal pembayaran (bukti bayar)',
         '{perusahaan}' => 'nama perusahaan',
         '{telepon_perusahaan}' => 'telepon perusahaan',
+        '{link_bayar}' => 'link bayar online (Duitku; kosong bila nonaktif/lunas)',
     ];
 
     public function __construct(private ConfigurationService $config) {}

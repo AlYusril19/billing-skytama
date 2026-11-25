@@ -174,6 +174,25 @@ class BillingNotifier
         );
     }
 
+    /** Peringatan admin: pembayaran online masuk tetapi perlu ditangani manual. */
+    public function onlinePaymentNeedsReview(\App\Models\OnlinePayment $online): void
+    {
+        $billing = $online->billing;
+
+        $this->toAdmins(
+            'admin_payment',
+            "⚠️ Pembayaran online perlu dicek
+"
+            .($billing ? "{$billing->customer_name} · {$billing->invoice_number}
+" : '')
+            .'Nominal: '.$this->money($online->amount).' ('.$online->paymentCodeLabel().")
+"
+            .$online->review_note,
+            "online_review:{$online->id}",
+            $billing ? $this->context($billing) : []
+        );
+    }
+
     /** Render template: ganti {placeholder} dengan nilai. */
     public function render(string $template, array $vars): string
     {
@@ -199,6 +218,8 @@ class BillingNotifier
             '{tanggal_bayar}' => '',
             '{perusahaan}' => $this->settings->company('company_short_name') ?: $this->settings->company('company_name'),
             '{telepon_perusahaan}' => $this->settings->company('company_phone'),
+            // Link bayar online (Duitku); kosong bila gateway nonaktif / tagihan sudah lunas.
+            '{link_bayar}' => (string) rescue(fn () => app(\App\Services\PaymentGateway\OnlinePaymentService::class)->publicUrlIfPayable($billing), '', report: false),
         ];
     }
 

@@ -79,6 +79,7 @@
         ['header' => 'Penagihan'],
         ['label' => 'Periode & Generate', 'icon' => 'bx-calendar', 'can' => 'billing-periods.view|billing-periods.manage', 'route' => 'billing-periods.index', 'active' => 'billing-periods.*'],
         ['label' => 'Daftar Billing', 'icon' => 'bx-receipt', 'can' => 'billings.view', 'route' => 'billings.index', 'active' => ['billings.index', 'billings.show', 'billings.invoice', 'billings.payments.*']],
+        ['label' => 'Pembayaran Online', 'icon' => 'bx-credit-card', 'can' => 'payments.online', 'route' => 'online-payments.index', 'active' => 'online-payments.*'],
         ['label' => 'Piutang', 'icon' => 'bx-wallet', 'can' => 'reports.view', 'route' => 'billings.receivables', 'active' => 'billings.receivables'],
         ['label' => 'Umur Piutang', 'icon' => 'bx-time-five', 'can' => 'reports.view', 'route' => 'billings.receivable-aging', 'active' => 'billings.receivable-aging'],
         ['label' => 'Review Suspend', 'icon' => 'bx-block', 'can' => 'billings.suspension', 'route' => 'billings.suspension-review', 'active' => 'billings.suspension-review*'],

@@ -158,3 +158,141 @@ Mengubah `SESSION_ENCRYPT` membuat semua user perlu login ulang satu kali.
   aplikasi tanpa hak `TRIGGER`/`SUPER`, dan backup tabel ini secara berkala.
 - Tidak ada pembersihan otomatis. Perkiraan ukuran kecil (ratusan–ribuan baris/bulan); bila nanti
   perlu diarsipkan, lakukan lewat backup + migrasi khusus, bukan dari aplikasi.
+
+## Kinerja & server untuk banyak user
+
+Diukur pada data uji 1.500 customer, 1.650 layanan, 19.800 tagihan, 17.325 pembayaran (MySQL XAMPP):
+semua halaman < 0,4 detik, sebagian besar < 0,1 detik. Ringkasan dashboard, laporan, piutang, umur
+piutang, dan review suspend dihitung dengan SUM/COUNT di database (tidak memuat semua tagihan ke
+memori), dan daftar panjang dipaginasi.
+
+### 1. Jangan pakai `php artisan serve` untuk uji banyak user / production
+
+Di Windows, `php artisan serve` (server bawaan PHP) **memproses satu request per waktu**. Satu halaman
+memuat ±12 file CSS/JS, jadi beberapa user/tab sekaligus — atau satu request yang menunggu Gudang —
+membuat semua request lain antre (terukur: 8 request bersamaan selesai berurutan, yang terakhir
+menunggu ±2,7 detik). Gejala: halaman "tidak mau reload", tampilan setengah jadi tanpa CSS.
+
+Pakai **Apache XAMPP** (sudah multi-thread, `ThreadsPerChild 150`). Contoh virtual host di port 8081
+(`C:\xampp\apache\conf\extra\httpd-vhosts.conf`):
+
+```apache
+Listen 8081
+<VirtualHost *:8081>
+    DocumentRoot "C:/xampp/htdocs/billing - by Claude/public"
+    <Directory "C:/xampp/htdocs/billing - by Claude/public">
+        AllowOverride All
+        Require all granted
+    </Directory>
+    ErrorLog "logs/billing-error.log"
+    CustomLog "logs/billing-access.log" common
+</VirtualHost>
+```
+
+Lalu `.env`: `APP_URL=http://<alamat-server>:8081`, restart Apache dari XAMPP Control Panel.
+Hal yang sama disarankan untuk aplikasi **Gudang** (`APP_URL_API`), karena setiap login & cek sesi
+Billing memanggil Gudang.
+
+### 2. Aktifkan OPcache (`C:\xampp\php\php.ini`)
+
+Terukur: 292 ms → 51 ms per request (±6× lebih cepat). Hapus tanda `;` dan atur:
+
+```ini
+zend_extension=opcache
+opcache.enable=1
+opcache.memory_consumption=192
+opcache.interned_strings_buffer=16
+opcache.max_accelerated_files=20000
+opcache.validate_timestamps=1
+opcache.revalidate_freq=2
+```
+
+(`validate_timestamps=0` paling cepat untuk production, tetapi setiap update kode wajib restart Apache.)
+
+### 3. MySQL (`C:\xampp\mysql\bin\my.ini`)
+
+Default XAMPP `innodb_buffer_pool_size=16M` terlalu kecil. Untuk server dengan RAM ≥ 4 GB:
+
+```ini
+innodb_buffer_pool_size=512M
+innodb_log_file_size=128M
+```
+
+Restart MySQL setelah mengubah.
+
+### 4. Laravel production
+
+```env
+APP_ENV=production
+APP_DEBUG=false
+LOG_LEVEL=warning
+SESSION_ENCRYPT=true
+```
+
+Setelah setiap update kode: `composer install --no-dev --optimize-autoloader`, `php artisan migrate --force`,
+`php artisan optimize` (cache config, route, view, event). `public/build` tidak ikut git: jalankan
+`npm ci && npm run build` di server (atau salin folder `public/build`).
+
+### 5. Vite / `npm run dev`
+
+`npm run dev` hanya untuk mengubah CSS halaman login (Tailwind). Selama berjalan, ia membuat file
+`public/hot`: halaman login mengambil CSS dari server Vite, dan **browser me-reload sendiri setiap
+file view berubah**. Saat Vite lambat/berhenti, halaman login tampil tanpa CSS (terlihat seperti
+kode). Untuk uji coba biasa & production: hentikan `npm run dev` dan pastikan `public/hot` tidak ada.
+
+## Pembayaran online (Duitku)
+
+Pelanggan membayar tagihan lewat link dari aplikasi; Duitku menampilkan pilihan Virtual Account,
+QRIS, e-wallet, kartu kredit, dan gerai retail. Pembayaran sukses **tercatat otomatis** ke tagihan
+(metode "Duitku (online)"), lengkap dengan audit trail, notifikasi bukti bayar WhatsApp, dan info
+Telegram ke admin.
+
+### 1. Siapkan akun Duitku
+
+1. Daftar / login di dashboard Duitku, buat **Proyek**. Catat **Merchant Code** dan **API Key**.
+2. Di pengaturan proyek, isi:
+   - **Callback URL**: `{APP_URL}/api/payments/duitku/callback`
+   - **Return URL**: tidak perlu (aplikasi mengirim return URL per transaksi).
+3. Callback hanya bisa diterima bila server dapat diakses publik (port 80/443, sebaiknya HTTPS).
+   Untuk uji coba di komputer lokal gunakan tunnel (mis. ngrok/cloudflared) dan set `APP_URL` ke alamat tunnel.
+
+### 2. `.env`
+
+```env
+APP_URL=https://billing.domainanda.com   # dipakai untuk link bayar & callback
+DUITKU_ENABLED=true
+DUITKU_SANDBOX=true                      # false setelah uji coba selesai (production)
+DUITKU_MERCHANT_CODE=DXXXX
+DUITKU_API_KEY=xxxxxxxxxxxxxxxx
+DUITKU_EXPIRY_MINUTES=1440               # masa berlaku satu invoice Duitku (menit)
+DUITKU_VERIFY_CALLBACK_IP=false          # true: hanya terima callback dari IP resmi Duitku
+```
+
+Lalu `php artisan config:clear` (atau `php artisan optimize` di production). Kredensial tidak
+disimpan di database dan tidak tampil di aplikasi.
+
+> `DUITKU_VERIFY_CALLBACK_IP=true` hanya bila server menerima IP asli pengirim (tidak di belakang
+> proxy/CDN). Callback selalu diverifikasi signature HMAC-SHA256 walau opsi ini mati.
+
+### 3. Cara pakai
+
+- **Detail billing → Pembayaran Online**: salin **Link bayar untuk pelanggan** dan kirim ke pelanggan.
+  Link tetap berlaku sampai tagihan lunas; invoice Duitku baru dibuat otomatis bila yang lama kedaluwarsa.
+- **WhatsApp otomatis**: tambahkan kode `{link_bayar}` ke template pesan di **Konfigurasi → Notifikasi**,
+  mis. `Bayar online: {link_bayar}`. Kosong otomatis bila Duitku nonaktif / tagihan lunas.
+- **Menu Pembayaran Online**: semua transaksi, status, metode bayar, dan tombol **Cek Status**.
+  Permission: `payments.online` (bawaan: superadmin, admin, operator).
+- **Perlu dicek**: bila pelanggan membayar online padahal tagihan sudah dilunasi manual (atau sebagian),
+  transaksi ditandai *Perlu dicek* dan admin mendapat Telegram — lakukan refund/pengalihan secara manual.
+
+### 4. Keamanan & keandalan
+
+- Status hanya berubah dari **callback bertanda tangan** atau **API cek status Duitku**; parameter
+  `resultCode` di URL kembali tidak pernah dipercaya.
+- Callback diulang Duitku (sampai 5×) aman: pembayaran hanya tercatat sekali.
+- Nominal callback harus sama dengan nominal invoice.
+- Cadangan bila callback tidak sampai: `payments:sync-online` (scheduler, tiap 30 menit, maks. 20
+  transaksi; API cek status Duitku dibatasi frekuensinya, jangan dijalankan lebih sering).
+- Biaya transaksi Duitku ditanggung merchant (pelanggan membayar persis sisa tagihan).
+
+Uji di sandbox: pakai nomor VA/kartu uji dari dokumentasi Duitku (menu Testing).
