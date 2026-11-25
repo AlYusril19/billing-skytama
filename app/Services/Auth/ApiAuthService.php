@@ -266,13 +266,18 @@ class ApiAuthService
         return $user;
     }
 
-    /** Segarkan role & status Gudang (tanpa membuat user baru). */
+    /** Segarkan role, status & foto dari Gudang (tanpa membuat user baru). */
     protected function refreshAccess(array $userApi): void
     {
         $changes = array_filter([
             'role' => $userApi['role'] ?? null,
             'status' => $userApi['status'] ?? null,
         ], fn ($value) => $value !== null);
+
+        // Foto profil ikut diperbarui (null = foto dihapus di Gudang).
+        if (array_key_exists('photo', $userApi)) {
+            $changes['photo'] = $userApi['photo'];
+        }
 
         if ($changes === []) {
             return;

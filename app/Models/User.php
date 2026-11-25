@@ -71,6 +71,52 @@ class User extends Authenticatable
         return $this->isSuperAdmin() || $this->roles->isNotEmpty();
     }
 
+    /**
+     * URL foto profil. Gudang mengirim `photo` sebagai path di disk public Gudang
+     * (mis. "photos/abc.jpg") → {Gudang}/storage/photos/abc.jpg. URL absolut dipakai apa adanya.
+     */
+    public function photoUrl(): ?string
+    {
+        $photo = trim((string) $this->photo);
+
+        if ($photo === '') {
+            return null;
+        }
+
+        if (preg_match('#^(https?:)?//#i', $photo)) {
+            return $photo;
+        }
+
+        $base = rtrim((string) (config('services.gudang.public_url') ?: config('services.gudang.url')), '/');
+
+        if ($base === '') {
+            return null;
+        }
+
+        if (! preg_match('#^https?://#i', $base)) {
+            $base = 'http://'.$base;
+        }
+
+        $path = ltrim($photo, '/');
+
+        return $base.'/'.(str_starts_with($path, 'storage/') ? $path : 'storage/'.$path);
+    }
+
+    /** Inisial nama untuk avatar tanpa foto (mis. "MA"). */
+    public function initials(): string
+    {
+        $words = preg_split('/\s+/', trim(preg_replace('/[^\pL\s]/u', ' ', (string) $this->name))) ?: [];
+        $words = array_values(array_filter($words));
+
+        if ($words === []) {
+            return '?';
+        }
+
+        $letters = mb_substr($words[0], 0, 1).(count($words) > 1 ? mb_substr($words[count($words) - 1], 0, 1) : '');
+
+        return mb_strtoupper($letters);
+    }
+
     /** Nama role billing untuk tampilan (fallback: superadmin dari Gudang). */
     public function billingRoleNames(): array
     {

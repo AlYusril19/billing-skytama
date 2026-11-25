@@ -21,4 +21,39 @@ class ProfileTest extends TestCase
             ->assertSee('dikelola di aplikasi Gudang')
             ->assertSee(route('password.update'), false);
     }
+
+    public function test_profile_photo_comes_from_gudang_storage(): void
+    {
+        config(['services.gudang.url' => '127.0.0.1:8000', 'services.gudang.public_url' => null]);
+        $user = User::factory()->create(['name' => 'M. Al Yusril Efendi', 'photo' => 'photos/abc.jpg']);
+
+        $this->assertSame('http://127.0.0.1:8000/storage/photos/abc.jpg', $user->photoUrl());
+        $this->assertSame('ME', $user->initials()); // kata pertama + terakhir
+
+        config(['services.gudang.public_url' => 'https://gudang.example.com/']);
+        $this->assertSame('https://gudang.example.com/storage/photos/abc.jpg', $user->photoUrl());
+
+        $user->photo = 'https://cdn.example.com/u/1.png';
+        $this->assertSame('https://cdn.example.com/u/1.png', $user->photoUrl());
+
+        $user->photo = 'photos/abc.jpg';
+        $user->save();
+
+        $this->actingAs($user)->get('/profile')
+            ->assertOk()
+            ->assertSee('src="https://gudang.example.com/storage/photos/abc.jpg"', false)
+            ->assertDontSee('Foto profil belum ada');
+    }
+
+    public function test_profile_without_photo_shows_initials(): void
+    {
+        $user = User::factory()->create(['name' => 'Sukma', 'photo' => null]);
+
+        $this->assertNull($user->photoUrl());
+
+        $this->actingAs($user)->get('/profile')
+            ->assertOk()
+            ->assertSee('Foto profil belum ada')
+            ->assertSee('>S</span>', false);
+    }
 }

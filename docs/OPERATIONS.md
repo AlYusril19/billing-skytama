@@ -296,3 +296,14 @@ disimpan di database dan tidak tampil di aplikasi.
 - Biaya transaksi Duitku ditanggung merchant (pelanggan membayar persis sisa tagihan).
 
 Uji di sandbox: pakai nomor VA/kartu uji dari dokumentasi Duitku (menu Testing).
+
+## Foto profil user
+
+Foto diambil dari aplikasi Gudang (field `photo` = path di disk public Gudang, mis. `photos/abc.jpg`)
+dan ditampilkan dari `{Gudang}/storage/photos/abc.jpg` di navbar, halaman **Profil Saya**, dan
+**Akses User**. Foto diperbarui saat login dan saat validasi sesi berkala (±5 menit).
+Tanpa foto (atau foto gagal dimuat) → inisial nama.
+
+Bila `APP_URL_API` adalah alamat internal (mis. `127.0.0.1`) yang tidak bisa dibuka dari browser user,
+isi `GUDANG_PUBLIC_URL` dengan alamat Gudang yang bisa diakses user. Gudang juga harus sudah menjalankan
+`php artisan storage:link`.

@@ -38,6 +38,9 @@ return [
     // start konfig by develop
     'gudang' => [
         'url' => env('APP_URL_API'),
+        // Alamat Gudang yang bisa dibuka browser user (untuk foto profil dari storage Gudang).
+        // Kosong = sama dengan APP_URL_API.
+        'public_url' => env('GUDANG_PUBLIC_URL'),
         // Batas waktu request ke Gudang (detik). Gudang mati → pesan jelas, bukan menggantung.
         'connect_timeout' => (int) env('GUDANG_CONNECT_TIMEOUT', 5),
         'timeout' => (int) env('GUDANG_TIMEOUT', 10),

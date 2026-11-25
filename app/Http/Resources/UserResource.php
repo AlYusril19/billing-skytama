@@ -17,6 +17,8 @@ class UserResource extends JsonResource
             'role' => $this->role,
             'status' => $this->status,
             'photo' => $this->photo,
+            'photo_url' => $this->resource->photoUrl(),
+            'initials' => $this->resource->initials(),
             'nohp' => $this->nohp,
             // Phase 10: role Billing & permission efektif (untuk menu frontend).
             'is_superadmin' => $this->resource->isSuperAdmin(),

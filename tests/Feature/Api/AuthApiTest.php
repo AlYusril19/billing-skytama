@@ -196,9 +196,14 @@ class AuthApiTest extends TestCase
     {
         $this->fakeGudang();
         $this->gudangUser['role'] = 'superadmin';
-        $user = User::factory()->withoutAccess()->create(['master_user_id' => 501]);
+        $this->gudangUser['photo'] = 'photos/baru.jpg';
+        $user = User::factory()->withoutAccess()->create(['master_user_id' => 501, 'photo' => null]);
 
         $this->withToken(self::TOKEN)->getJson('/api/v1/roles')->assertOk();
         $this->assertSame('superadmin', $user->fresh()->role);
+        $this->assertSame('photos/baru.jpg', $user->fresh()->photo);
+
+        $this->withToken(self::TOKEN)->getJson('/api/v1/auth/me')
+            ->assertJsonPath('data.photo_url', fn ($url) => str_ends_with($url, '/storage/photos/baru.jpg'));
     }
 }

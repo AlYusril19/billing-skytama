@@ -36,8 +36,13 @@
         @forelse($users as $user)
             <tr>
                 <td>
-                    <span class="fw-semibold">{{ $user->name }}</span>
-                    <small class="text-muted d-block">{{ $user->email }}</small>
+                    <div class="d-flex align-items-center gap-2">
+                        <x-user-avatar :user="$user" size="sm" />
+                        <div>
+                            <span class="fw-semibold">{{ $user->name }}</span>
+                            <small class="text-muted d-block">{{ $user->email }}</small>
+                        </div>
+                    </div>
                 </td>
                 <td class="text-capitalize">{{ $user->role ?: '-' }}</td>
                 <td>

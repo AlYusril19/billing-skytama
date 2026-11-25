@@ -39,21 +39,20 @@
           aria-expanded="false"
           aria-label="Menu akun {{ $authUser?->name }}"
         >
-          <span class="avatar avatar-online">
-            <span class="avatar-initial rounded-circle bg-label-primary">
-              {{ \Illuminate\Support\Str::of($authUser?->name ?? '?')->substr(0, 1)->upper() }}
-            </span>
-          </span>
+          <x-user-avatar :user="$authUser" online />
           <span class="d-none d-md-inline fw-semibold">{{ $authUser?->name }}</span>
         </a>
 
         <ul class="dropdown-menu dropdown-menu-end">
-          <li class="px-3 py-2">
-            <span class="fw-semibold d-block">{{ $authUser?->name }}</span>
-            <small class="text-muted">{{ $authUser?->email }}</small>
-            @if($authUser?->role)
-              <small class="d-block text-muted text-capitalize">{{ $authUser->role }}</small>
-            @endif
+          <li class="px-3 py-2 d-flex align-items-center gap-2">
+            <x-user-avatar :user="$authUser" />
+            <div>
+              <span class="fw-semibold d-block">{{ $authUser?->name }}</span>
+              <small class="text-muted">{{ $authUser?->email }}</small>
+              @if($authUser)
+                <small class="d-block text-muted text-capitalize">{{ implode(', ', $authUser->billingRoleNames()) ?: ($authUser->role ?? '') }}</small>
+              @endif
+            </div>
           </li>
           <li><div class="dropdown-divider"></div></li>
           <li>
