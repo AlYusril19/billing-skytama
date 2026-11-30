@@ -1,47 +1,76 @@
-<x-guest-layout>
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
+@extends('layouts.auth')
 
-    <form method="POST" action="{{ route('login') }}">
-        @csrf
+@section('title', 'Masuk')
 
-        <!-- Email Address -->
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+@section('content')
+
+<h1 class="h4 mb-2">Selamat datang 👋</h1>
+<p class="mb-4">Masuk dengan akun Gudang Anda untuk mengelola billing.</p>
+
+@if(session('status'))
+    <div class="alert alert-success" role="status">{{ session('status') }}</div>
+@endif
+
+<form id="formAuthentication" class="mb-3" method="POST" action="{{ route('login') }}" novalidate>
+    @csrf
+
+    <div class="mb-3">
+        <label for="email" class="form-label">Email</label>
+        <input type="email" id="email" name="email" value="{{ old('email') }}"
+               class="form-control @error('email') is-invalid @enderror"
+               placeholder="nama@skytama.com" required autofocus autocomplete="username"
+               @error('email') aria-invalid="true" aria-describedby="email-error" @enderror />
+        @error('email')
+            <div id="email-error" class="invalid-feedback" role="alert">{{ $message }}</div>
+        @enderror
+    </div>
+
+    <div class="mb-3 form-password-toggle">
+        <label class="form-label" for="password">Password</label>
+        <div class="input-group input-group-merge @error('password') has-validation @enderror">
+            <input type="password" id="password" name="password"
+                   class="form-control @error('password') is-invalid @enderror"
+                   placeholder="&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;"
+                   required autocomplete="current-password"
+                   @error('password') aria-invalid="true" aria-describedby="password-error" @enderror />
+            <button type="button" class="input-group-text cursor-pointer" id="toggle-password"
+                    aria-label="Tampilkan password" aria-controls="password" aria-pressed="false">
+                <i class="bx bx-hide" aria-hidden="true"></i>
+            </button>
+            @error('password')
+                <div id="password-error" class="invalid-feedback" role="alert">{{ $message }}</div>
+            @enderror
         </div>
+    </div>
 
-        <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
-
-            <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="current-password" />
-
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+    <div class="mb-3">
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="remember_me" name="remember" @checked(old('remember'))>
+            <label class="form-check-label" for="remember_me">Ingat saya</label>
         </div>
+    </div>
 
-        <!-- Remember Me -->
-        <div class="block mt-4">
-            <label for="remember_me" class="inline-flex items-center">
-                <input id="remember_me" type="checkbox" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500" name="remember">
-                <span class="ms-2 text-sm text-gray-600">{{ __('Remember me') }}</span>
-            </label>
-        </div>
+    <button class="btn btn-primary d-grid w-100" type="submit">Masuk</button>
+</form>
 
-        <div class="flex items-center justify-end mt-4">
-            @if (Route::has('password.request'))
-                <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" href="{{ route('password.request') }}">
-                    {{ __('Forgot your password?') }}
-                </a>
-            @endif
+<p class="text-center text-muted small mb-0">
+    Lupa password atau belum punya akun? Hubungi admin Gudang.
+</p>
 
-            <x-primary-button class="ms-3">
-                {{ __('Log in') }}
-            </x-primary-button>
-        </div>
-    </form>
-</x-guest-layout>
+@endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const input = document.getElementById('password');
+        const button = document.getElementById('toggle-password');
+        button.addEventListener('click', function () {
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            button.setAttribute('aria-pressed', String(show));
+            button.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+            button.querySelector('i').className = 'bx ' + (show ? 'bx-show' : 'bx-hide');
+        });
+    })();
+</script>
+@endpush

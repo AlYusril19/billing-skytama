@@ -2,6 +2,8 @@
 
 ## Setelah update kode
 
+Urutan lengkap (backup → update → cek → rollback) ada di [deployment/DEPLOYMENT.md](deployment/DEPLOYMENT.md). Daftar `.env` ada di [configuration/CONFIGURATION.md](configuration/CONFIGURATION.md).
+
 ```bash
 composer install --no-dev --optimize-autoloader
 php artisan migrate --force
@@ -9,6 +11,27 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 ```
+
+### Folder `mobile/` tidak perlu ada di server
+
+`mobile/` berisi kode sumber APK petugas kolektif (±0,3 MB di repo; `node_modules`, hasil build & APK
+di-ignore). Server Billing tidak memakainya sama sekali. Agar tidak ikut ke hosting:
+
+- **Deploy lewat `git archive` / unduhan ZIP GitHub**: sudah otomatis dikecualikan (`/mobile export-ignore` di `.gitattributes`).
+- **Deploy lewat `git clone` / `git pull` di server**: pakai sparse-checkout sekali saja, setelah itu `git pull` biasa tidak akan menarik `mobile/` ke folder kerja:
+
+```bash
+# clone baru
+git clone --filter=blob:none --no-checkout <url-repo> billing && cd billing
+git sparse-checkout set --no-cone '/*' '!/mobile/'
+git checkout main
+
+# atau di clone yang sudah ada
+git sparse-checkout set --no-cone '/*' '!/mobile/'   # folder mobile/ langsung hilang dari server
+```
+
+  (Di Git Bash Windows jalankan dengan `MSYS_NO_PATHCONV=1 git sparse-checkout ...` agar `/*` tidak diubah jadi path Windows. Di server Linux tidak perlu.)
+- **Deploy lewat rsync/FTP**: tambahkan pengecualian `--exclude=/mobile/`.
 
 Migration Phase 7 (`2026_11_24_100000_add_billing_automation`):
 
@@ -49,6 +72,10 @@ Program : C:\xampp\php\php.exe
 Argumen : artisan schedule:run
 Start in: C:\xampp\htdocs\billing - by Claude
 ```
+
+Jadwal: `services:apply-package-changes` setiap hari 00:30 WIB menerapkan jadwal ubah paket (downgrade
+mulai siklus berikutnya) ke layanan; tagihan siklus baru sudah memakai harga baru walau perintah ini
+belum berjalan.
 
 Jadwal: `billing:generate-monthly` setiap hari 01:00 WIB. Mulai tanggal `auto_generate_day`, periode bulan
 berjalan dibuat otomatis (tanggal penagihan = `billing_day`) lalu digenerate. Hari-hari berikutnya hanya
@@ -130,6 +157,9 @@ penolak UPDATE/DELETE), serta role bawaan **superadmin**, **admin**, **operator*
 | superadmin | Semua, termasuk role & akses user. Tidak dapat diubah/dihapus. |
 | admin | Semua operasional & keuangan, konfigurasi, lihat audit. Tanpa kelola role/akses user. |
 | operator | Customer & layanan (lihat/tambah/ubah), tagihan, catat pembayaran, kirim pengingat, laporan. |
+| kolektif | Petugas lapangan: hanya tugas sendiri (kunjungan & setoran yang menunggu pengesahan). Dibuat oleh migration penagihan kolektif. |
+
+Sejak revisi pembayaran (Des 2026), operator juga bisa mengesahkan setoran kolektif dan melihat semua pembayaran. Admin dan operator **tidak bisa** dijadikan petugas kolektif. Isi role yang berlaku sekarang ada di [permissions/PERMISSIONS.md](permissions/PERMISSIONS.md), dan penjelasannya di [permissions/README.md](permissions/README.md).
 
 Permission admin & operator dapat diubah; role lain dibuat di **Role & Permission**.
 
@@ -307,3 +337,173 @@ Tanpa foto (atau foto gagal dimuat) → inisial nama.
 Bila `APP_URL_API` adalah alamat internal (mis. `127.0.0.1`) yang tidak bisa dibuka dari browser user,
 isi `GUDANG_PUBLIC_URL` dengan alamat Gudang yang bisa diakses user. Gudang juga harus sudah menjalankan
 `php artisan storage:link`.
+
+## MikroTik / PPPoE (Phase 11)
+
+Billing memutus (isolir) dan memulihkan pelanggan PPPoE langsung di router MikroTik lewat
+**API RouterOS** (berlaku untuk RouterOS v6 dan v7). Tidak perlu paket atau ekstensi PHP
+tambahan (cukup `openssl` untuk API-SSL).
+
+### 1. Siapkan setiap router
+
+Buat user khusus Billing dengan hak minimal dan batasi asal koneksinya ke IP server Billing
+(sebaiknya IP VPN / jaringan manajemen, **bukan** IP publik):
+
+```routeros
+/user group add name=billing-api policy=read,write,api,!local,!telnet,!ssh,!ftp,!reboot,!policy,!test,!winbox,!password,!web,!sniff,!sensitive,!romon
+/user add name=billing-api group=billing-api password="PASSWORD-KUAT" address=10.10.0.5/32
+# Disarankan: API-SSL (8729) dengan sertifikat, API biasa dimatikan
+/ip service set api-ssl disabled=no address=10.10.0.0/24
+/ip service set api disabled=yes
+```
+
+Untuk API-SSL, router butuh sertifikat (mis. `/certificate add name=api ...` lalu `sign`,
+kemudian `/ip service set api-ssl certificate=api`). Sertifikat self-signed tidak diverifikasi
+secara default (`ROUTEROS_VERIFY_TLS=false`); aman bila koneksi lewat VPN.
+Bila terpaksa memakai API biasa (8728, tanpa TLS), **wajib** hanya lewat VPN.
+
+Pastikan profile isolir ada di setiap router, mis. `/ppp profile` bernama **`expired`**
+(mengarahkan pelanggan ke halaman pembayaran / membatasi akses).
+
+### 2. Daftarkan router di Billing
+
+Menu **Jaringan → Router MikroTik → Tambah Router**: host, port (8729 + centang API-SSL),
+user/password API, profile isolir (`expired`). Password tersimpan terenkripsi `APP_KEY`.
+Klik **Tes Koneksi** (cek login, versi RouterOS, dan profile isolir ada), lalu **Sinkronkan PPPoE**.
+
+> `APP_KEY` jangan diganti setelah router didaftarkan: password router tidak bisa dibuka lagi
+> (isi ulang password setiap router bila terpaksa mengganti `APP_KEY`).
+
+### 3. Petakan layanan
+
+Menu **Pemetaan PPPoE**: pilih layanan → router → username secret (saran diambil dari secret
+yang belum dipetakan pada sinkronisasi terakhir). Secret dicek langsung ke router saat disimpan.
+Layanan yang belum dipetakan tetap bisa disuspend seperti sebelumnya (hanya status Billing),
+kecuali `NETWORK_REQUIRE_MAPPING=true`.
+
+### 4. Alur suspend & restore
+
+- **Review Suspend** → pilih layanan → Suspend. Layanan terpetakan dibuatkan *tindakan jaringan*;
+  admin dengan `network.actions.approve` langsung menyetujui, user lain menunggu persetujuan.
+  Eksekusi: baca secret → ganti profile ke `expired` (atau disable bila router tanpa profile isolir)
+  → putus sesi aktif → **baca ulang untuk verifikasi** → baru status layanan menjadi *Suspend*.
+  Router mati / tidak merespons = gagal (dicoba ulang 3× untuk gangguan koneksi), status tetap *Aktif*.
+- Pembayaran **tidak** memulihkan layanan otomatis. **Review Restore** menampilkan layanan suspend;
+  yang sudah tidak menunggak bisa direstore, yang masih menunggak hanya dengan alasan.
+  Restore mengembalikan profile asal yang dicatat saat suspend.
+- Toleransi yang diberikan setelah suspend disetujui tetap dihormati (tindakan dibatalkan otomatis).
+- Arsip customer membuat permintaan suspend yang **menunggu persetujuan** (tidak langsung dieksekusi).
+- Riwayat & log per langkah: menu **Tindakan Jaringan**. Gagal → tombol **Ulangi**.
+
+### 5. Worker antrian & jadwal
+
+Tindakan jaringan dijalankan oleh antrian `network` (`QUEUE_CONNECTION=database`).
+Jadwal (butuh `schedule:run` setiap menit): `network:health` tiap 5 menit, `network:sync` tiap
+15 menit (hanya baca), `network:process-actions` tiap menit (retry/pemulihan), pangkas log sync > 90 hari.
+
+**Production (Debian)** — jalankan worker sebagai service systemd lalu set `NETWORK_SCHEDULER_WORKER=false`:
+
+```ini
+# /etc/systemd/system/billing-network-worker.service
+[Unit]
+Description=Skytama Billing - network queue worker
+After=network.target mysql.service
+
+[Service]
+User=www-data
+WorkingDirectory=/var/www/billing
+ExecStart=/usr/bin/php artisan queue:work --queue=network --tries=1 --timeout=120 --sleep=3 --max-time=3600
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now billing-network-worker
+# setelah deploy kode baru:
+php artisan queue:restart
+```
+
+Cron scheduler (Debian): `* * * * * www-data cd /var/www/billing && php artisan schedule:run >> /dev/null 2>&1`
+(di `/etc/cron.d/billing`).
+
+**XAMPP / uji coba** — biarkan `NETWORK_SCHEDULER_WORKER=true`: scheduler menjalankan worker tiap menit
+(tindakan dieksekusi paling lambat ±1 menit setelah disetujui).
+
+### 6. `.env` (opsional, ada default)
+
+```dotenv
+ROUTEROS_VERIFY_TLS=false          # true bila sertifikat router valid
+NETWORK_QUEUE=network
+NETWORK_SCHEDULER_WORKER=true      # false bila worker systemd sudah berjalan
+NETWORK_MAX_ATTEMPTS=3             # percobaan bila router tidak dapat dihubungi
+NETWORK_OFFLINE_ALERT_MINUTES=10   # Telegram ke admin bila router mati selama ini
+NETWORK_REQUIRE_MAPPING=false      # true = layanan belum dipetakan tidak bisa disuspend
+```
+
+Router mati ≥ 10 menit dan tindakan yang gagal dikirim ke admin lewat Telegram (bila notifikasi
+Telegram aktif, lihat bagian Notifikasi).
+
+## Portal pelanggan & pembayaran online mandiri (Phase 12)
+
+Alamat portal: `{APP_URL}/portal` (login pelanggan, terpisah dari login admin/Gudang).
+
+### Mengaktifkan
+
+1. `php artisan migrate --force` (tabel `customer_accounts`, `customer_account_tokens`,
+   `customer_change_requests`, kolom `online_payments.source`, permission `portal.view` & `portal.manage`
+   untuk role admin & operator, konfigurasi notifikasi baru).
+2. Duitku: isi `.env` seperti bagian *Pembayaran online (Duitku)* di atas. Tanpa kredensial, portal tetap
+   jalan (lihat tagihan, riwayat, profil) tetapi tombol bayar tidak muncul.
+3. WhatsApp (Konfigurasi → Notifikasi) dipakai untuk link aktivasi, reset password, instruksi bayar,
+   pembayaran gagal/kedaluwarsa, dan perubahan status layanan. Bila WhatsApp nonaktif, admin melihat
+   link aktivasi sekali di layar untuk dikirim manual. Pengaturan baru:
+   `notify_portal_transactions` dan `notify_service_status` (default aktif, hanya bila WhatsApp aktif).
+4. Tambahkan `{link_portal}` ke template WhatsApp bila ingin menyertakan alamat portal.
+
+### Alur akun
+
+- **Undang**: Detail customer → kartu *Portal Pelanggan* → **Undang ke Portal**. Link (24 jam, sekali pakai)
+  dikirim ke WhatsApp customer; pelanggan membuat password sendiri.
+- **Aktivasi mandiri**: pelanggan isi No. Pelanggan + NIK + No. HP di `/portal/aktivasi`. Bila cocok,
+  permintaan muncul di menu **Portal Pelanggan**; admin **Setujui & Kirim Link** atau **Tolak**.
+- **Lupa password**: pelanggan meminta link reset (60 menit) ke WhatsApp terdaftar.
+- **Nonaktifkan**: kartu Portal Pelanggan di detail customer. Sesi & token pelanggan langsung berakhir.
+  Customer yang diarsipkan otomatis tidak bisa login.
+- **Ubah No. HP / alamat**: pelanggan mengajukan dari Profil; admin menyetujui di menu Portal Pelanggan.
+  Email bisa diubah langsung oleh pelanggan.
+
+### Scheduler baru
+
+```text
+payments:reconcile-online   setiap hari 03:15 WIB
+```
+
+Mengecek ulang transaksi gagal/kedaluwarsa 3 hari terakhir ke API status Duitku (callback yang hilang)
+dan menandai *Perlu dicek* transaksi dibayar yang tidak punya catatan pembayaran/saldo.
+
+### Uji sandbox (tanpa uang sungguhan)
+
+1. `.env`: `DUITKU_ENABLED=true`, `DUITKU_SANDBOX=true`, merchant code & API key **sandbox**.
+2. `APP_URL` harus bisa diakses Duitku untuk callback (tunnel ngrok/cloudflared di lokal).
+   Callback URL di dashboard Duitku: `{APP_URL}/api/payments/duitku/callback`.
+3. Undang customer uji, aktivasi, login di `/portal`, buka tagihan → **Bayar Online** → **Pilih Metode & Bayar**
+   (popup Duitku sandbox) → bayar dengan nomor VA / QRIS uji dari dokumentasi Duitku (menu Testing).
+4. Pastikan: halaman transaksi berubah ke *Pembayaran berhasil*, tagihan *Lunas*, ada baris pembayaran
+   metode Duitku, audit `payment.callback_received` & `payment.online_paid`.
+5. Uji juga: tutup popup tanpa bayar (tetap *Menunggu*), biarkan kedaluwarsa (*Kedaluwarsa*, tidak ada
+   pembayaran), dan isi saldo saat tidak ada tagihan.
+
+Automated test memakai gateway palsu (`Http::fake`), tidak pernah menghubungi Duitku.
+
+## Landing page SKYTAMA (Phase 13)
+
+Langkah pemasangan (domain, `.env`, migrate, GD) ada di [LANDING.md](LANDING.md) bagian 11. Variabel `.env`:
+
+| Variabel | Isi |
+|---|---|
+| `LANDING_DOMAIN` | Domain situs publik, mis. `skytama.com`. Kosong = situs di `/site` (dev). |
+| `LANDING_PORTAL_URL` | Opsional. URL tombol "Login Pelanggan". Default `APP_URL/portal/login`. |

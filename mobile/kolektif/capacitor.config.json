@@ -1,0 +1,12 @@
+{
+  "appId": "id.skytama.kolektif",
+  "appName": "Skytama Kolektif",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": true
+  }
+}

@@ -1,5 +1,13 @@
 <?php
 
+use App\Http\Middleware\AuthenticateApi;
+use App\Http\Middleware\AuthenticatePortalApi;
+use App\Http\Middleware\EnsureGudangSessionValid;
+use App\Http\Middleware\EnsureHasBillingAccess;
+use App\Http\Middleware\EnsurePortalCustomer;
+use App\Http\Middleware\ForceJsonResponse;
+use App\Http\Middleware\LogoutIdleSession;
+use App\Http\Middleware\RequirePermission;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,18 +21,23 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(prepend: [
-            \App\Http\Middleware\ForceJsonResponse::class,
+            ForceJsonResponse::class,
         ]);
 
-        // Session web hanya sah selama akun Gudang aktif (Phase 10).
+        // Logout otomatis saat tidak aktif (SESSION_IDLE_TIMEOUT menit), lalu
+        // session web hanya sah selama akun Gudang aktif (Phase 10).
         $middleware->web(append: [
-            \App\Http\Middleware\EnsureGudangSessionValid::class,
+            LogoutIdleSession::class,
+            EnsureGudangSessionValid::class,
         ]);
 
         $middleware->alias([
-            'api.auth' => \App\Http\Middleware\AuthenticateApi::class,
-            'perm' => \App\Http\Middleware\RequirePermission::class,
-            'billing.access' => \App\Http\Middleware\EnsureHasBillingAccess::class,
+            'api.auth' => AuthenticateApi::class,
+            'perm' => RequirePermission::class,
+            'billing.access' => EnsureHasBillingAccess::class,
+            // Phase 12: portal pelanggan (guard `customer`, terpisah dari admin).
+            'portal.auth' => EnsurePortalCustomer::class,
+            'portal.api' => AuthenticatePortalApi::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -1,0 +1,53 @@
+# Panduan Keuangan: Verifikasi & Rekonsiliasi
+
+Tugas utama Anda adalah memastikan **setiap rupiah yang tercatat di Billing benar-benar masuk ke rekening atau kas perusahaan**.
+
+## Arti "verifikasi"
+
+Pembayaran yang dicatat kasir langsung melunasi tagihan, tanpa menunggu siapa pun, supaya pelayanan cepat. Tugas Anda adalah **memberi tanda centang** bahwa pembayaran itu **cocok dengan mutasi bank atau bukti yang ada**.
+
+Verifikasi **tidak mengubah** status tagihan. Fungsinya sebagai stempel "sudah dicek keuangan".
+
+## Langkah harian
+
+1. Buka **Laporan → Laporan Pembayaran**.
+2. Pilih rentang tanggal, misalnya tombol **Hari ini** atau **Bulan ini**.
+3. Filter **Metode = Transfer Bank** dan pilih **bank** yang mau dicocokkan, misalnya BRI.
+4. Buka mutasi rekening bank yang sama, lalu cocokkan **nominal, tanggal, dan nama pengirim**.
+5. Yang cocok: klik tombol **✓ verifikasi** di baris tersebut, atau centang beberapa sekaligus lalu verifikasi massal (butuh hak rekonsiliasi).
+6. Yang **tidak** ditemukan di mutasi: jangan diverifikasi. Tanyakan ke kasir yang mencatatnya (namanya tertera) dan tulis catatan.
+
+> Rekap di bagian atas laporan memisahkan **transfer tanpa nomor referensi**. Kelompok ini biasanya paling perlu diperhatikan.
+
+## Membatalkan verifikasi
+
+Salah centang? Verifikasi bisa dibatalkan, tetapi **wajib menulis alasan**. Alasan ini tercatat di riwayat aktivitas.
+
+## Mengubah info pembayaran
+
+Dengan hak **kelola info pembayaran**, Anda bisa memperbaiki *metode, bank asal, nomor referensi, rekening pengirim, dan catatan*.
+
+**Nominal, tanggal bayar, dan tagihan tidak bisa diubah** oleh siapa pun lewat aplikasi. Bila nominalnya salah, koordinasikan dengan admin untuk koreksi yang tercatat.
+
+## Pembayaran online (Duitku)
+
+Pembayaran online tercatat **otomatis** begitu Duitku mengonfirmasi. Di **Penagihan → Pembayaran Online** (halaman live) Anda bisa memantau:
+
+- **Menunggu Bayar**: pelanggan sudah membuka link tetapi belum membayar.
+- **Perlu Dicek**: transaksi yang statusnya janggal. Klik **Cek Status** untuk menanyakan ulang ke Duitku.
+
+Setiap malam sistem juga mencocokkan ulang transaksi online secara otomatis.
+
+## Target penagihan
+
+Buka **Laporan → Target Penagihan**:
+
+- **Target** = total tagihan bulan ini, dikurangi bagian yang dibayar dari saldo deposit.
+- **Pencapaian** = tagihan yang lunas di bulan ini (termasuk pelunasan tunggakan bulan lalu), ditambah deposit yang diterima, dikurangi refund.
+
+Pencapaian bisa lebih dari 100%, misalnya karena banyak tunggakan lama yang terlunasi.
+
+## Kebiasaan baik
+
+- Lakukan pencocokan **setiap hari**, supaya selisih tidak menumpuk.
+- Tulis catatan yang jelas saat menemukan selisih. Rekan berikutnya akan sangat terbantu.

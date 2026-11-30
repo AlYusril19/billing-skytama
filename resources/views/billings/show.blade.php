@@ -68,11 +68,11 @@
                 <dt class="col-5 text-muted fw-normal">Pelanggan</dt>
                 <dd class="col-7">
                     @if($billing->customer)
-                        <a href="{{ route('customers.show', $billing->customer) }}">{{ $billing->customer_name }}</a>
+                        <a href="{{ route('customers.show', $billing->customer) }}"><x-customer-name :customer="$billing->customer" :name="$billing->customer_name" /></a>
                         @if($billing->customer->trashed())<span class="badge bg-label-secondary ms-1">Arsip</span>@endif
                         <br><a href="tel:{{ $billing->customer->phone }}" class="text-muted">{{ $billing->customer->phone }}</a>
                     @else
-                        {{ $billing->customer_name }}
+                        <x-customer-name :customer="$billing->customer" :name="$billing->customer_name" />
                     @endif
                 </dd>
 
@@ -83,7 +83,17 @@
                 <dd class="col-7">{{ $billing->package_name }}</dd>
 
                 <dt class="col-5 text-muted fw-normal">Periode</dt>
-                <dd class="col-7">{{ $billing->billingPeriod->code }}</dd>
+                <dd class="col-7">
+                    {{ $billing->billingPeriod->code }}
+                    @if($billing->billing_type !== \App\Models\Billing::TYPE_REGULAR)
+                        <span class="badge bg-label-info ms-1">{{ \App\Models\Billing::TYPES[$billing->billing_type] ?? $billing->billing_type }}</span>
+                    @endif
+                </dd>
+
+                @if($billing->period_start && $billing->period_end)
+                    <dt class="col-5 text-muted fw-normal">{{ $billing->isPostpaid() ? 'Pemakaian (bayar di akhir)' : 'Masa layanan' }}</dt>
+                    <dd class="col-7">{{ $billing->period_start->format('d/m/Y') }} – {{ $billing->period_end->format('d/m/Y') }}</dd>
+                @endif
 
                 <dt class="col-5 text-muted fw-normal">Jatuh Tempo</dt>
                 <dd class="col-7">{{ $billing->due_date->translatedFormat('d F Y') }}</dd>
@@ -99,12 +109,64 @@
             <table class="table table-sm mb-0">
                 <caption class="visually-hidden">Rincian tagihan</caption>
                 <tbody>
-                    <tr><th scope="row" class="fw-normal">Biaya bulanan</th><td class="text-end">@rupiah($billing->monthly_price)</td></tr>
+                    @if($opening = $billing->openingInfo())
+                        <tr>
+                            <th scope="row" class="fw-normal">
+                                Tagihan {{ $opening['month'] ? \Carbon\Carbon::createFromFormat('!Y-m', $opening['month'])->translatedFormat('F Y') : '' }} (pembukuan lama)
+                                <small class="text-muted d-block">Saldo awal batch {{ $opening['batch'] }}@if($opening['note']) · {{ $opening['note'] }}@endif</small>
+                            </th>
+                            <td class="text-end">@rupiah($opening['original_amount'])</td>
+                        </tr>
+                        @if($opening['paid_before_cutover'] > 0)
+                            <tr><th scope="row" class="fw-normal">Dibayar sebelum migrasi</th><td class="text-end">−@rupiah($opening['paid_before_cutover'])</td></tr>
+                        @endif
+                    @else
+                    <tr><th scope="row" class="fw-normal">Harga bulanan</th><td class="text-end">@rupiah($billing->monthly_price)</td></tr>
+                    @endif
+                    @if($billing->priceChangePieces())
+                        @foreach($billing->priceChangePieces() as $piece)
+                            <tr>
+                                <th scope="row" class="fw-normal">
+                                    {{ \Carbon\Carbon::parse($piece['start'])->format('d/m') }}–{{ \Carbon\Carbon::parse($piece['end'])->format('d/m/Y') }}
+                                    <small class="text-muted d-block">{{ $piece['days'] }} dari {{ $billing->period_days }} hari × @rupiah($piece['price'])/bulan (ubah paket)</small>
+                                </th>
+                                <td class="text-end">@rupiah($piece['amount'])</td>
+                            </tr>
+                        @endforeach
+                        <tr><th scope="row" class="fw-normal">Langganan siklus ini</th><td class="text-end">@rupiah($billing->subscriptionAmount())</td></tr>
+                    @elseif($billing->isProrated() || $billing->billed_days === 0)
+                        <tr>
+                            <th scope="row" class="fw-normal">
+                                Prorata {{ $billing->billed_days }} dari {{ $billing->period_days }} hari
+                                <small class="text-muted d-block">
+                                    @foreach($billing->prorate_snapshot['segments'] ?? [] as [$from, $to])
+                                        {{ \Carbon\Carbon::parse($from)->format('d/m') }}–{{ \Carbon\Carbon::parse($to)->format('d/m/Y') }}@if(! $loop->last), @endif
+                                    @endforeach
+                                    · {{ $billing->prorate_snapshot['reason'] ?? '' }}
+                                </small>
+                            </th>
+                            <td class="text-end">@rupiah($billing->subscriptionAmount())</td>
+                        </tr>
+                    @endif
                     @if((float) $billing->installation_fee > 0)
                         <tr><th scope="row" class="fw-normal">Biaya instalasi</th><td class="text-end">@rupiah($billing->installation_fee)</td></tr>
                     @endif
                     @if((float) $billing->discount > 0)
-                        <tr><th scope="row" class="fw-normal">Diskon</th><td class="text-end">− @rupiah($billing->discount)</td></tr>
+                        @forelse($billing->compensationApplications as $application)
+                            <tr>
+                                <th scope="row" class="fw-normal">
+                                    Kompensasi
+                                    @can('compensations.view')
+                                        <a href="{{ route('compensations.show', $application->customer_compensation_id) }}">{{ $application->compensation?->compensation_number }}</a>
+                                    @else
+                                        {{ $application->compensation?->compensation_number }}
+                                    @endcan
+                                </th>
+                                <td class="text-end">− @rupiah($application->amount)</td>
+                            </tr>
+                        @empty
+                            <tr><th scope="row" class="fw-normal">Diskon</th><td class="text-end">− @rupiah($billing->discount)</td></tr>
+                        @endforelse
                     @endif
                     @if((float) $billing->tax > 0)
                         <tr><th scope="row" class="fw-normal">Pajak</th><td class="text-end">@rupiah($billing->tax)</td></tr>
@@ -128,6 +190,24 @@
                 @endcan
             </div>
 
+            @if($availableDeposit > 0)
+                @can('deposits.allocate')
+                <form action="{{ route('billings.allocate-deposit', $billing) }}" method="POST"
+                      class="alert alert-info d-flex flex-wrap align-items-end gap-2" role="status">
+                    @csrf
+                    <div class="me-auto">
+                        Saldo deposit tersedia untuk layanan ini: <strong>@rupiah($availableDeposit)</strong>
+                    </div>
+                    <div>
+                        <label for="allocate-amount" class="form-label small mb-0">Nominal (kosong = sebanyak mungkin)</label>
+                        <input type="number" id="allocate-amount" name="amount" min="1" step="1" class="form-control form-control-sm"
+                               max="{{ min($availableDeposit, $billing->outstandingAmount()) }}">
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-info">Bayar dari Saldo</button>
+                </form>
+                @endcan
+            @endif
+
             @if($billing->payments->isEmpty())
                 <x-empty text="Belum ada pembayaran." />
             @else
@@ -140,18 +220,56 @@
                                 <th scope="col">Metode</th>
                                 <th scope="col">Referensi / Catatan</th>
                                 <th scope="col" class="text-end">Nominal</th>
+                                <th scope="col">Verifikasi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($billing->payments->sortBy('payment_date') as $payment)
                                 <tr>
                                     <td class="text-nowrap">{{ $payment->payment_date->format('d/m/Y') }}</td>
-                                    <td>{{ $payment->methodLabel() }}</td>
                                     <td>
-                                        {{ $payment->reference_number ?: '-' }}
+                                        {{ $payment->methodLabel() }}
+                                        @if($payment->isFromDeposit())
+                                            <span class="badge bg-label-info d-block mt-1" title="Tidak dihitung sebagai uang masuk baru & target penagihan">Deposit</span>
+                                        @endif
+                                        @if($payment->bankLabel())
+                                            <small class="d-block fw-semibold">{{ $payment->bankLabel() }}</small>
+                                            @if($payment->sender_account_name || $payment->sender_account_number)<small class="d-block text-muted">{{ trim($payment->sender_account_name.' '.$payment->sender_account_number) }}</small>@endif
+                                            @if($payment->transfer_date)<small class="d-block text-muted">transfer {{ $payment->transfer_date->format('d/m/Y') }}</small>@endif
+                                        @endif
+                                        <small class="d-block text-muted">oleh {{ $payment->creator?->name ?? 'Sistem' }}</small>
+                                    </td>
+                                    <td>
+                                        @if($payment->depositAllocation?->deposit && auth()->user()->can('deposits.view'))
+                                            <a href="{{ route('deposits.show', $payment->depositAllocation->deposit) }}">{{ $payment->reference_number }}</a>
+                                        @else
+                                            {{ $payment->reference_number ?: '-' }}
+                                        @endif
                                         @if($payment->notes)<small class="text-muted d-block">{{ $payment->notes }}</small>@endif
                                     </td>
                                     <td class="text-end text-nowrap">@rupiah($payment->amount)</td>
+                                    <td class="small text-nowrap">
+                                        @if($payment->isVerified())
+                                            <span class="badge bg-label-success">Terverifikasi</span>
+                                            <small class="d-block text-muted">{{ $payment->verifier?->name }}</small>
+                                        @else
+                                            <span class="badge bg-label-warning">Belum</span>
+                                        @endif
+                                        <span class="d-block mt-1">
+                                            @can('payments.verify')
+                                                @unless($payment->isVerified())
+                                                    <form action="{{ route('payments.verify', $payment) }}" method="POST" class="d-inline">@csrf
+                                                        <button class="btn btn-sm btn-icon btn-outline-success" title="Tandai terverifikasi" aria-label="Verifikasi pembayaran"><i class="bx bx-check" aria-hidden="true"></i></button>
+                                                    </form>
+                                                @endunless
+                                            @endcan
+                                            @can('payments.manage')
+                                                @unless(in_array($payment->payment_method, ['deposit', 'duitku'], true))
+                                                    <a href="{{ route('payments.edit', $payment) }}" class="btn btn-sm btn-icon btn-outline-warning" title="Ubah info pembayaran" aria-label="Ubah info pembayaran"><i class="bx bx-edit" aria-hidden="true"></i></a>
+                                                @endunless
+                                            @endcan
+                                        </span>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -159,6 +277,7 @@
                             <tr>
                                 <th scope="row" colspan="3" class="text-end">Total dibayar</th>
                                 <th class="text-end text-nowrap">@rupiah($totalPaid)</th>
+                                <th></th>
                             </tr>
                         </tfoot>
                     </table>

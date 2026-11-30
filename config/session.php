@@ -37,6 +37,16 @@ return [
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
     /*
+    | Logout otomatis bila user web tidak beraktivitas (mouse, keyboard, sentuh,
+    | membuka halaman) selama N menit. 0 = nonaktif. Peringatan muncul di browser
+    | `idle_warning` detik sebelumnya. Polling halaman live tidak dihitung aktivitas.
+    | Lihat App\Http\Middleware\LogoutIdleSession & public/assets/js/idle.js.
+    */
+    'idle_timeout' => (int) env('SESSION_IDLE_TIMEOUT', 10),
+
+    'idle_warning' => (int) env('SESSION_IDLE_WARNING', 60),
+
+    /*
     |--------------------------------------------------------------------------
     | Session Encryption
     |--------------------------------------------------------------------------

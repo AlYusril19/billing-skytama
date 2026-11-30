@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\LogoutIdleSession;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\ApiAuthService;
 use App\Services\Auth\GudangUnavailableException;
 use App\Services\Auth\LoginRateLimiter;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -60,6 +62,7 @@ class AuthenticatedSessionController extends Controller
 
         $this->limiter->clear($email, $request->ip());
         $request->session()->regenerate();
+        $request->session()->put(LogoutIdleSession::SESSION_KEY, now()->timestamp);
         $this->audit->record('auth.login', 'auth', $request->user(), meta: ['channel' => 'web']);
 
         return redirect()->intended(route('dashboard'));
@@ -70,8 +73,14 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        // reason=idle: dikirim assets/js/idle.js setelah user tidak aktif sekian menit.
+        $idle = $request->input('reason') === 'idle';
+        $minutes = (int) config('session.idle_timeout', 0);
+
         if ($request->user()) {
-            $this->audit->record('auth.logout', 'auth', $request->user(), meta: ['channel' => 'web']);
+            $idle
+                ? $this->audit->record('auth.idle_logout', 'auth', $request->user(), description: "Tidak aktif {$minutes} menit", meta: ['channel' => 'web', 'source' => 'browser'])
+                : $this->audit->record('auth.logout', 'auth', $request->user(), meta: ['channel' => 'web']);
         }
 
         $this->api->logout();
@@ -79,6 +88,20 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        if ($idle) {
+            return redirect()->route('login')->with('status', LogoutIdleSession::message($minutes));
+        }
+
         return redirect('/');
+    }
+
+    /**
+     * Ping aktivitas dari browser. Waktu aktivitas sudah dicatat oleh middleware
+     * LogoutIdleSession; endpoint ini cukup menjawab sisa batas waktunya.
+     */
+    public function ping(): JsonResponse
+    {
+        return response()->json(['idle_timeout' => (int) config('session.idle_timeout', 0) * 60])
+            ->header('Cache-Control', 'no-store, private');
     }
 }

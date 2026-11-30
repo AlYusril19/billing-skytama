@@ -29,6 +29,8 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
+        <!-- Logout otomatis dimatikan: banyak test melompati waktu berhari-hari dalam satu sesi. Diuji di Auth/IdleLogoutTest. -->
+        <env name="SESSION_IDLE_TIMEOUT" value="0"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

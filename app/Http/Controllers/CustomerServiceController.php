@@ -7,9 +7,14 @@ use App\Http\Requests\StoreCustomerServiceRequest;
 use App\Http\Requests\UpdateCustomerServiceRequest;
 use App\Models\Customer;
 use App\Models\CustomerService;
+use App\Models\ServicePackageChange;
+use App\Services\Billing\BillingCycleService;
 use App\Services\CustomerService\CustomerServiceService;
+use App\Services\CustomerService\PackageChangeService;
+use App\Services\CustomerService\ServiceStatusHistory;
 use App\Services\ServicePackage\ServicePackageService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Layanan pelanggan.
@@ -53,7 +58,7 @@ class CustomerServiceController extends Controller
             'customers' => $customers,
             'selectedCustomerId' => $request->integer('customer_id') ?: null,
             'packages' => $this->servicePackageService->getActive(),
-            'service' => new CustomerService(),
+            'service' => new CustomerService,
         ]);
     }
 
@@ -72,25 +77,37 @@ class CustomerServiceController extends Controller
 
     public function index(Customer $customer)
     {
+        $services = $this->customerServiceService->paginate($customer);
+        $services->getCollection()->loadMissing('updater:id,name');
+
         return view('customer-services.index', [
             'customer' => $customer,
-            'services' => $this->customerServiceService->paginate($customer),
+            'services' => $services,
+            'statusHistory' => app(ServiceStatusHistory::class)->forServices($services->getCollection()),
         ]);
     }
 
     public function create(Customer $customer)
     {
+        if ($redirect = $this->redirectIfHasService($customer)) {
+            return $redirect;
+        }
+
         return view('customer-services.create', [
             'customer' => $customer,
             'customers' => collect(),
             'selectedCustomerId' => $customer->id,
             'packages' => $this->servicePackageService->getActive(),
-            'service' => new CustomerService(),
+            'service' => new CustomerService,
         ]);
     }
 
     public function store(StoreCustomerServiceRequest $request, Customer $customer)
     {
+        if ($redirect = $this->redirectIfHasService($customer)) {
+            return $redirect;
+        }
+
         $data = $request->validated();
         $data['customer_id'] = $customer->id;
 
@@ -108,6 +125,73 @@ class CustomerServiceController extends Controller
             'service' => $service,
             'packages' => $this->servicePackageService->getActive(),
         ]);
+    }
+
+    /* ------------------------------------------------------------------
+     | Ubah paket (upgrade / downgrade)
+     * ------------------------------------------------------------------ */
+
+    public function changePackage(Customer $customer, CustomerService $service, PackageChangeService $changes)
+    {
+        return view('customer-services.change-package', [
+            'customer' => $customer,
+            'service' => $service->load('package'),
+            'packages' => $this->servicePackageService->getActive(),
+            'scheduled' => $changes->scheduled($service),
+            'history' => $changes->history($service),
+            'prorateEnabled' => app(BillingCycleService::class)->prorateEnabled(),
+        ]);
+    }
+
+    public function previewPackageChange(Request $request, Customer $customer, CustomerService $service, PackageChangeService $changes)
+    {
+        $data = $request->validate(PackageChangeService::rules());
+
+        try {
+            return response()->json(['data' => $changes->preview($service, $data)]);
+        } catch (ValidationException $e) {
+            return response()->json(['message' => collect($e->errors())->flatten()->first(), 'errors' => $e->errors()], 422);
+        }
+    }
+
+    public function storePackageChange(Request $request, Customer $customer, CustomerService $service, PackageChangeService $changes)
+    {
+        $change = $changes->change($service, $request->validate(PackageChangeService::rules()));
+
+        $message = $change->isScheduled()
+            ? "{$change->directionLabel()} ke {$change->to_package_name} dijadwalkan mulai {$change->effective_date->format('d/m/Y')}."
+            : "{$change->directionLabel()} ke {$change->to_package_name} berlaku mulai {$change->effective_date->format('d/m/Y')}.";
+
+        $adjusted = collect($change->billing_adjustments ?? [])
+            ->map(fn ($a) => $a['invoice_number'].' Rp '.number_format($a['before'], 0, ',', '.').' → Rp '.number_format($a['after'], 0, ',', '.'));
+        if ($adjusted->isNotEmpty()) {
+            $message .= ' Tagihan disesuaikan: '.$adjusted->implode(', ').'.';
+        }
+        if ($service->isNetworkMapped()) {
+            $message .= ' Ubah profile PPPoE di router sesuai paket baru.';
+        }
+
+        return redirect()->route('customers.services.change-package', [$customer, $service])->with('success', $message);
+    }
+
+    public function cancelPackageChange(Customer $customer, CustomerService $service, ServicePackageChange $change, PackageChangeService $changes)
+    {
+        abort_unless($change->customer_service_id === $service->id, 404);
+        $changes->cancel($change);
+
+        return redirect()->route('customers.services.change-package', [$customer, $service])
+            ->with('success', "Jadwal {$change->directionLabel()} ke {$change->to_package_name} dibatalkan.");
+    }
+
+    /** Aturan 1 customer 1 layanan: arahkan ke layanan yang sudah ada. */
+    private function redirectIfHasService(Customer $customer)
+    {
+        $existing = $customer->service()->first();
+
+        return $existing
+            ? redirect()->route('customers.show', $customer)->with('error',
+                "Customer ini sudah memiliki layanan {$existing->service_number}. Satu customer hanya satu layanan: gunakan Ubah Paket, atau aktifkan kembali layanan yang diputus.")
+            : null;
     }
 
     public function update(UpdateCustomerServiceRequest $request, Customer $customer, CustomerService $service)

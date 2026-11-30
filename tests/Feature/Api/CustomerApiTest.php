@@ -4,6 +4,9 @@ namespace Tests\Feature\Api;
 
 use App\Models\Customer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
 use Tests\Feature\Concerns\CreatesBillingData;
 use Tests\TestCase;
 
@@ -48,7 +51,7 @@ class CustomerApiTest extends TestCase
     public function test_list_hides_nik_npwp_and_archived_customers_by_default(): void
     {
         $user = $this->makeUser();
-        $customer = $this->makeCustomer(['latitude' => -7.25, 'longitude' => 112.75]);
+        $customer = $this->makeCustomer(['latitude' => -7.25, 'longitude' => 112.75, 'installation_date' => '2026-11-01']);
         $this->makeService($customer, $user);
         $this->makeCustomer()->delete();
 
@@ -57,6 +60,7 @@ class CustomerApiTest extends TestCase
         $response->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.customer_code', $customer->customer_code)
             ->assertJsonPath('data.0.is_archived', false)
+            ->assertJsonPath('data.0.installation_date', '2026-11-01')
             ->assertJsonPath('data.0.services.0.package.name', 'Paket 20 Mbps')
             ->assertJsonStructure(['data', 'links', 'meta']);
 
@@ -109,6 +113,7 @@ class CustomerApiTest extends TestCase
             'address' => 'Jl. Integrasi 1',
             'status' => 'prospect',
             'nik' => '3500000000000009',
+            'google_maps_url' => 'https://maps.google.com/?q=-7.55,112.47',
         ])
             ->assertCreated()
             ->assertJsonPath('data.name', 'Customer API')
@@ -117,6 +122,45 @@ class CustomerApiTest extends TestCase
         $customer = Customer::where('name', 'Customer API')->firstOrFail();
         $this->assertStringStartsWith('CUS', $customer->customer_code);
         $this->assertSame('3500000000000009', $customer->nik);
+    }
+
+    public function test_api_rejects_duplicate_nik_but_allows_own_nik_on_update(): void
+    {
+        $customer = $this->makeCustomer(['nik' => '3500000000000077']);
+        $payload = ['name' => 'Dup', 'phone' => '081234567890', 'address' => 'Jl. A', 'status' => 'prospect',
+            'nik' => '3500000000000077', 'google_maps_url' => 'https://maps.google.com/?q=-7.55,112.47'];
+
+        $this->api()->postJson('/api/v1/customers', $payload)->assertStatus(422)->assertJsonValidationErrors('nik');
+        $this->api()->putJson("/api/v1/customers/{$customer->customer_code}", $payload)->assertOk();
+    }
+
+    public function test_customers_can_be_imported_from_excel_via_api(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'imp').'.xlsx';
+        $writer = new Writer;
+        $writer->openToFile($path);
+        $writer->addRow(Row::fromValues(['Nama *', 'NIK *', 'No. HP *', 'Alamat *', 'Link Google Maps *', 'Status *']));
+        $writer->addRow(Row::fromValues(['Import API', '3500000000000501', '081234560501', 'Jl. A', 'https://maps.google.com/?q=1,1', 'Aktif']));
+        $writer->close();
+
+        $this->api()->get('/api/v1/customers/import/template')->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->api()->getJson('/api/v1/customers/import/columns')->assertOk()->assertJsonPath('data.0.key', 'name');
+
+        $preview = $this->api()->post('/api/v1/customers/import/preview', [
+            'file' => new UploadedFile($path, 'data.xlsx', null, null, true),
+        ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.total', 1)
+            ->assertJsonMissingPath('data.rows.0.nik');
+
+        $this->api()->postJson('/api/v1/customers/import', ['token' => $preview->json('data.token')])
+            ->assertCreated()
+            ->assertJsonPath('data.created', 1)
+            ->assertJsonPath('data.customers.0.name', 'Import API');
+
+        $this->assertSame('3500000000000501', Customer::where('name', 'Import API')->value('nik'));
     }
 
     public function test_store_validation_errors_are_returned_as_json(): void
@@ -135,6 +179,8 @@ class CustomerApiTest extends TestCase
             'phone' => '0899',
             'address' => 'Alamat Baru',
             'status' => 'inactive',
+            'nik' => '3500000000000010',
+            'google_maps_url' => 'https://maps.google.com/?q=-7.55,112.47',
         ];
 
         $this->api()->putJson("/api/v1/customers/{$customer->customer_code}", $payload)

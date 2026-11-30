@@ -17,12 +17,20 @@ class Billing extends Model
         'customer_service_id',
 
         'invoice_number',
+        'billing_type',
+        'billing_term',
 
         'customer_name',
         'service_number',
         'package_name',
+        'period_start',
+        'period_end',
+        'period_days',
+        'billed_days',
 
         'monthly_price',
+        'subscription_amount',
+        'prorate_snapshot',
         'installation_fee',
         'discount',
         'tax',
@@ -43,6 +51,18 @@ class Billing extends Model
     protected $casts = [
 
         'monthly_price' => 'decimal:2',
+
+        'subscription_amount' => 'decimal:2',
+
+        'prorate_snapshot' => 'array',
+
+        'period_start' => 'date',
+
+        'period_end' => 'date',
+
+        'period_days' => 'integer',
+
+        'billed_days' => 'integer',
 
         'installation_fee' => 'decimal:2',
 
@@ -85,6 +105,98 @@ class Billing extends Model
         return $this->hasMany(Payment::class);
     }
 
+    public function depositAllocations()
+    {
+        return $this->hasMany(DepositAllocation::class);
+    }
+
+    public function compensationApplications()
+    {
+        return $this->hasMany(CompensationApplication::class);
+    }
+
+    public const TYPE_REGULAR = 'regular';
+
+    public const TYPE_PRORATE = 'prorate';
+
+    public const TYPE_RESTORE = 'restore';
+
+    /** Bayar di akhir: pemakaian sampai sehari sebelum suspend / putus. */
+    public const TYPE_FINAL = 'final';
+
+    /**
+     * Saldo awal dari pembukuan lama (migrasi cut-over). Nominal = sisa yang belum
+     * dibayar; tidak pernah dihitung ulang oleh prorata, kompensasi, atau ubah paket.
+     */
+    public const TYPE_OPENING = 'opening';
+
+    public const TYPES = [
+        self::TYPE_REGULAR => 'Bulanan',
+        self::TYPE_PRORATE => 'Prorata aktivasi',
+        self::TYPE_RESTORE => 'Prorata restore',
+        self::TYPE_FINAL => 'Tagihan akhir pemakaian',
+        self::TYPE_OPENING => 'Saldo awal',
+    ];
+
+    public function isOpening(): bool
+    {
+        return $this->billing_type === self::TYPE_OPENING;
+    }
+
+    /**
+     * Keterangan saldo awal (nominal asli, dibayar sebelum migrasi, batch).
+     *
+     * @return array{original_amount: float, paid_before_cutover: float, batch: ?string, month: ?string, note: ?string}|null
+     */
+    public function openingInfo(): ?array
+    {
+        if (! $this->isOpening()) {
+            return null;
+        }
+
+        $snapshot = (array) $this->prorate_snapshot;
+
+        return [
+            'original_amount' => (float) ($snapshot['original_amount'] ?? $this->total_amount),
+            'paid_before_cutover' => (float) ($snapshot['paid_before_cutover'] ?? 0),
+            'batch' => $snapshot['batch'] ?? null,
+            'month' => $snapshot['month'] ?? null,
+            'note' => $snapshot['source_note'] ?? null,
+        ];
+    }
+
+    /** Tagihan yang boleh dihitung ulang sistem (bukan saldo awal). */
+    public function scopeSystemManaged(Builder $query): Builder
+    {
+        return $query->where('billing_type', '!=', self::TYPE_OPENING);
+    }
+
+    public function isPostpaid(): bool
+    {
+        return $this->billing_term === CustomerService::TERM_POSTPAID;
+    }
+
+    /** Harga langganan setelah prorata (tagihan lama: harga bulanan penuh). */
+    public function subscriptionAmount(): float
+    {
+        return (float) ($this->subscription_amount ?? $this->monthly_price);
+    }
+
+    /**
+     * Rincian per harga bila paket diubah di tengah siklus (upgrade prorata selisih).
+     *
+     * @return list<array{start: string, end: string, days: int, price: float, amount: float}>
+     */
+    public function priceChangePieces(): array
+    {
+        return (array) ($this->prorate_snapshot['pieces'] ?? []);
+    }
+
+    public function isProrated(): bool
+    {
+        return $this->billed_days !== null && $this->period_days !== null && $this->billed_days < $this->period_days;
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Aturan tunggal piutang & overdue
@@ -97,7 +209,9 @@ class Billing extends Model
     */
 
     public const STATUS_UNPAID = 'unpaid';
+
     public const STATUS_PAID = 'paid';
+
     public const STATUS_CANCELLED = 'cancelled';
 
     public function scopeUnpaid(Builder $query): Builder

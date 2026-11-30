@@ -6,6 +6,7 @@
 
 <x-page-header title="Notifikasi" subtitle="Antrian & riwayat pesan WhatsApp (pelanggan) dan Telegram (admin)">
     <x-slot:actions>
+        <x-live-indicator interval="20" />
         @can('configurations.manage')
         <a href="{{ route('configurations.index') }}#notifikasi" class="btn btn-outline-secondary">
             <i class="bx bx-cog me-1" aria-hidden="true"></i>Pengaturan
@@ -98,6 +99,7 @@
     <x-form.search label="Cari" placeholder="Nama, nomor, atau invoice" col="col-md-3" />
 </x-filter>
 
+<div data-live-region="logs">
 <x-table>
     <caption class="visually-hidden">Riwayat notifikasi, terbaru di atas</caption>
     <thead>
@@ -173,6 +175,7 @@
 
 <div class="mt-3">
     {{ $logs->links() }}
+</div>
 </div>
 
 {{-- Pesan uji untuk memastikan provider berjalan --}}

@@ -6,10 +6,21 @@ use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BillingController;
 use App\Http\Controllers\Api\V1\BillingPeriodController;
+use App\Http\Controllers\Api\V1\CollectionController;
+use App\Http\Controllers\Api\V1\CollectionSyncController;
 use App\Http\Controllers\Api\V1\CustomerController;
+use App\Http\Controllers\Api\V1\CustomerImportController;
+use App\Http\Controllers\Api\V1\FinanceController;
+use App\Http\Controllers\Api\V1\NetworkActionController;
+use App\Http\Controllers\Api\V1\NetworkRouterController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OnlinePaymentController;
+use App\Http\Controllers\Api\V1\OpeningBalanceController;
+use App\Http\Controllers\Api\V1\PackageChangeController;
 use App\Http\Controllers\Api\V1\PaymentController;
+use App\Http\Controllers\Api\V1\PortalAdminController;
+use App\Http\Controllers\Api\V1\PortalController;
+use App\Http\Controllers\Api\V1\PublicCatalogController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -26,19 +37,52 @@ use Illuminate\Support\Facades\Route;
 
 // Callback payment gateway Duitku (tanpa login; diverifikasi signature HMAC-SHA256).
 Route::post('payments/duitku/callback', DuitkuCallbackController::class)
-    ->middleware('throttle:120,1')
+    ->middleware('throttle:gateway-callback')
     ->name('payments.duitku.callback');
 
 Route::prefix('v1')
     ->name('api.v1.')
     ->group(function () {
 
+        // ── Phase 13: data publik baca-saja (profil perusahaan & paket aktif), tanpa login ──
+        Route::prefix('public')->name('public.')->middleware('throttle:public-api')->group(function () {
+            Route::get('company', [PublicCatalogController::class, 'company'])->name('company');
+            Route::get('packages', [PublicCatalogController::class, 'packages'])->name('packages');
+        });
+
+        // ── Phase 12: API portal pelanggan (token pelanggan, BUKAN token Gudang admin) ──
+        Route::prefix('portal')->name('portal.')->group(function () {
+            Route::post('auth/login', [PortalController::class, 'login'])->middleware('throttle:portal-auth')->name('auth.login');
+            Route::post('auth/activation-request', [PortalController::class, 'requestActivation'])->middleware('throttle:portal-request')->name('auth.activation-request');
+            Route::post('auth/activate', [PortalController::class, 'activate'])->middleware('throttle:portal-auth')->name('auth.activate');
+            Route::post('auth/forgot-password', [PortalController::class, 'forgotPassword'])->middleware('throttle:portal-request')->name('auth.forgot');
+            Route::post('auth/reset-password', [PortalController::class, 'resetPassword'])->middleware('throttle:portal-auth')->name('auth.reset');
+
+            Route::middleware(['portal.api', 'throttle:portal'])->group(function () {
+                Route::post('auth/logout', [PortalController::class, 'logout'])->name('auth.logout');
+                Route::get('dashboard', [PortalController::class, 'dashboard'])->name('dashboard');
+                Route::get('service', [PortalController::class, 'service'])->name('service');
+                Route::get('billings', [PortalController::class, 'billings'])->name('billings');
+                Route::get('billings/{invoice}', [PortalController::class, 'billing'])->name('billings.show');
+                Route::post('billings/{invoice}/pay', [PortalController::class, 'pay'])->middleware('throttle:portal-sensitive')->name('billings.pay');
+                Route::post('deposit/topup', [PortalController::class, 'topup'])->middleware('throttle:portal-sensitive')->name('topup');
+                Route::get('transactions', [PortalController::class, 'transactions'])->name('transactions');
+                Route::get('transactions/{order}', [PortalController::class, 'transaction'])->middleware('throttle:portal-status')->name('transactions.show');
+                Route::get('payments', [PortalController::class, 'payments'])->name('payments');
+                Route::get('deposits', [PortalController::class, 'deposits'])->name('deposits');
+                Route::get('profile', [PortalController::class, 'profile'])->name('profile');
+                Route::put('profile/email', [PortalController::class, 'updateEmail'])->name('profile.email');
+                Route::put('profile/password', [PortalController::class, 'changePassword'])->middleware('throttle:portal-sensitive')->name('profile.password');
+                Route::post('profile/change-requests', [PortalController::class, 'submitChange'])->middleware('throttle:portal-sensitive')->name('profile.change');
+            });
+        });
+
         // Login memakai akun Gudang. Dibatasi 10 percobaan / menit.
         Route::post('auth/login', [AuthController::class, 'login'])
-            ->middleware('throttle:10,1')
+            ->middleware('throttle:login')
             ->name('auth.login');
 
-        Route::middleware(['api.auth', 'throttle:60,1'])->group(function () {
+        Route::middleware(['api.auth', 'throttle:api'])->group(function () {
 
             Route::get('auth/me', [AuthController::class, 'me'])
                 ->name('auth.me');
@@ -54,6 +98,26 @@ Route::prefix('v1')
                 ->middleware('perm:customers.view')->name('customers.index');
             Route::post('customers', [CustomerController::class, 'store'])
                 ->middleware('perm:customers.create')->name('customers.store');
+
+            // Import customer dari Excel (sebelum customers/{customer}).
+            Route::middleware('perm:customers.create')->group(function () {
+                Route::get('customers/import/template', [CustomerImportController::class, 'template'])->name('customers.import.template');
+                Route::get('customers/import/columns', [CustomerImportController::class, 'columns'])->name('customers.import.columns');
+                Route::post('customers/import/preview', [CustomerImportController::class, 'preview'])
+                    ->middleware('throttle:action')->name('customers.import.preview');
+                Route::post('customers/import', [CustomerImportController::class, 'store'])
+                    ->middleware('throttle:sensitive')->name('customers.import.store');
+            });
+
+            // Saldo awal / migrasi piutang dari pembukuan lama (hanya user login).
+            Route::middleware('perm:billing.opening-balance')->prefix('opening-balances')->name('opening-balances.')->group(function () {
+                Route::get('/', [OpeningBalanceController::class, 'index'])->name('index');
+                Route::get('template', [OpeningBalanceController::class, 'template'])->name('template');
+                Route::post('preview', [OpeningBalanceController::class, 'preview'])->middleware('throttle:action')->name('preview');
+                Route::post('/', [OpeningBalanceController::class, 'store'])->middleware('throttle:sensitive')->name('store');
+                Route::get('{openingBalance}', [OpeningBalanceController::class, 'show'])->name('show');
+                Route::post('{openingBalance}/revert', [OpeningBalanceController::class, 'revert'])->middleware('throttle:sensitive')->name('revert');
+            });
             Route::get('customers/{customer}', [CustomerController::class, 'show'])
                 ->middleware('perm:customers.view')->name('customers.show');
             Route::match(['put', 'patch'], 'customers/{customer}', [CustomerController::class, 'update'])
@@ -74,6 +138,11 @@ Route::prefix('v1')
                 ->middleware('perm:billings.view')->name('billings.index');
             Route::get('billings/{billing}', [BillingController::class, 'show'])
                 ->middleware('perm:billings.view')->name('billings.show');
+            // Daftar & rekonsiliasi pembayaran (Finance). Tidak butuh penugasan kolektif.
+            Route::get('payments', [PaymentController::class, 'all'])->middleware('perm:payments.view,reports.view')->name('payments.all');
+            Route::post('payments/{payment}/verify', [PaymentController::class, 'verify'])->middleware(['perm:payments.verify', 'throttle:action'])->name('payments.verify');
+            Route::put('payments/{payment}', [PaymentController::class, 'update'])->middleware(['perm:payments.manage', 'throttle:action'])->name('payments.update');
+
             Route::get('billings/{billing}/payments', [PaymentController::class, 'index'])
                 ->middleware('perm:billings.view')->name('billings.payments.index');
             Route::post('billings/{billing}/payments', [PaymentController::class, 'store'])
@@ -81,12 +150,12 @@ Route::prefix('v1')
 
             // Notifikasi WhatsApp / Telegram (Phase 8)
             Route::post('billings/{billing}/remind', [NotificationController::class, 'remind'])
-                ->middleware(['perm:notifications.remind', 'throttle:20,1'])
+                ->middleware(['perm:notifications.remind', 'throttle:notify'])
                 ->name('billings.remind');
             Route::get('notifications', [NotificationController::class, 'index'])
                 ->middleware('perm:notifications.view')->name('notifications.index');
             Route::post('notifications/{notification}/resend', [NotificationController::class, 'resend'])
-                ->middleware(['perm:notifications.manage', 'throttle:20,1'])
+                ->middleware(['perm:notifications.manage', 'throttle:notify'])
                 ->name('notifications.resend');
 
             // Pembayaran online (Duitku)
@@ -95,7 +164,127 @@ Route::prefix('v1')
             Route::get('online-payments', [OnlinePaymentController::class, 'index'])
                 ->middleware('perm:payments.online')->name('online-payments.index');
             Route::post('online-payments/{onlinePayment}/check', [OnlinePaymentController::class, 'check'])
-                ->middleware(['perm:payments.online', 'throttle:10,1'])->name('online-payments.check');
+                ->middleware(['perm:payments.online', 'throttle:sensitive'])->name('online-payments.check');
+
+            // Jaringan MikroTik / PPPoE (Phase 11)
+            Route::prefix('network')->name('network.')->group(function () {
+                Route::get('dashboard', [NetworkRouterController::class, 'dashboard'])
+                    ->middleware('perm:network.view')->name('dashboard');
+                Route::get('routers', [NetworkRouterController::class, 'index'])
+                    ->middleware('perm:network.view')->name('routers.index');
+                Route::post('routers', [NetworkRouterController::class, 'store'])
+                    ->middleware('perm:network.routers.manage')->name('routers.store');
+                Route::get('routers/{router}', [NetworkRouterController::class, 'show'])
+                    ->middleware('perm:network.view')->name('routers.show');
+                Route::match(['put', 'patch'], 'routers/{router}', [NetworkRouterController::class, 'update'])
+                    ->middleware('perm:network.routers.manage')->name('routers.update');
+                Route::delete('routers/{router}', [NetworkRouterController::class, 'destroy'])
+                    ->middleware('perm:network.routers.manage')->name('routers.destroy');
+                Route::post('routers/{router}/test', [NetworkRouterController::class, 'test'])
+                    ->middleware(['perm:network.routers.manage', 'throttle:sensitive'])->name('routers.test');
+                Route::post('routers/{router}/sync', [NetworkRouterController::class, 'sync'])
+                    ->middleware(['perm:network.mapping', 'throttle:sensitive'])->name('routers.sync');
+
+                Route::get('mappings', [NetworkRouterController::class, 'mappings'])
+                    ->middleware('perm:network.view')->name('mappings.index');
+
+                Route::get('actions', [NetworkActionController::class, 'index'])
+                    ->middleware('perm:network.view')->name('actions.index');
+                Route::post('actions', [NetworkActionController::class, 'store'])
+                    ->middleware(['perm:network.actions.request', 'throttle:action'])->name('actions.store');
+                Route::get('actions/{action}', [NetworkActionController::class, 'show'])
+                    ->middleware('perm:network.view')->name('actions.show');
+                Route::post('actions/{action}/approve', [NetworkActionController::class, 'approve'])
+                    ->middleware('perm:network.actions.approve')->name('actions.approve');
+                Route::post('actions/{action}/cancel', [NetworkActionController::class, 'cancel'])
+                    ->middleware('perm:network.actions.approve')->name('actions.cancel');
+                Route::post('actions/{action}/retry', [NetworkActionController::class, 'retry'])
+                    ->middleware('perm:network.actions.approve')->name('actions.retry');
+
+                Route::get('restore-candidates', [NetworkActionController::class, 'restoreCandidates'])
+                    ->middleware('perm:network.actions.request')->name('restore-candidates');
+                Route::post('restore-review', [NetworkActionController::class, 'processRestore'])
+                    ->middleware('perm:network.actions.request')->name('restore-review');
+            });
+
+            Route::put('services/{service}/network-mapping', [NetworkRouterController::class, 'map'])
+                ->middleware(['perm:network.mapping', 'throttle:action'])->name('services.network-mapping.update');
+            Route::delete('services/{service}/network-mapping', [NetworkRouterController::class, 'unmap'])
+                ->middleware('perm:network.mapping')->name('services.network-mapping.destroy');
+
+            // Deposit / saldo pelanggan
+            Route::get('deposits', [FinanceController::class, 'deposits'])
+                ->middleware('perm:deposits.view')->name('deposits.index');
+            Route::post('deposits', [FinanceController::class, 'storeDeposit'])
+                ->middleware(['perm:deposits.create', 'throttle:action'])->name('deposits.store');
+            Route::get('deposits/{deposit}', [FinanceController::class, 'deposit'])
+                ->middleware('perm:deposits.view')->name('deposits.show');
+            Route::post('deposits/{deposit}/refund', [FinanceController::class, 'refund'])
+                ->middleware(['perm:deposits.refund', 'throttle:action'])->name('deposits.refund');
+            Route::post('billings/{billing}/allocate-deposit', [FinanceController::class, 'allocate'])
+                ->middleware(['perm:deposits.allocate', 'throttle:action'])->name('billings.allocate-deposit');
+            Route::post('customers/{customer}/deposit-topup', [FinanceController::class, 'topup'])
+                ->middleware(['perm:deposits.create', 'perm:payments.online', 'throttle:sensitive'])->name('customers.deposit-topup');
+            Route::get('customers/{customer}/balance', [FinanceController::class, 'balance'])
+                ->withTrashed()->middleware('perm:deposits.view')->name('customers.balance');
+
+            // Kompensasi
+            Route::get('compensations', [FinanceController::class, 'compensations'])
+                ->middleware('perm:compensations.view')->name('compensations.index');
+            Route::post('compensations/preview', [FinanceController::class, 'previewCompensation'])
+                ->middleware('perm:compensations.create')->name('compensations.preview');
+            Route::post('compensations', [FinanceController::class, 'storeCompensation'])
+                ->middleware(['perm:compensations.create', 'throttle:action'])->name('compensations.store');
+            Route::get('compensations/{compensation}', [FinanceController::class, 'compensation'])
+                ->middleware('perm:compensations.view')->name('compensations.show');
+            Route::post('compensations/{compensation}/approve', [FinanceController::class, 'approveCompensation'])
+                ->middleware('perm:compensations.approve')->name('compensations.approve');
+            Route::post('compensations/{compensation}/cancel', [FinanceController::class, 'cancelCompensation'])
+                ->middleware('perm:compensations.approve')->name('compensations.cancel');
+
+            // Target penagihan
+            Route::get('collection-targets', [FinanceController::class, 'collectionTarget'])
+                ->middleware('perm:collection-target.view')->name('collection-targets.index');
+            Route::put('collection-targets/defaults', [FinanceController::class, 'updateTargetDefaults'])
+                ->middleware('perm:collection-target.manage')->name('collection-targets.defaults');
+            Route::put('collection-targets/periods/{billingPeriod}', [FinanceController::class, 'updatePeriodTarget'])
+                ->middleware('perm:collection-target.manage')->name('collection-targets.period');
+
+            // Refund pelanggan (layanan diputus)
+            Route::get('refunds', [FinanceController::class, 'refunds'])
+                ->middleware('perm:deposits.view')->name('refunds.index');
+            Route::post('refunds/{refund}/pay', [FinanceController::class, 'payRefund'])
+                ->middleware(['perm:deposits.refund', 'throttle:action'])->name('refunds.pay');
+            Route::post('refunds/{refund}/cancel', [FinanceController::class, 'cancelRefund'])
+                ->middleware('perm:deposits.refund')->name('refunds.cancel');
+
+            // Phase 12: admin akun portal pelanggan & permintaan ubah data.
+            Route::get('portal-accounts', [PortalAdminController::class, 'index'])
+                ->middleware('perm:portal.view')->name('portal-accounts.index');
+            Route::get('portal-change-requests', [PortalAdminController::class, 'changeRequests'])
+                ->middleware('perm:portal.view')->name('portal-change-requests.index');
+            Route::middleware(['perm:portal.manage', 'throttle:action'])->group(function () {
+                Route::post('customers/{customer}/portal-invite', [PortalAdminController::class, 'invite'])->name('portal-accounts.invite');
+                Route::post('portal-accounts/{account}/reject', [PortalAdminController::class, 'reject'])->name('portal-accounts.reject');
+                Route::post('portal-accounts/{account}/disable', [PortalAdminController::class, 'disable'])->name('portal-accounts.disable');
+                Route::post('portal-accounts/{account}/enable', [PortalAdminController::class, 'enable'])->name('portal-accounts.enable');
+                Route::post('portal-change-requests/{changeRequest}/approve', [PortalAdminController::class, 'approveChange'])->name('portal-change-requests.approve');
+                Route::post('portal-change-requests/{changeRequest}/reject', [PortalAdminController::class, 'rejectChange'])->name('portal-change-requests.reject');
+            });
+
+            // Ubah paket layanan (upgrade / downgrade)
+            Route::get('services/{service}/package-changes', [PackageChangeController::class, 'index'])
+                ->middleware('perm:services.view')->name('services.package-changes.index');
+            Route::post('services/{service}/package-changes/preview', [PackageChangeController::class, 'preview'])
+                ->middleware('perm:services.change-package')->name('services.package-changes.preview');
+            Route::post('services/{service}/package-changes', [PackageChangeController::class, 'store'])
+                ->middleware(['perm:services.change-package', 'throttle:action'])->name('services.package-changes.store');
+            Route::post('package-changes/{change}/cancel', [PackageChangeController::class, 'cancel'])
+                ->middleware('perm:services.change-package')->name('package-changes.cancel');
+
+            // Pratinjau tagihan awal (prorata / bulan berikutnya)
+            Route::post('first-billing/preview', [FinanceController::class, 'firstBillingPreview'])
+                ->middleware('perm:services.create')->name('first-billing.preview');
 
             // Hak akses (Phase 10)
             Route::get('permissions', [AccessController::class, 'permissions'])
@@ -118,6 +307,38 @@ Route::prefix('v1')
                 ->middleware('perm:audit.view')->name('audit-logs.index');
             Route::get('audit-logs/{auditLog}', [AuditLogController::class, 'show'])
                 ->middleware('perm:audit.view')->name('audit-logs.show');
+
+            // ── Penagihan kolektif ──
+            Route::prefix('collection')->name('collection.')->group(function () {
+                $c = CollectionController::class;
+                Route::middleware('perm:collection.tasks')->group(function () use ($c) {
+                    Route::get('my/summary', [$c, 'mySummary'])->name('my.summary');
+                    Route::get('my/tasks', [$c, 'myTasks'])->name('my.tasks');
+                    Route::get('my/tasks/{assignment}', [$c, 'myTask'])->name('my.task');
+                    Route::post('my/tasks/{assignment}/visits', [$c, 'storeVisit'])->middleware(['perm:collection.visit', 'throttle:action'])->name('my.visits');
+                    Route::post('my/tasks/{assignment}/receipts', [$c, 'storeReceipt'])->middleware(['perm:collection.receive-payment', 'throttle:action'])->name('my.receipts');
+                    Route::post('my/tasks/{assignment}/report', [$c, 'reportTask'])->middleware(['perm:collection.visit,collection.receive-payment', 'throttle:action'])->name('my.report');
+
+                    // Offline-first (PWA / app petugas): unduhan, sinkron idempotent per client_uuid, status.
+                    $s = CollectionSyncController::class;
+                    Route::get('my/offline/snapshot', [$s, 'snapshot'])->name('my.offline.snapshot');
+                    Route::post('my/offline/sync', [$s, 'store'])->middleware(['perm:collection.visit,collection.receive-payment', 'throttle:collection-sync'])->name('my.offline.sync');
+                    Route::post('my/offline/items', [$s, 'items'])->middleware('throttle:collection-sync')->name('my.offline.items');
+                    Route::post('my/offline/heartbeat', [$s, 'heartbeat'])->middleware('throttle:collection-sync')->name('my.offline.heartbeat');
+                });
+                Route::get('sync/status', [CollectionSyncController::class, 'status'])->middleware('perm:collection.view,collection.approve-payment')->name('sync.status');
+                Route::get('sync/conflicts', [CollectionSyncController::class, 'conflicts'])->middleware('perm:collection.view,collection.approve-payment')->name('sync.conflicts');
+                Route::post('sync/conflicts/{item}/resolve', [CollectionSyncController::class, 'resolve'])->middleware(['perm:collection.approve-payment', 'throttle:action'])->name('sync.resolve');
+                Route::get('assignments', [$c, 'assignments'])->middleware('perm:collection.view')->name('assignments.index');
+                Route::post('assignments', [$c, 'assign'])->middleware(['perm:collection.assign,collection.reassign', 'throttle:action'])->name('assignments.assign');
+                Route::post('periods/{billingPeriod}/generate', [$c, 'generate'])->middleware(['perm:collection.assign', 'throttle:action'])->name('assignments.generate');
+                Route::get('villages', [$c, 'villages'])->middleware('perm:collection.view')->name('villages.index');
+                Route::post('villages/pic', [$c, 'setVillagePic'])->middleware(['perm:collection.assign', 'throttle:action'])->name('villages.pic');
+                Route::get('receipts', [$c, 'receipts'])->middleware('perm:collection.view,collection.approve-payment')->name('receipts.index');
+                Route::post('receipts/{receipt}/approve', [$c, 'approveReceipt'])->middleware(['perm:collection.approve-payment', 'throttle:action'])->name('receipts.approve');
+                Route::post('receipts/{receipt}/reject', [$c, 'rejectReceipt'])->middleware(['perm:collection.approve-payment', 'throttle:action'])->name('receipts.reject');
+                Route::get('report', [$c, 'report'])->middleware('perm:collection.report')->name('report');
+            });
 
         });
 

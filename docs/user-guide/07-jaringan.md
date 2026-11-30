@@ -1,0 +1,47 @@
+# Panduan Jaringan & Teknisi
+
+Bagian ini untuk tim yang memantau **router MikroTik** dan **koneksi PPPoE pelanggan**, serta yang menjalankan isolir (suspend) dan penyambungan kembali (restore).
+
+## Dashboard Jaringan: pusat pantauan
+
+Buka **Jaringan → Dashboard Jaringan**. Halaman ini **live** dan diperbarui setiap 15 detik, jadi cocok dibiarkan terbuka di layar monitor kantor.
+
+| Bagian | Artinya |
+|---|---|
+| **Router Online** | Berapa router aktif yang bisa dihubungi. Merah berarti ada router yang mati atau tidak terjangkau. |
+| **PPPoE Online** | Pelanggan yang sedang tersambung, dari semua pelanggan yang sudah dipetakan. |
+| **Belum Dipetakan** | Layanan yang belum dihubungkan ke akun PPPoE di router. Suspend untuk layanan ini tidak bisa lewat router. |
+| **Menunggu Persetujuan** | Permintaan suspend / restore yang perlu disetujui. |
+| **Kartu router** | CPU, memori, sesi aktif, uptime, dan kapan terakhir dicek. Warna batang: hijau aman, kuning mulai tinggi, merah perlu perhatian. |
+| **Diagram PPPoE** | Perbandingan pelanggan online, tidak online, dan belum dipetakan. |
+| **Tindakan Terbaru** | 10 suspend / restore terakhir beserta statusnya. |
+
+Data router dibaca otomatis **setiap 5 menit**. Mau tahu kondisi router saat ini juga? Klik **Cek sekarang** pada kartunya. Hasilnya muncul sebagai pemberitahuan di pojok kanan bawah.
+
+> Router tiba-tiba merah? Cek dulu listrik dan koneksi (VPN) ke router, lalu tekan **Cek sekarang**. Admin juga otomatis mendapat pesan Telegram bila router mati lebih dari 10 menit.
+
+## Memetakan pelanggan ke PPPoE
+
+Di **Jaringan → Pemetaan PPPoE**, hubungkan setiap layanan dengan **router dan username PPPoE**-nya. Setelah dipetakan:
+
+- status online / offline pelanggan terlihat di Billing;
+- suspend dan restore dijalankan langsung ke router.
+
+Gunakan filter **Secret hilang** untuk menemukan layanan yang akun PPPoE-nya tidak ada lagi di router.
+
+## Suspend & restore: bagaimana prosesnya
+
+1. Admin memilih pelanggan di **Review Suspend** (atau **Review Restore**).
+2. Terbentuk **tindakan jaringan**. Bila pengaju tidak punya hak menyetujui, tindakan menunggu persetujuan.
+3. Sistem mengubah profil PPPoE pelanggan di router (ke profil isolir, misalnya `expired`, atau kembali ke profil normal), lalu **memastikan** perubahan itu benar-benar terjadi.
+4. Baru setelah terverifikasi, status layanan di Billing berubah.
+
+Pantau semuanya di **Jaringan → Tindakan Jaringan** (live, setiap 10 detik). Status berjalan dari *menunggu* → *disetujui* → *berjalan* → **berhasil** atau **gagal**. Tindakan yang gagal karena router tidak terjangkau akan **dicoba ulang otomatis**. Bisa juga dicoba ulang manual lewat tombol **Ulangi** di halaman detailnya.
+
+## Ubah paket pelanggan
+
+Billing **tidak** mengubah profil kecepatan PPPoE di router saat pelanggan ganti paket. Setelah admin mengubah paket, sesuaikan profilnya di router secara manual.
+
+## Menambah router baru
+
+Menu **Jaringan → Router MikroTik → Tambah Router** (butuh hak kelola router). Isi alamat, port API, user, dan password. Password disimpan terenkripsi. Isi juga **profil isolir**. Setelah disimpan, klik **Tes Koneksi** di halaman router sebelum dipakai.

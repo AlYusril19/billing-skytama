@@ -21,6 +21,7 @@ class NotificationSettings
     /** Placeholder yang dapat dipakai di template WhatsApp. */
     public const PLACEHOLDERS = [
         '{nama}' => 'nama pelanggan',
+        '{alias}' => 'nama alias pelanggan (nama KTP bila alias kosong)',
         '{invoice}' => 'nomor invoice',
         '{periode}' => 'periode tagihan (mis. November 2026)',
         '{layanan}' => 'nomor layanan',
@@ -34,6 +35,7 @@ class NotificationSettings
         '{perusahaan}' => 'nama perusahaan',
         '{telepon_perusahaan}' => 'telepon perusahaan',
         '{link_bayar}' => 'link bayar online (Duitku; kosong bila nonaktif/lunas)',
+        '{link_portal}' => 'link login portal pelanggan',
     ];
 
     public function __construct(private ConfigurationService $config) {}
@@ -58,6 +60,8 @@ class NotificationSettings
             ['notify_due_reminder_days', '3', 'string', 'Pengingat sebelum jatuh tempo (hari, pisahkan koma)'],
             ['notify_overdue_days', '1,7', 'string', 'Pengingat setelah jatuh tempo (hari, pisahkan koma)'],
             ['notify_payment_received', '1', 'boolean', 'WA bukti pembayaran'],
+            ['notify_portal_transactions', '1', 'boolean', 'WA instruksi bayar & pembayaran gagal/kedaluwarsa (portal pelanggan)'],
+            ['notify_service_status', '1', 'boolean', 'WA ke pelanggan saat layanan disuspend, diaktifkan kembali, atau diputus'],
             ['template_invoice_issued', self::TEMPLATE_INVOICE, 'text', 'Template WA tagihan baru'],
             ['template_due_reminder', self::TEMPLATE_DUE, 'text', 'Template WA pengingat jatuh tempo'],
             ['template_overdue_reminder', self::TEMPLATE_OVERDUE, 'text', 'Template WA tagihan lewat jatuh tempo'],
@@ -93,6 +97,16 @@ class NotificationSettings
     public function notifyPaymentReceived(): bool
     {
         return $this->whatsappEnabled() && $this->flag('notify_payment_received', true);
+    }
+
+    public function notifyPortalTransactions(): bool
+    {
+        return $this->whatsappEnabled() && $this->flag('notify_portal_transactions', true);
+    }
+
+    public function notifyServiceStatus(): bool
+    {
+        return $this->whatsappEnabled() && $this->flag('notify_service_status', true);
     }
 
     /** @return list<int> hari sebelum jatuh tempo */

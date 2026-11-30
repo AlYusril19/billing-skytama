@@ -36,6 +36,23 @@ class CustomerServiceFlowTest extends TestCase
         ], $overrides);
     }
 
+    public function test_service_can_be_saved_with_empty_installation_fee_and_notes(): void
+    {
+        $customer = $this->makeCustomer();
+
+        $this->post(route('customers.services.store', $customer), $this->payload(['installation_fee' => '', 'notes' => '']))
+            ->assertSessionHasNoErrors();
+
+        $service = CustomerService::sole();
+        $this->assertEquals(0, $service->installation_fee);
+
+        $this->put(route('customers.services.update', [$customer, $service]), $this->payload([
+            'service_package_id' => $service->service_package_id, 'installation_fee' => '',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertEquals(0, $service->fresh()->installation_fee);
+    }
+
     public function test_menu_create_form_lets_user_pick_customer(): void
     {
         $andi = $this->makeCustomer(['name' => 'Andi']);
@@ -48,8 +65,14 @@ class CustomerServiceFlowTest extends TestCase
             ->assertSee('Andi')
             ->assertDontSee('Arsip Lama');
 
-        $this->get(route('services.create', ['customer_id' => $andi->id]))
-            ->assertSee('value="'.$andi->id.'"'."\n".'                        data-search', false);
+        // Pelanggan dari URL langsung terpilih; data untuk tampilan & pencarian Select2 ikut dikirim.
+        $andi->update(['alias' => 'Pak Andi toko']);
+        $html = $this->get(route('services.create', ['customer_id' => $andi->id]))->assertOk()
+            ->assertSee('js-customer-select', false)
+            ->assertSee('data-alias="Pak Andi toko"', false)
+            ->assertDontSee('id="customer-filter"', false)
+            ->getContent();
+        $this->assertMatchesRegularExpression('/<option value="'.$andi->id.'"[^>]*\sselected/s', $html);
     }
 
     public function test_menu_store_requires_customer_and_saves_for_chosen_customer(): void
@@ -118,10 +141,57 @@ class CustomerServiceFlowTest extends TestCase
             ->assertOk()
             ->assertSee('value="150000"', false);
 
+        // Layanan berjalan: paket & harga diubah lewat Ubah Paket, bukan form edit.
         $this->put(route('customers.services.update', [$customer, $service]), $this->payload(['monthly_price' => 175000]))
-            ->assertSessionHasNoErrors()
+            ->assertSessionHasErrors('monthly_price');
+        $this->assertSame('150000.00', $service->fresh()->monthly_price);
+
+        $this->put(route('customers.services.update', [$customer, $service]), $this->payload([
+            'service_package_id' => $service->service_package_id, 'monthly_price' => 150000, 'notes' => 'Catatan baru',
+        ]))->assertSessionHasNoErrors()->assertRedirect(route('customers.show', $customer));
+
+        $this->assertSame('Catatan baru', $service->fresh()->notes);
+    }
+
+    public function test_customer_can_only_have_one_service(): void
+    {
+        $user = auth()->user();
+        $customer = $this->makeCustomer();
+        $service = $this->makeService($customer, $user);
+
+        // Halaman & simpan dari customer: diarahkan kembali dengan pesan.
+        $this->get(route('customers.services.create', $customer))
+            ->assertRedirect(route('customers.show', $customer))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, $service->service_number));
+        $this->post(route('customers.services.store', $customer), $this->payload())
             ->assertRedirect(route('customers.show', $customer));
 
-        $this->assertSame('175000.00', $service->fresh()->monthly_price);
+        // Menu Layanan (pilih customer): ditolak di validasi, customer tidak muncul di pilihan.
+        $this->get(route('services.create'))->assertOk()->assertDontSee($customer->customer_code.')', false);
+        $this->post(route('services.store'), $this->payload(['customer_id' => $customer->id]))
+            ->assertSessionHasErrors('customer_id');
+
+        $this->assertSame(1, $customer->services()->count());
+
+        // Model menolak layanan kedua dari jalur mana pun.
+        $this->expectException(\DomainException::class);
+        $this->makeService($customer, $user);
+    }
+
+    public function test_terminated_service_is_reactivated_instead_of_adding_a_new_one(): void
+    {
+        $user = auth()->user();
+        $customer = $this->makeCustomer();
+        $service = $this->makeService($customer, $user, 'terminated');
+
+        $this->get(route('customers.show', $customer))->assertOk()
+            ->assertDontSee(route('customers.services.create', $customer), false);
+
+        $this->put(route('customers.services.update', [$customer, $service]), $this->payload([
+            'service_package_id' => $service->service_package_id, 'monthly_price' => 150000, 'status' => 'active',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame('active', $service->fresh()->status);
+        $this->assertSame($service->service_number, $customer->service()->first()->service_number);
     }
 }

@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Requests\UpdateCustomerRequest;
 use App\Models\Customer;
 use App\Services\Customer\CustomerService;
+use Illuminate\Http\Request;
 
 class CustomerController extends Controller
 {
@@ -23,6 +23,9 @@ class CustomerController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:'.implode(',', array_keys(Customer::STATUSES))],
         ]);
+
+        // Tombol "Kembali" di halaman aksi customer kembali ke tabel dengan filter yang sama.
+        $request->session()->put('customers.list_url', $request->fullUrl());
 
         return view('customers.index', [
             'customers' => $this->customerService->filter($filters),

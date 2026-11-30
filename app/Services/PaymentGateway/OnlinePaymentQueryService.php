@@ -16,15 +16,18 @@ class OnlinePaymentQueryService
         $search = $filters['search'] ?? null;
 
         return OnlinePayment::query()
-            ->with(['billing', 'payment'])
+            ->with(['billing', 'payment', 'customer', 'deposit'])
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['needs_review'] ?? false, fn ($q) => $q->where('needs_review', true))
             ->when($filters['billing_id'] ?? null, fn ($q, $id) => $q->where('billing_id', $id))
+            ->when($filters['purpose'] ?? null, fn ($q, $purpose) => $q->where('purpose', $purpose))
+            ->when($filters['customer_id'] ?? null, fn ($q, $id) => $q->where('customer_id', $id))
             ->when($filters['date_from'] ?? null, fn ($q, $date) => $q->where('created_at', '>=', $date.' 00:00:00'))
             ->when($filters['date_to'] ?? null, fn ($q, $date) => $q->where('created_at', '<=', $date.' 23:59:59'))
             ->when($search, fn ($q) => $q->where(fn ($q) => $q
                 ->where('merchant_order_id', 'like', "%{$search}%")
                 ->orWhere('reference', 'like', "%{$search}%")
+                ->orWhereHas('customer', fn ($c) => $c->withTrashed()->nameLike($search))
                 ->orWhereHas('billing', fn ($b) => $b
                     ->where('invoice_number', 'like', "%{$search}%")
                     ->orWhere('customer_name', 'like', "%{$search}%"))))
@@ -55,6 +58,8 @@ class OnlinePaymentQueryService
             'status' => ['nullable', 'in:'.implode(',', array_keys(OnlinePayment::STATUSES))],
             'needs_review' => ['nullable', 'boolean'],
             'billing_id' => ['nullable', 'integer'],
+            'purpose' => ['nullable', 'in:billing,deposit'],
+            'customer_id' => ['nullable', 'integer'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'search' => ['nullable', 'string', 'max:100'],

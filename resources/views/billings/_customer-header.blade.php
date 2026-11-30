@@ -1,7 +1,8 @@
 {{-- Header & navigasi tab halaman tagihan per pelanggan. Variabel: $customer, $title, $active --}}
-<x-page-header :title="$title" subtitle="{{ $customer->name }} · {{ $customer->customer_code }}{{ $customer->trashed() ? ' · diarsipkan' : '' }}">
+<x-page-header :title="$title" subtitle="{{ $customer->displayName() }} · {{ $customer->customer_code }}{{ $customer->trashed() ? ' · diarsipkan' : '' }}">
     <x-slot:actions>
         @unless($customer->trashed())
+            <x-button.back-to-customers />
             <a href="{{ route('customers.show', $customer) }}" class="btn btn-outline-secondary">
                 <i class="bx bx-user me-1" aria-hidden="true"></i>Detail Pelanggan
             </a>

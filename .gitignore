@@ -28,3 +28,6 @@ Thumbs.db
 
 # Template Sneat mentah (tidak dipakai aplikasi; aset aktif ada di public/assets)
 /public/sneat-1.0.0/
+
+# Konfigurasi lokal Claude Code (preview dev server)
+/.claude/

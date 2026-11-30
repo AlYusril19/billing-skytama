@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Banks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -20,9 +21,19 @@ class Payment extends Model
         'duitku' => 'Duitku (online)',
     ];
 
+    /** Metode transfer bank: wajib bank asal (lihat App\Support\Banks). */
+    public const METHOD_TRANSFER = 'transfer';
+
+    /** Pembayaran dari saldo deposit: bukan uang masuk baru & tidak dihitung target penagihan. */
+    public const METHOD_DEPOSIT = 'deposit';
+
+    public const SYSTEM_METHODS = [
+        self::METHOD_DEPOSIT => 'Saldo deposit',
+    ];
+
     public static function labelFor(?string $method): string
     {
-        return self::METHODS[$method] ?? self::ONLINE_METHODS[$method] ?? ($method ?: '-');
+        return self::METHODS[$method] ?? self::ONLINE_METHODS[$method] ?? self::SYSTEM_METHODS[$method] ?? ($method ?: '-');
     }
 
     public function methodLabel(): string
@@ -38,16 +49,49 @@ class Payment extends Model
         'reference_number',
         'notes',
         'created_by',
+        'sender_bank',
+        'sender_bank_name',
+        'sender_account_number',
+        'sender_account_name',
+        'transfer_date',
     ];
 
     protected $casts = [
         'amount' => 'decimal:2',
         'payment_date' => 'date',
+        'transfer_date' => 'date',
+        'verified_at' => 'datetime',
     ];
+
+    /** Nama bank asal untuk tampilan (null bila bukan transfer / data lama). */
+    public function bankLabel(): ?string
+    {
+        return Banks::label($this->sender_bank, $this->sender_bank_name);
+    }
+
+    public function isVerified(): bool
+    {
+        return $this->verified_at !== null;
+    }
+
+    public function verifier()
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
 
     public function billing()
     {
         return $this->belongsTo(Billing::class);
+    }
+
+    public function depositAllocation()
+    {
+        return $this->hasOne(DepositAllocation::class);
+    }
+
+    public function isFromDeposit(): bool
+    {
+        return $this->payment_method === self::METHOD_DEPOSIT;
     }
 
     // Tabel payments hanya punya created_by (tanpa updated_by).

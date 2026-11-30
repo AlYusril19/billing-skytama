@@ -4,12 +4,25 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Satu invoice pembayaran online di payment gateway (Duitku).
  */
 class OnlinePayment extends Model
 {
+    /** billing = bayar tagihan; deposit = isi saldo pelanggan tanpa tagihan. */
+    public const PURPOSE_BILLING = 'billing';
+
+    public const PURPOSE_DEPOSIT = 'deposit';
+
+    /** Asal transaksi: link/tombol admin, halaman bayar publik, portal pelanggan. */
+    public const SOURCE_ADMIN = 'admin';
+
+    public const SOURCE_PUBLIC = 'public';
+
+    public const SOURCE_PORTAL = 'portal';
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_PAID = 'paid';
@@ -64,6 +77,22 @@ class OnlinePayment extends Model
     public function payment(): BelongsTo
     {
         return $this->belongsTo(Payment::class);
+    }
+
+    public function service(): BelongsTo
+    {
+        return $this->belongsTo(CustomerService::class, 'customer_service_id')->withTrashed();
+    }
+
+    /** Deposit yang dibuat dari transaksi ini (top-up atau kelebihan bayar). */
+    public function deposit(): HasOne
+    {
+        return $this->hasOne(CustomerDeposit::class);
+    }
+
+    public function isDepositTopup(): bool
+    {
+        return $this->purpose === self::PURPOSE_DEPOSIT;
     }
 
     public function creator(): BelongsTo

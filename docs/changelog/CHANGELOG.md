@@ -1,0 +1,75 @@
+# Changelog
+
+Disusun 29 Nov 2026 dari **git log** (10 commit) dan **isi working tree** (sekitar 255 file berubah atau belum dilacak, belum di-commit). Tanggal fitur yang belum di-commit diambil dari nama migration dan catatan keputusan di [../DECISIONS.md](../DECISIONS.md), bukan dari commit.
+
+Changelog lama dari tahap awal (`v0.1.0-dev`, `v0.2.0-dev`, dan seterusnya, isinya komponen UI) disimpan di [../archive/CHANGELOG-awal.md](../archive/CHANGELOG-awal.md).
+
+Status:
+
+- **Rilis**: ada di commit.
+- **Selesai (belum di-commit)**: ada di working tree dan test lulus (411 test, 29 Nov 2026), tetapi belum di-commit atau di-deploy.
+- **Uji coba**: sedang dicoba pengguna. Perilakunya masih bisa berubah.
+- **Belum dikerjakan / rencana**: belum ada kodenya.
+
+---
+
+## Rilis (sudah di-commit)
+
+| Versi | Commit | Tanggal | Isi |
+|---|---|---|---|
+| v0.0.1 | `dd2714f` | 2026-07-27 | Instalasi Laravel |
+| v0.0.2 | `783249f` | 2026-07-27 | Instal Breeze |
+| v0.0.3 | `adea247` | 2026-07-27 | Autentikasi (login lewat Gudang) |
+| v0.0.4 | `72519ea` | 2026-11-24 | Phase 1–6: master data (customer, katalog, paket), layanan & koneksi, periode & tagihan, pembayaran manual, laporan, API v1 |
+| v0.0.5 | `cc2623d` | 2026-11-24 | Phase 7 Billing Automation: generate idempoten, mode `global`/`per_service`, scheduler `billing:generate-monthly`, overdue dihitung |
+| v0.0.6 | `a560105` | 2026-11-24 | Phase 8 Notifikasi: antrian `notification_logs`, WhatsApp (Fonnte), Telegram admin; perbaikan layanan & laporan |
+| v0.0.7 | `86d963b` | 2026-11-25 | Phase 10 Hak Akses & Audit: spatie permission, role superadmin/admin/operator, `audit_logs` append-only; pembaruan dependensi keamanan |
+| v0.0.8 | `dea3260` | 2026-11-25 | Pembayaran online Duitku, perbaikan kinerja (index, agregasi di DB), UI katalog/paket |
+| v0.0.9 | `7df3f69` | 2026-11-25 | Foto profil dari Gudang, halaman profil Sneat |
+| – | `7a2bb32` | 2026-11-25 | Hapus file kosong `S` yang tidak sengaja ter-commit |
+
+Phase 9 (keuangan & admin: rekonsiliasi, pengeluaran) **dilewati** atas keputusan pemilik. Rekonsiliasi pembayaran kemudian dibuat di revisi pembayaran (lihat di bawah). Modul pengeluaran belum ada.
+
+## Selesai, belum di-commit
+
+Urutan mengikuti tanggal migration.
+
+| Tanggal | Fitur | Dokumen |
+|---|---|---|
+| 26 Nov | **Phase 11 MikroTik/PPPoE**: router, pemetaan secret, suspend/restore dengan persetujuan & verifikasi, antrian `network`, health/sync | OPERATIONS.md, DECISIONS.md |
+| 27 Nov | **Keuangan**: prorata, deposit/saldo, kompensasi, target penagihan, kebijakan tagihan awal, isi saldo via Duitku | [modules/BUSINESS-LOGIC.md](../modules/BUSINESS-LOGIC.md) |
+| 28 Nov | 1 customer = 1 layanan, ubah paket (upgrade prorata, downgrade terjadwal), bayar di awal/akhir, refund putus layanan; identitas customer wajib | DECISIONS.md |
+| 29 Nov | **Phase 12 Portal pelanggan**: akun (undangan/aktivasi), bayar online mandiri, permintaan ubah data | OPERATIONS.md, API.md 11b |
+| 30 Nov | NIK, no. HP & NPWP unik; import customer dari Excel | DECISIONS.md |
+| 1 Des | **Phase 13 Landing page** (modul `landing/`) + permission `landing.*` | [LANDING.md](../LANDING.md) |
+| 2 Des | **Penagihan kolektif**: petugas & tim, PIC desa, penugasan darurat 1 periode, kunjungan, kwitansi & cetak ulang, pengesahan setoran, target petugas, riwayat siapa suspend/putus/aktif, Select2 | [COLLECTION.md](../COLLECTION.md) |
+| 5 Des (29 Nov) | **Saldo awal / migrasi piutang**: impor tunggakan lama per bulan, bayar sebagian, bayar di muka dari Excel; pratinjau, total kontrol, batal batch; penjaga agar tagihan `opening` tidak dihitung ulang; filter jenis tagihan | [modules/OPENING-BALANCE.md](../modules/OPENING-BALANCE.md) |
+| 30 Nov | **Nama alias pelanggan**: kolom `customers.alias` untuk nama yang dikenal di lapangan (nama KTP tetap di `name`); ikut dicari di semua daftar, tampil "Nama KTP (alias)" di admin/invoice/kwitansi dan alias sebagai nama utama di daftar petugas, App Offline, dan Rekap Bayar; isi massal dari Excel (Customer → Isi Nama Alias); placeholder WhatsApp `{alias}` | [DECISIONS.md](../DECISIONS.md) |
+| 30 Nov | **Rekap Bayar Tahunan** (`/billings/payment-matrix`): pelanggan × bulan seperti rekap manual, per desa/paket; kosong = belum lunas, sebagian, dari deposit ("lunas"), kompensasi, lewat jatuh tempo; cetak landscape & unduh Excel; petugas kolektif hanya melihat pelanggan tugasnya | [user-guide/03-admin.md](../user-guide/03-admin.md) |
+| 30 Nov | **Filter otomatis & periode dashboard**: semua filter tanpa tombol Cari (berubah langsung, ketikan menunggu jeda 450 ms, hanya isi halaman yang diganti); dashboard otomatis memilih periode bulan ini, atau periode terdekat, atau membuat periode bulan ini (draft) bila belum ada periode | [ARCHITECTURE.md](../ARCHITECTURE.md) bagian 10 |
+| 29 Nov | **Logout otomatis saat tidak aktif**: setelah 10 menit tanpa gerak mouse/keyboard/sentuh (atur `SESSION_IDLE_TIMEOUT`), dengan peringatan hitung mundur 1 menit sebelumnya; berlaku di semua tab; server ikut menegakkan bila browser tidak; event audit `auth.idle_logout` | [ARCHITECTURE.md](../ARCHITECTURE.md) bagian 4, [user-guide/01-mulai.md](../user-guide/01-mulai.md) |
+| 29 Nov | **Tampilan dinamis & panduan pengguna**: dashboard utama dan jaringan live (grafik 14 hari, kartu router, Cek sekarang), 5 halaman live lain, badge menu + toast, waktu relatif, spinner submit; panduan pengguna per peran di `/panduan` | [ARCHITECTURE.md](../ARCHITECTURE.md) bagian 10, [user-guide/](../user-guide/README.md) |
+| 3 Des | **Revisi otorisasi pembayaran**: pemisahan PIC vs admin, paket permission, info transfer bank, verifikasi, kelola info, rekonsiliasi, laporan pembayaran | [PAYMENTS.md](../PAYMENTS.md) |
+
+Catatan: beberapa nama migration bertanggal **setelah** hari ini (1–4 Des 2026). Tanggal ini hanya urutan, bukan tanggal kerja. Jangan mengganti nama migration yang mungkin sudah dijalankan di server.
+
+## Uji coba
+
+| Fitur | Status | Catatan |
+|---|---|---|
+| Penagihan kolektif (web) | Uji coba pengguna di dev dengan data dummy (44 layanan, 66 tagihan) | Data dummy ditandai catatan "Dummy uji kolektif" di dev DB. **Jangan dibawa ke production.** |
+| Aplikasi kolektif offline-first: PWA `/kolektif/app`, APK Android `mobile/kolektif` (Capacitor, cetak ESC/POS), API sinkron `collection/my/offline/*`, monitor sinkronisasi | Dibangun 4 Des (nama migration). Test server lulus (`OfflineSyncTest`, 19 test) | Belum ada test otomatis untuk sisi JavaScript/APK dan printer fisik. Butuh HTTPS. Lihat COLLECTION.md bagian 10–12. |
+| Pembayaran online Duitku dan portal | Diuji dengan `Http::fake` | Tidak ada catatan uji dengan kredensial sandbox dan callback sungguhan. |
+| MikroTik | Diuji dengan klien palsu | Router produksi campuran RouterOS 6/7. Uji ke router sungguhan belum tercatat di repo. |
+
+## Belum dikerjakan / rencana
+
+Sumber: [../ROADMAP.md](../ROADMAP.md) dan keputusan pemilik. ROADMAP.md sendiri belum diperbarui sejak Juli 2026.
+
+- **Ticketing** (Phase 5 di ROADMAP): tiket gangguan, penugasan teknisi, SLA, rating.
+- **Technician**: tugas harian, absensi, instalasi, pemakaian material. Belum ada role teknisi di Billing.
+- **Keuangan & admin (Phase 9)**: pengeluaran/biaya operasional.
+- **Frontend terpisah** (Vue) di atas API v1. Arah proyek API-first, Blade tetap dipakai.
+- Laporan jaringan (OLT usage, distribusi paket/pelanggan) di ROADMAP Phase 6.
+- Bank pengirim untuk deposit lewat transfer (saat ini hanya pembayaran tagihan yang menyimpannya).
+- Kebijakan tagihan awal `full_next` disembunyikan, bukan dihapus. Bisa diaktifkan lagi.

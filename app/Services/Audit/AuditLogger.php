@@ -3,10 +3,12 @@
 namespace App\Services\Audit;
 
 use App\Models\AuditLog;
+use App\Models\CustomerAccount;
 use App\Models\User;
 use BackedEnum;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
@@ -63,12 +65,12 @@ class AuditLogger
             return null;
         }
 
-        [$actorType, $user] = $this->resolveActor($actor);
+        [$actorType, $user, $actorName] = $this->resolveActor($actor) + [2 => null];
         $request = $this->currentRequest();
 
         return AuditLog::create([
             'user_id' => $user?->getKey(),
-            'user_name' => $user?->name,
+            'user_name' => $user?->name ?? $actorName,
             'actor_type' => $actorType,
             'event' => $event,
             'module' => $module,
@@ -148,7 +150,7 @@ class AuditLogger
         return $parts === [] ? null : implode(' · ', $parts);
     }
 
-    /** @return array{0: string, 1: ?User} */
+    /** @return array{0: string, 1: ?User, 2?: ?string} */
     private function resolveActor(?User $actor): array
     {
         // Proses otomatis dari luar (mis. callback payment gateway) dicatat sebagai Sistem.
@@ -167,10 +169,17 @@ class AuditLogger
             return [AuditLog::ACTOR_USER, $user];
         }
 
+        // Phase 12: aksi pelanggan dari portal (guard terpisah dari admin).
+        $customer = Auth::guard('customer')->user();
+
+        if ($customer instanceof CustomerAccount) {
+            return [AuditLog::ACTOR_CUSTOMER, null, 'Pelanggan '.$customer->displayName()];
+        }
+
         return [app()->runningInConsole() && ! app()->runningUnitTests() ? AuditLog::ACTOR_SYSTEM : AuditLog::ACTOR_GUEST, null];
     }
 
-    private function currentRequest(): ?\Illuminate\Http\Request
+    private function currentRequest(): ?Request
     {
         if (app()->runningInConsole() && ! app()->runningUnitTests()) {
             return null;

@@ -13,9 +13,9 @@
 </x-page-header>
 
 <x-filter :action="route('billings.index')">
-    <x-form.search label="Cari" placeholder="Invoice, pelanggan, atau no. layanan" col="col-md-4" />
+    <x-form.search label="Cari" placeholder="Invoice, pelanggan, atau no. layanan" col="col-md-3" />
 
-    <div class="col-md-3">
+    <div class="col-md-2">
         <label for="filter-status" class="form-label">Status</label>
         <select id="filter-status" name="status" class="form-select">
             <option value="">Semua status</option>
@@ -25,8 +25,18 @@
         </select>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-md-2">
         @include('billings._period-options')
+    </div>
+
+    <div class="col-md-2">
+        <label for="filter-type" class="form-label">Jenis</label>
+        <select id="filter-type" name="billing_type" class="form-select">
+            <option value="">Semua jenis</option>
+            @foreach(\App\Models\Billing::TYPES as $value => $label)
+                <option value="{{ $value }}" @selected(request('billing_type') === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
     </div>
 </x-filter>
 
@@ -49,13 +59,13 @@
             <tr>
                 <td>
                     <a href="{{ route('billings.show', $billing) }}" class="fw-semibold">{{ $billing->invoice_number }}</a>
-                    <small class="text-muted d-block">{{ $billing->billingPeriod?->code }}</small>
+                    <small class="text-muted d-block">{{ $billing->billingPeriod?->code }}@if($billing->isOpening()) · <span class="badge bg-label-secondary">Saldo awal</span>@endif</small>
                 </td>
                 <td>
                     @if($billing->customer)
-                        <a href="{{ route('customers.billing-history', $billing->customer) }}" class="text-body">{{ $billing->customer_name }}</a>
+                        <a href="{{ route('customers.billing-history', $billing->customer) }}" class="text-body"><x-customer-name :customer="$billing->customer" :name="$billing->customer_name" /></a>
                     @else
-                        {{ $billing->customer_name }}
+                        <x-customer-name :customer="$billing->customer" :name="$billing->customer_name" />
                     @endif
                     <small class="text-muted d-block">{{ $billing->service_number }}</small>
                 </td>

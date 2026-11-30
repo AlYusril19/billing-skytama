@@ -28,6 +28,7 @@ class UpdateConfigurationRequest extends FormRequest
             'configurations.billing_day' => ['sometimes', 'required', 'integer', 'between:1,28'],
             'configurations.invoice_prefix' => ['sometimes', 'required', 'alpha_num', 'max:10'],
             'configurations.suspend_after_days' => ['sometimes', 'required', 'integer', 'between:0,365'],
+            'configurations.prorate_enabled' => ['sometimes', 'required', Rule::in(['0', '1'])],
             'configurations.auto_generate_enabled' => ['sometimes', 'required', Rule::in(['0', '1'])],
             'configurations.auto_generate_day' => ['sometimes', 'required', 'integer', 'between:1,28'],
 

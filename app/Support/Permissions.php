@@ -19,8 +19,11 @@ final class Permissions
 
     public const OPERATOR = 'operator';
 
+    /** Petugas penagihan kolektif (bisa user Gudang mana pun yang ditunjuk). */
+    public const COLLECTOR = 'kolektif';
+
     /** Role bawaan yang tidak boleh dihapus / diganti nama. */
-    public const SYSTEM_ROLES = [self::SUPERADMIN, self::ADMIN, self::OPERATOR];
+    public const SYSTEM_ROLES = [self::SUPERADMIN, self::ADMIN, self::OPERATOR, self::COLLECTOR];
 
     /** @var array<string, array{label: string, permissions: array<string, string>}> */
     public const GROUPS = [
@@ -35,6 +38,8 @@ final class Permissions
             'services.create' => 'Tambah layanan',
             'services.update' => 'Ubah layanan',
             'services.delete' => 'Hapus layanan',
+            'services.first-billing' => 'Pilih kebijakan tagihan awal (prorata / bulan berikutnya)',
+            'services.change-package' => 'Ubah paket layanan (upgrade / downgrade)',
         ]],
         'catalog' => ['label' => 'Paket & Katalog', 'permissions' => [
             'catalog.view' => 'Lihat paket & katalog layanan',
@@ -45,10 +50,32 @@ final class Permissions
             'billing-periods.view' => 'Lihat periode billing',
             'billing-periods.manage' => 'Buat periode & generate tagihan',
             'billings.suspension' => 'Proses suspend / toleransi',
+            'billing.prorate' => 'Atur konfigurasi prorata',
+            'billing.opening-balance' => 'Impor & batalkan saldo awal (migrasi piutang dari pembukuan lama)',
         ]],
-        'payments' => ['label' => 'Pembayaran', 'permissions' => [
-            'payments.create' => 'Catat pembayaran',
+        'payments' => ['label' => 'Pembayaran & Pengesahan', 'permissions' => [
+            'payments.view' => 'Lihat daftar & laporan seluruh pembayaran',
+            'payments.create' => 'Catat pembayaran langsung (tanpa persetujuan)',
             'payments.online' => 'Buat link & pantau pembayaran online (Duitku)',
+            'collection.approve-payment' => 'Sahkan / tolak setoran petugas kolektif menjadi pembayaran',
+            'payments.verify' => 'Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank)',
+            'payments.manage' => 'Ubah info pembayaran (bank asal, referensi, catatan) — nominal tidak bisa diubah',
+            'payments.reconcile' => 'Rekonsiliasi bank (rekap per bank & verifikasi massal)',
+        ]],
+        'deposits' => ['label' => 'Deposit / Saldo Pelanggan', 'permissions' => [
+            'deposits.view' => 'Lihat saldo, riwayat deposit & alokasi',
+            'deposits.create' => 'Catat deposit pelanggan',
+            'deposits.allocate' => 'Alokasikan saldo ke tagihan',
+            'deposits.refund' => 'Refund saldo pelanggan',
+        ]],
+        'compensations' => ['label' => 'Kompensasi', 'permissions' => [
+            'compensations.view' => 'Lihat kompensasi & laporannya',
+            'compensations.create' => 'Ajukan kompensasi',
+            'compensations.approve' => 'Setujui & batalkan kompensasi',
+        ]],
+        'collection' => ['label' => 'Target Penagihan', 'permissions' => [
+            'collection-target.view' => 'Lihat target & realisasi penagihan',
+            'collection-target.manage' => 'Atur Target 1 & Target 2',
         ]],
         'reports' => ['label' => 'Laporan', 'permissions' => [
             'reports.view' => 'Lihat laporan, piutang & umur piutang',
@@ -58,6 +85,13 @@ final class Permissions
             'notifications.remind' => 'Kirim pengingat tagihan',
             'notifications.manage' => 'Kirim ulang, kirim antrian & pesan uji',
         ]],
+        'network' => ['label' => 'Jaringan (MikroTik)', 'permissions' => [
+            'network.view' => 'Lihat dashboard jaringan, router, status PPPoE & riwayat tindakan',
+            'network.routers.manage' => 'Kelola router MikroTik (tambah, ubah, tes koneksi)',
+            'network.mapping' => 'Petakan layanan ke PPPoE secret & jalankan sinkronisasi',
+            'network.actions.request' => 'Ajukan suspend / restore jaringan',
+            'network.actions.approve' => 'Setujui & jalankan suspend / restore jaringan',
+        ]],
         'configurations' => ['label' => 'Konfigurasi', 'permissions' => [
             'configurations.manage' => 'Lihat & ubah konfigurasi',
         ]],
@@ -65,8 +99,37 @@ final class Permissions
             'access.roles' => 'Kelola role & permission',
             'access.users' => 'Atur role user',
         ]],
+        'portal' => ['label' => 'Portal Pelanggan', 'permissions' => [
+            'portal.view' => 'Lihat akun portal & permintaan pelanggan',
+            'portal.manage' => 'Undang, setujui, nonaktifkan akun portal & proses permintaan ubah data',
+        ]],
         'audit' => ['label' => 'Audit', 'permissions' => [
             'audit.view' => 'Lihat riwayat aktivitas & login',
+        ]],
+        // Penagihan kolektif: penugasan pelanggan ke petugas, kunjungan, setoran.
+        'collection_field' => ['label' => 'Petugas Kolektif (tugas sendiri)', 'permissions' => [
+            'collection.tasks' => 'Buka Tugas Saya: daftar tugas, riwayat & pencapaian sendiri',
+            'collection.visit' => 'Catat hasil kunjungan & janji bayar',
+            'collection.receive-payment' => 'Catat setoran dari pelanggan (menunggu pengesahan)',
+        ]],
+        'collection_admin' => ['label' => 'Administrasi Penagihan Kolektif', 'permissions' => [
+            'collection.view' => 'Lihat semua penugasan & monitoring penagihan kolektif',
+            'collection.assign' => 'Buat daftar penagihan periode, tugaskan pelanggan & atur PIC desa',
+            'collection.reassign' => 'Pindahkan pelanggan antarpetugas',
+            'collection.collectors' => 'Tunjuk petugas kolektif & kelola tim',
+            'collection.report' => 'Lihat laporan & target penagihan kolektif',
+            'collection.target-manage' => 'Atur target petugas & tim kolektif',
+        ]],
+        // Phase 13: Konfigurasi Landing Page (modul landing/).
+        'landing' => ['label' => 'Landing Page', 'permissions' => [
+            'landing.view' => 'Lihat konfigurasi landing page',
+            'landing.settings' => 'Ubah pengaturan landing page (WA admin/sales, profil, SEO, area jangkauan)',
+            'landing.banners' => 'Kelola slider / banner',
+            'landing.services' => 'Kelola layanan tambahan',
+            'landing.posts' => 'Kelola berita & acara',
+            'landing.gallery' => 'Kelola galeri dokumentasi',
+            'landing.promos' => 'Kelola promo paket internet',
+            'landing.packages' => 'Kelola tampilan & status publikasi paket di landing page',
         ]],
     ];
 
@@ -80,14 +143,144 @@ final class Permissions
             'payments.create', 'payments.online', 'reports.view',
             'notifications.view', 'notifications.remind', 'notifications.manage',
             'configurations.manage', 'audit.view',
+            'network.view', 'network.routers.manage', 'network.mapping',
+            'network.actions.request', 'network.actions.approve',
+            'services.first-billing', 'billing.prorate', 'billing.opening-balance', 'services.change-package',
+            'deposits.view', 'deposits.create', 'deposits.allocate', 'deposits.refund',
+            'compensations.view', 'compensations.create', 'compensations.approve',
+            'collection-target.view', 'collection-target.manage',
+            'portal.view', 'portal.manage',
+            'landing.view', 'landing.settings', 'landing.banners', 'landing.services',
+            'landing.posts', 'landing.gallery', 'landing.promos', 'landing.packages',
+            'collection.view', 'collection.assign', 'collection.reassign', 'collection.collectors',
+            'collection.approve-payment', 'collection.target-manage', 'collection.report',
+            'payments.view', 'payments.verify', 'payments.manage', 'payments.reconcile',
+        ],
+        // Hanya tugas sendiri: tidak mendapat akses customer, billing, atau modul lain.
+        self::COLLECTOR => [
+            'collection.tasks', 'collection.visit', 'collection.receive-payment',
         ],
         self::OPERATOR => [
             'customers.view', 'customers.create', 'customers.update',
             'services.view', 'services.create', 'services.update',
             'billings.view', 'billing-periods.view',
             'payments.create', 'payments.online', 'reports.view', 'notifications.remind',
+            'network.view', 'network.actions.request',
+            'services.first-billing', 'services.change-package', 'deposits.view', 'deposits.create',
+            'compensations.view', 'compensations.create',
+            'portal.view', 'portal.manage',
+            // Setoran petugas kolektif disahkan admin ATAU operator.
+            'collection.approve-payment', 'payments.view',
         ],
     ];
+
+    /**
+     * Ketergantungan: permission kiri hanya bermakna bila permission kanan juga dimiliki.
+     * Dipakai otomatis di form role (dicentangkan) dan divalidasi di server.
+     *
+     * @var array<string, list<string>>
+     */
+    public const REQUIRES = [
+        'collection.visit' => ['collection.tasks'],
+        'collection.receive-payment' => ['collection.tasks'],
+        'collection.assign' => ['collection.view'],
+        'collection.reassign' => ['collection.view'],
+        'collection.collectors' => ['collection.view'],
+        'collection.target-manage' => ['collection.report'],
+        'payments.verify' => ['payments.view'],
+        'payments.manage' => ['payments.view'],
+        'payments.reconcile' => ['payments.view', 'payments.verify'],
+        'collection.approve-payment' => ['payments.view'],
+    ];
+
+    /**
+     * Petugas kolektif (lapangan) TIDAK boleh sekaligus memegang hak pembayaran langsung
+     * atau pengesahan: setoran petugas wajib disahkan orang lain. Berlaku per role dan
+     * untuk gabungan role milik satu user.
+     */
+    public const FIELD_COLLECTOR = ['collection.tasks', 'collection.visit', 'collection.receive-payment'];
+
+    public const PAYMENT_AUTHORITY = ['payments.create', 'collection.approve-payment', 'payments.verify', 'payments.manage', 'payments.reconcile'];
+
+    /**
+     * Paket permission siap pakai di form role. Bisa digabung, lalu disesuaikan manual
+     * (mode lanjutan) dengan tetap mengikuti REQUIRES & larangan kombinasi.
+     *
+     * @var array<string, array{label: string, description: string, permissions: list<string>}>
+     */
+    public const PACKAGES = [
+        'field_collector' => [
+            'label' => 'Petugas Kolektif',
+            'description' => 'Hanya tugas penagihan sendiri: kunjungan & setoran (menunggu pengesahan).',
+            'permissions' => ['collection.tasks', 'collection.visit', 'collection.receive-payment'],
+        ],
+        'collection_admin' => [
+            'label' => 'Admin Penagihan',
+            'description' => 'Kelola petugas, PIC desa, penugasan & target; pantau laporan kolektif. Tanpa hak pembayaran.',
+            'permissions' => ['collection.view', 'collection.assign', 'collection.reassign', 'collection.collectors', 'collection.report', 'collection.target-manage'],
+        ],
+        'cashier' => [
+            'label' => 'Kasir / Pencatat Pembayaran',
+            'description' => 'Catat pembayaran pelanggan langsung di kantor.',
+            'permissions' => ['customers.view', 'billings.view', 'payments.create', 'payments.view'],
+        ],
+        'finance' => [
+            'label' => 'Finance (Verifikasi & Rekonsiliasi)',
+            'description' => 'Cek pembayaran dengan mutasi bank, ubah info bank/referensi, rekonsiliasi, sahkan setoran kolektif.',
+            'permissions' => ['payments.view', 'payments.verify', 'payments.manage', 'payments.reconcile', 'collection.approve-payment', 'reports.view'],
+        ],
+        'receipt_approver' => [
+            'label' => 'Pengesah Setoran Kolektif',
+            'description' => 'Hanya mengesahkan / menolak setoran petugas kolektif.',
+            'permissions' => ['payments.view', 'collection.approve-payment'],
+        ],
+    ];
+
+    /**
+     * Lengkapi daftar dengan ketergantungannya (rekursif).
+     *
+     * @param  list<string>  $permissions
+     * @return list<string>
+     */
+    public static function withRequirements(array $permissions): array
+    {
+        $result = array_values(array_unique($permissions));
+        for ($i = 0; $i < count($result); $i++) {
+            foreach (self::REQUIRES[$result[$i]] ?? [] as $needed) {
+                if (! in_array($needed, $result, true)) {
+                    $result[] = $needed;
+                }
+            }
+        }
+
+        return array_values(array_intersect(self::all(), $result));
+    }
+
+    /**
+     * Pelanggaran aturan relasi (kosong = valid).
+     *
+     * @param  list<string>  $permissions
+     * @return list<string>
+     */
+    public static function violations(array $permissions): array
+    {
+        $errors = [];
+        foreach ($permissions as $permission) {
+            $missing = array_diff(self::REQUIRES[$permission] ?? [], $permissions);
+            if ($missing !== []) {
+                $errors[] = '"'.self::label($permission).'" membutuhkan: '.implode(', ', array_map(fn ($p) => '"'.self::label($p).'"', $missing)).'.';
+            }
+        }
+
+        $field = array_intersect(self::FIELD_COLLECTOR, $permissions);
+        $authority = array_intersect(self::PAYMENT_AUTHORITY, $permissions);
+        if ($field !== [] && $authority !== []) {
+            $errors[] = 'Permission petugas kolektif tidak boleh digabung dengan hak pembayaran langsung / pengesahan ('
+                .implode(', ', array_map(fn ($p) => '"'.self::label($p).'"', $authority)).'). Setoran petugas harus disahkan orang lain.';
+        }
+
+        return $errors;
+    }
 
     /** @return list<string> */
     public static function all(): array

@@ -65,75 +65,160 @@
     </a>
   </div>
   <div class="menu-inner-shadow"></div>
-  <ul class="menu-inner py-1">
+  <ul class="menu-inner py-1" data-live-badges="{{ route('live.summary') }}">
     @php
+      // Menu ringkas: tiap grup jadi dropdown Sneat (menu-toggle + menu-sub).
+      // Grup yang memuat halaman aktif otomatis terbuka.
       $menu = [
-        ['header' => 'Ringkasan'],
         ['label' => 'Dashboard', 'icon' => 'bx-home-circle', 'route' => 'billings.dashboard', 'active' => 'billings.dashboard'],
 
-        ['header' => 'Pelanggan'],
-        ['label' => 'Customer', 'icon' => 'bx-user', 'can' => 'customers.view', 'route' => 'customers.index', 'active' => ['customers.index', 'customers.create', 'customers.edit', 'customers.show', 'customers.services.*', 'customers.billing-history', 'customers.outstanding']],
-        ['label' => 'Layanan Pelanggan', 'icon' => 'bx-wifi', 'can' => 'services.view', 'route' => 'services.index', 'active' => 'services.*'],
-        ['label' => 'Arsip Customer', 'icon' => 'bx-archive', 'can' => 'customers.archive', 'route' => 'customers.archived', 'active' => 'customers.archived'],
+        ['label' => 'Pelanggan', 'icon' => 'bx-user', 'children' => [
+          ['label' => 'Customer', 'can' => 'customers.view', 'route' => 'customers.index', 'active' => ['customers.index', 'customers.create', 'customers.edit', 'customers.show', 'customers.services.*', 'customers.billing-history', 'customers.outstanding']],
+          ['label' => 'Layanan Pelanggan', 'can' => 'services.view', 'route' => 'services.index', 'active' => 'services.*'],
+          ['label' => 'Portal Pelanggan', 'badge' => 'portal_requests', 'can' => 'portal.view', 'route' => 'portal-admin.index', 'active' => 'portal-admin.*'],
+          ['label' => 'Arsip Customer', 'can' => 'customers.archive', 'route' => 'customers.archived', 'active' => 'customers.archived'],
+        ]],
 
-        ['header' => 'Penagihan'],
-        ['label' => 'Periode & Generate', 'icon' => 'bx-calendar', 'can' => 'billing-periods.view|billing-periods.manage', 'route' => 'billing-periods.index', 'active' => 'billing-periods.*'],
-        ['label' => 'Daftar Billing', 'icon' => 'bx-receipt', 'can' => 'billings.view', 'route' => 'billings.index', 'active' => ['billings.index', 'billings.show', 'billings.invoice', 'billings.payments.*']],
-        ['label' => 'Pembayaran Online', 'icon' => 'bx-credit-card', 'can' => 'payments.online', 'route' => 'online-payments.index', 'active' => 'online-payments.*'],
-        ['label' => 'Piutang', 'icon' => 'bx-wallet', 'can' => 'reports.view', 'route' => 'billings.receivables', 'active' => 'billings.receivables'],
-        ['label' => 'Umur Piutang', 'icon' => 'bx-time-five', 'can' => 'reports.view', 'route' => 'billings.receivable-aging', 'active' => 'billings.receivable-aging'],
-        ['label' => 'Review Suspend', 'icon' => 'bx-block', 'can' => 'billings.suspension', 'route' => 'billings.suspension-review', 'active' => 'billings.suspension-review*'],
-        ['label' => 'Notifikasi', 'icon' => 'bx-bell', 'can' => 'notifications.view', 'route' => 'notifications.index', 'active' => 'notifications.*'],
+        // Transaksi penagihan: buat tagihan → lihat tagihan → terima pembayaran.
+        ['label' => 'Penagihan', 'icon' => 'bx-receipt', 'children' => [
+          ['label' => 'Periode & Generate', 'can' => 'billing-periods.view|billing-periods.manage', 'route' => 'billing-periods.index', 'active' => 'billing-periods.*'],
+          ['label' => 'Daftar Billing', 'can' => 'billings.view', 'route' => 'billings.index', 'active' => ['billings.index', 'billings.show', 'billings.invoice', 'billings.payments.*']],
+          ['label' => 'Pembayaran Online', 'badge' => 'online_pending', 'can' => 'payments.online', 'route' => 'online-payments.index', 'active' => 'online-payments.*'],
+          ['label' => 'Deposit Pelanggan', 'can' => 'deposits.view', 'route' => 'deposits.index', 'active' => ['deposits.*', 'customers.deposits']],
+          ['label' => 'Refund Pelanggan', 'can' => 'deposits.view', 'route' => 'refunds.index', 'active' => ['refunds.*']],
+          ['label' => 'Kompensasi', 'can' => 'compensations.view', 'route' => 'compensations.index', 'active' => 'compensations.*'],
+          ['label' => 'Saldo Awal (Migrasi)', 'can' => 'billing.opening-balance', 'route' => 'opening-balances.index', 'active' => 'opening-balances.*'],
+        ]],
 
-        ['header' => 'Laporan'],
-        ['label' => 'Laporan Billing', 'icon' => 'bx-bar-chart-alt-2', 'can' => 'reports.view', 'route' => 'billings.report', 'active' => 'billings.report'],
-        ['label' => 'Laporan Pembayaran', 'icon' => 'bx-money', 'can' => 'reports.view', 'route' => 'payments.report', 'active' => 'payments.report'],
+        // Penagihan kolektif: tugas petugas lapangan & pengelolaannya.
+        ['label' => 'Penagihan Kolektif', 'icon' => 'bx-walk', 'children' => [
+          // Hanya untuk petugas kolektif aktif (bukan admin / superadmin yang kebetulan punya semua permission).
+          ['label' => 'Tugas Saya', 'can' => 'collection.tasks', 'collector' => true, 'route' => 'collection.my.index', 'active' => 'collection.my.*'],
+          ['label' => 'App Offline', 'can' => 'collection.tasks', 'collector' => true, 'route' => 'collection.app', 'active' => 'collection.app*'],
+          ['label' => 'Penugasan', 'can' => 'collection.view', 'route' => 'collection.assignments.index', 'active' => 'collection.assignments.*'],
+          ['label' => 'PIC Desa', 'can' => 'collection.view', 'route' => 'collection.villages.index', 'active' => 'collection.villages.*'],
+          ['label' => 'Petugas & Tim', 'can' => 'collection.view|collection.collectors', 'route' => 'collection.collectors.index', 'active' => 'collection.collectors.*'],
+          ['label' => 'Pengesahan Setoran', 'badge' => 'receipts_pending', 'can' => 'collection.view|collection.approve-payment', 'route' => 'collection.receipts.index', 'active' => 'collection.receipts.*'],
+          ['label' => 'Sinkronisasi Offline', 'badge' => 'sync_conflicts', 'can' => 'collection.view|collection.approve-payment', 'route' => 'collection.sync.index', 'active' => 'collection.sync.*'],
+          ['label' => 'Laporan & Target', 'can' => 'collection.report', 'route' => 'collection.reports.index', 'active' => 'collection.reports.*'],
+        ]],
 
-        ['header' => 'Master Data'],
-        ['label' => 'Katalog Layanan', 'icon' => 'bx-category', 'can' => 'catalog.view|catalog.manage', 'route' => 'service-catalogs.index', 'active' => 'service-catalogs.*'],
-        ['label' => 'Paket Layanan', 'icon' => 'bx-package', 'can' => 'catalog.view|catalog.manage', 'route' => 'service-packages.index', 'active' => 'service-packages.*'],
-        ['label' => 'Konfigurasi', 'icon' => 'bx-cog', 'can' => 'configurations.manage', 'route' => 'configurations.index', 'active' => 'configurations.*'],
+        // Keputusan isolir & pemulihan (selalu lewat persetujuan admin).
+        ['label' => 'Suspend & Restore', 'icon' => 'bx-block', 'children' => [
+          ['label' => 'Review Suspend', 'can' => 'billings.suspension', 'route' => 'billings.suspension-review', 'active' => 'billings.suspension-review*'],
+          ['label' => 'Review Restore', 'can' => 'network.actions.request', 'route' => 'network.restore-review', 'active' => 'network.restore-review*'],
+        ]],
 
-        ['header' => 'Hak Akses & Audit'],
-        ['label' => 'Role & Permission', 'icon' => 'bx-shield-quarter', 'can' => 'access.roles', 'route' => 'roles.index', 'active' => 'roles.*'],
-        ['label' => 'Akses User', 'icon' => 'bx-user-check', 'can' => 'access.users', 'route' => 'users.index', 'active' => ['users.*']],
-        ['label' => 'Riwayat Aktivitas', 'icon' => 'bx-history', 'can' => 'audit.view', 'route' => 'audit-logs.index', 'active' => ['audit-logs.index', 'audit-logs.show']],
-        ['label' => 'Riwayat Login', 'icon' => 'bx-log-in-circle', 'can' => 'audit.view', 'route' => 'audit-logs.logins', 'active' => 'audit-logs.logins'],
+        // Infrastruktur MikroTik / PPPoE.
+        ['label' => 'Jaringan', 'icon' => 'bx-network-chart', 'children' => [
+          ['label' => 'Dashboard Jaringan', 'badge' => 'routers_offline', 'can' => 'network.view', 'route' => 'network.dashboard', 'active' => 'network.dashboard'],
+          ['label' => 'Router MikroTik', 'can' => 'network.view', 'route' => 'network.routers.index', 'active' => 'network.routers.*'],
+          ['label' => 'Pemetaan PPPoE', 'can' => 'network.view', 'route' => 'network.mappings.index', 'active' => 'network.mappings.*'],
+          ['label' => 'Tindakan Jaringan', 'badge' => 'network_approval,network_failed', 'can' => 'network.view', 'route' => 'network.actions.index', 'active' => 'network.actions.*'],
+        ]],
+
+        // Halaman baca-saja (permission reports.view).
+        ['label' => 'Laporan', 'icon' => 'bx-bar-chart-alt-2', 'children' => [
+          ['label' => 'Laporan Billing', 'can' => 'reports.view', 'route' => 'billings.report', 'active' => 'billings.report'],
+          // Juga untuk kolektif: petugas hanya melihat pelanggan tugasnya.
+          ['label' => 'Rekap Bayar Tahunan', 'can' => 'reports.view|collection.view|collection.report|collection.tasks', 'route' => 'billings.payment-matrix', 'active' => 'billings.payment-matrix*'],
+          ['label' => 'Laporan Pembayaran', 'can' => 'reports.view|payments.view', 'route' => 'payments.report', 'active' => ['payments.report', 'payments.edit']],
+          ['label' => 'Piutang', 'can' => 'reports.view', 'route' => 'billings.receivables', 'active' => 'billings.receivables'],
+          ['label' => 'Umur Piutang', 'can' => 'reports.view', 'route' => 'billings.receivable-aging', 'active' => 'billings.receivable-aging'],
+          ['label' => 'Target Penagihan', 'can' => 'collection-target.view', 'route' => 'collection-targets.index', 'active' => 'collection-targets.*'],
+        ]],
+
+        // Data acuan produk yang dipakai saat membuat layanan.
+        ['label' => 'Master Data', 'icon' => 'bx-package', 'children' => [
+          ['label' => 'Katalog Layanan', 'can' => 'catalog.view|catalog.manage', 'route' => 'service-catalogs.index', 'active' => 'service-catalogs.*'],
+          ['label' => 'Paket Layanan', 'can' => 'catalog.view|catalog.manage', 'route' => 'service-packages.index', 'active' => 'service-packages.*'],
+        ]],
+
+        // Pengaturan aplikasi & saluran notifikasi.
+        ['label' => 'Sistem', 'icon' => 'bx-cog', 'children' => [
+          ['label' => 'Konfigurasi', 'can' => 'configurations.manage', 'route' => 'configurations.index', 'active' => 'configurations.*'],
+          ['label' => 'Notifikasi', 'can' => 'notifications.view', 'route' => 'notifications.index', 'active' => 'notifications.*'],
+        ]],
+
+        // Phase 13: konten website publik (modul landing/).
+        ['label' => 'Konfigurasi Landing Page', 'icon' => 'bx-globe', 'children' => [
+          ['label' => 'Ringkasan & Pengaturan', 'can' => 'landing.view', 'route' => 'landing.admin.index', 'active' => ['landing.admin.index', 'landing.admin.settings.*']],
+          ['label' => 'Slider / Banner', 'can' => 'landing.view', 'route' => 'landing.admin.banners.index', 'active' => 'landing.admin.banners.*'],
+          ['label' => 'Tampilan Paket', 'can' => 'landing.view', 'route' => 'landing.admin.packages.index', 'active' => 'landing.admin.packages.*'],
+          ['label' => 'Promo', 'can' => 'landing.view', 'route' => 'landing.admin.promos.index', 'active' => 'landing.admin.promos.*'],
+          ['label' => 'Layanan Tambahan', 'can' => 'landing.view', 'route' => 'landing.admin.services.index', 'active' => 'landing.admin.services.*'],
+          ['label' => 'Berita & Acara', 'can' => 'landing.view', 'route' => 'landing.admin.posts.index', 'active' => 'landing.admin.posts.*'],
+          ['label' => 'Galeri', 'can' => 'landing.view', 'route' => 'landing.admin.gallery.index', 'active' => 'landing.admin.gallery.*'],
+        ]],
+
+        ['label' => 'Hak Akses & Audit', 'icon' => 'bx-shield-quarter', 'children' => [
+          ['label' => 'Role & Permission', 'can' => 'access.roles', 'route' => 'roles.index', 'active' => 'roles.*'],
+          ['label' => 'Akses User', 'can' => 'access.users', 'route' => 'users.index', 'active' => ['users.*']],
+          ['label' => 'Riwayat Aktivitas', 'can' => 'audit.view', 'route' => 'audit-logs.index', 'active' => ['audit-logs.index', 'audit-logs.show']],
+          ['label' => 'Riwayat Login', 'can' => 'audit.view', 'route' => 'audit-logs.logins', 'active' => 'audit-logs.logins'],
+        ]],
       ];
 
-      // Phase 10: tampilkan hanya menu yang boleh diakses; header tanpa
-      // item yang terlihat ikut disembunyikan.
+      // Phase 10: tampilkan hanya menu yang boleh diakses; grup tanpa
+      // submenu yang terlihat ikut disembunyikan.
       $authUser = auth()->user();
+      $isCollector = $authUser && \App\Models\Collector::where('user_id', $authUser->id)->where('is_active', true)->exists();
+      $allowed = fn (array $item) => (! isset($item['can']) || ($authUser && $authUser->canAny(explode('|', $item['can']))))
+          && (empty($item['collector']) || $isCollector);
+      $isActive = fn (array $item) => request()->routeIs(...(array) $item['active']);
       $visible = [];
       foreach ($menu as $item) {
-          if (isset($item['header'])) {
-              $visible[] = $item;
+          if (isset($item['children'])) {
+              $item['children'] = array_values(array_filter($item['children'], $allowed));
+              if ($item['children'] === []) {
+                  continue;
+              }
+              $item['isActive'] = collect($item['children'])->contains(fn ($child) => $isActive($child));
+          } elseif (! $allowed($item)) {
               continue;
+          } else {
+              $item['isActive'] = $isActive($item);
           }
-          if (! isset($item['can']) || ($authUser && $authUser->canAny(explode('|', $item['can'])))) {
-              $visible[] = $item;
-          }
+          $visible[] = $item;
       }
-      $menu = array_values(array_filter($visible, function ($item, $index) use ($visible) {
-          return ! isset($item['header']) || (isset($visible[$index + 1]) && ! isset($visible[$index + 1]['header']));
-      }, ARRAY_FILTER_USE_BOTH));
     @endphp
 
-    @foreach($menu as $item)
-      @isset($item['header'])
-        <li class="menu-header small text-uppercase">
-          <span class="menu-header-text">{{ $item['header'] }}</span>
+    @foreach($visible as $item)
+      @isset($item['children'])
+        <li class="menu-item {{ $item['isActive'] ? 'active open' : '' }}" data-badge-group>
+          <a href="javascript:void(0);" class="menu-link menu-toggle">
+            <i class="menu-icon tf-icons bx {{ $item['icon'] }}" aria-hidden="true"></i>
+            <div>{{ $item['label'] }}</div>
+          </a>
+          <ul class="menu-sub">
+            @foreach($item['children'] as $child)
+              @php($childActive = $isActive($child))
+              <li class="menu-item {{ $childActive ? 'active' : '' }}">
+                <a href="{{ route($child['route']) }}" class="menu-link" @if($childActive) aria-current="page" @endif @isset($child['badge']) data-badge-key="{{ $child['badge'] }}" @endisset>
+                  <div>{{ $child['label'] }}</div>
+                </a>
+              </li>
+            @endforeach
+          </ul>
         </li>
       @else
-        @php($isActive = request()->routeIs(...(array) $item['active']))
-        <li class="menu-item {{ $isActive ? 'active' : '' }}">
-          <a href="{{ route($item['route']) }}" class="menu-link" @if($isActive) aria-current="page" @endif>
+        <li class="menu-item {{ $item['isActive'] ? 'active' : '' }}">
+          <a href="{{ route($item['route']) }}" class="menu-link" @if($item['isActive']) aria-current="page" @endif>
             <i class="menu-icon tf-icons bx {{ $item['icon'] }}" aria-hidden="true"></i>
             <div>{{ $item['label'] }}</div>
           </a>
         </li>
       @endisset
     @endforeach
+
+    {{-- Panduan selalu ada: isinya menyesuaikan hak akses user. --}}
+    <li class="menu-header small text-uppercase"><span class="menu-header-text">Bantuan</span></li>
+    <li class="menu-item {{ request()->routeIs('guide.*') ? 'active' : '' }}">
+      <a href="{{ route('guide.index') }}" class="menu-link" @if(request()->routeIs('guide.*')) aria-current="page" @endif>
+        <i class="menu-icon tf-icons bx bx-book-open" aria-hidden="true"></i>
+        <div>Panduan Pengguna</div>
+      </a>
+    </li>
   </ul>
 </aside>
 <!-- / Menu -->

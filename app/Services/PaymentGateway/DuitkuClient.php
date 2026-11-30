@@ -19,8 +19,13 @@ use Illuminate\Support\Facades\Log;
  *
  * API key tidak pernah ditulis ke log.
  */
-class DuitkuClient
+class DuitkuClient implements PaymentGatewayClient
 {
+    public function name(): string
+    {
+        return 'duitku';
+    }
+
     public function enabled(): bool
     {
         return (bool) config('services.duitku.enabled')
@@ -103,7 +108,7 @@ class DuitkuClient
      * Cek status transaksi di Duitku. Jangan dipanggil berulang-ulang (dibatasi Duitku).
      *
      * @return array{status: string, reference: ?string, amount: ?string, fee: ?string, message: ?string}
-     *                status: paid | pending | failed
+     *                                                                                                    status: paid | pending | failed
      *
      * @throws DuitkuException
      */
@@ -151,6 +156,33 @@ class DuitkuClient
         return $signature !== ''
             && hash_equals($expected, strtolower($signature))
             && hash_equals($this->merchantCode(), (string) ($payload['merchantCode'] ?? ''));
+    }
+
+    /**
+     * Payload callback Duitku (x-www-form-urlencoded) → bentuk umum.
+     * resultCode 00 = sukses, 01 = gagal (dokumentasi Duitku).
+     */
+    public function parseCallback(array $payload): array
+    {
+        return [
+            'order_id' => (string) ($payload['merchantOrderId'] ?? ''),
+            'amount' => (float) ($payload['amount'] ?? 0),
+            'paid' => ($payload['resultCode'] ?? null) === '00',
+            'reference' => isset($payload['reference']) ? (string) $payload['reference'] : null,
+            'payment_code' => isset($payload['paymentCode']) ? (string) $payload['paymentCode'] : null,
+            'payload' => array_intersect_key($payload, array_flip([
+                'merchantCode', 'amount', 'merchantOrderId', 'paymentCode', 'resultCode', 'reference',
+                'publisherOrderId', 'settlementDate', 'issuerCode',
+            ])),
+        ];
+    }
+
+    /** Library Duitku POP: checkout.process(reference) membuka halaman bayar Duitku di dalam web. */
+    public function checkoutScriptUrl(): ?string
+    {
+        return $this->sandbox()
+            ? 'https://app-sandbox.duitku.com/lib/js/duitku.js'
+            : 'https://app-prod.duitku.com/lib/js/duitku.js';
     }
 
     /** IP pengirim callback termasuk daftar resmi Duitku (bila verifikasi IP aktif). */

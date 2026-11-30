@@ -42,7 +42,7 @@ class AccessControlTest extends TestCase
 
     public function test_default_roles_are_seeded_with_expected_permissions(): void
     {
-        $this->assertEqualsCanonicalizing(['superadmin', 'admin', 'operator'], Role::pluck('name')->all());
+        $this->assertEqualsCanonicalizing(['superadmin', 'admin', 'operator', 'kolektif'], Role::pluck('name')->all());
         $this->assertCount(count(Permissions::all()), Role::findByName('superadmin')->permissions);
 
         $admin = Role::findByName('admin');

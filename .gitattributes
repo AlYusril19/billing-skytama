@@ -9,3 +9,9 @@
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore
+
+# APK petugas kolektif: ikut repo GitHub, tidak ikut paket deploy/arsip server (lihat docs/OPERATIONS.md).
+/mobile export-ignore
+/mobile/** export-ignore
+# Skrip Windows di proyek Android tetap CRLF.
+/mobile/**/*.bat text eol=crlf

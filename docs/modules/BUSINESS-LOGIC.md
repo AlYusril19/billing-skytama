@@ -1,0 +1,244 @@
+# Logika Bisnis per Modul
+
+Dokumen ini merangkum aturan bisnis **sebagaimana tertulis di kode** (diperiksa 29 Nov 2026). Setiap bagian menyebut service yang menjadi sumber kebenarannya. Kalau dokumen ini berbeda dengan kode, kode yang benar, dan dokumen ini harus diperbaiki.
+
+Modul yang sudah punya dokumen sendiri tidak diulang di sini:
+
+- Penagihan kolektif (petugas, penugasan, kwitansi, pengesahan, offline): [../COLLECTION.md](../COLLECTION.md)
+- Otorisasi pembayaran, transfer bank, verifikasi, rekonsiliasi: [../PAYMENTS.md](../PAYMENTS.md)
+- Landing page: [../LANDING.md](../LANDING.md)
+- Alasan desain: [../DECISIONS.md](../DECISIONS.md)
+
+Pengaturan bisnis yang bisa diubah admin ada di tabel `configurations` (menu Konfigurasi). Kunci yang disebut di bawah ditulis sebagai `config:nama_kunci`.
+
+---
+
+## 1. Customer dan layanan
+
+| Aturan | Sumber |
+|---|---|
+| Kode customer `CUS000001`, nomor layanan `SVC000001` (prefix **tetap** di kode; `config:service_prefix` ada di menu Konfigurasi tetapi tidak dipakai) | `app/Helpers/CodeGenerator`, `CustomerServiceService` |
+| Status customer: `prospect`, `active`, `inactive`. Hapus customer = **arsip** (soft delete); riwayat tagihan tetap ada | `Customer`, `CustomerService` (service) |
+| `nik`, `phone`, `npwp` unik, termasuk customer yang diarsipkan | migration unique + `Rules/UniqueCustomerContact` |
+| **1 customer = 1 layanan**. Ganti layanan dilakukan dengan ubah paket | `CustomerServiceService` |
+| Status layanan: `pending`, `active`, `suspended`, `terminated`. Setiap perubahan status tercatat di audit; riwayat "siapa suspend/putus/aktif" dibaca dari `audit_logs` | `ServiceStatusHistory` |
+| Termin bayar: `prepaid` (bayar di awal) atau `postpaid` (bayar di akhir, selalu dihitung per hari pemakaian) | `CustomerService::TERM_*` |
+| Import customer dari Excel memakai template `docs/template-import-customer.xlsx` | `CustomerImportService` |
+
+### Tagihan awal layanan baru (`FirstBillingService`)
+
+Berlaku bila prorata aktif. Kebijakan:
+
+- `prorate_only` (bawaan): tagihan prorata dari tanggal aktif sampai akhir siklus.
+- `prorate_next`: prorata ditambah tagihan periode berikutnya langsung dibuat.
+- `full_next`: hari sebelum siklus berikutnya tidak ditagih. **Disembunyikan di tampilan** atas permintaan pemilik (kode tetap ada, belum dihapus).
+
+Pembayaran awal opsional melunasi semua tagihan yang dibuat. Rinciannya disimpan di `first_billing_snapshot`.
+
+### Ubah paket (`PackageChangeService`)
+
+- Upgrade: berlaku di tanggal efektif; tagihan siklus berjalan dihitung ulang (harga lama sebelum tanggal efektif, harga baru sesudahnya).
+- Downgrade: dijadwalkan ke siklus berikutnya, tanpa refund. Diterapkan oleh `services:apply-package-changes` (00:30).
+- Harga sama: langsung berlaku.
+- Prorata nonaktif: upgrade juga dijadwalkan.
+- Profile PPPoE di router **tidak** diubah otomatis.
+
+---
+
+## 2. Periode dan generate tagihan (`BillingService`)
+
+1. Satu `billing_periods` per bulan. Periode `closed` tidak bisa digenerate.
+2. `generate()` mengunci periode (`lockForUpdate`) lalu membuat tagihan untuk layanan yang:
+   - berstatus `active`,
+   - customer-nya tidak diarsipkan,
+   - `billing_start_date` kosong atau ≤ akhir periode,
+   - belum punya tagihan di periode itu (termasuk yang sudah dihapus).
+
+   Karena itu generate **idempoten**: aman dijalankan ulang, dan layanan yang aktif belakangan ikut tertagih.
+3. Nomor invoice: `config:invoice_prefix` + `YY` + `MM` + 5 digit urut per periode, misalnya `INV261100001`.
+4. Jatuh tempo:
+   - `config:billing_mode = global`: tanggal tagih periode.
+   - `per_service`: `billing_day` layanan, dibatasi akhir bulan.
+   - Tagihan prorata tidak jatuh tempo sebelum layanan mulai.
+   - Tagihan `final` jatuh tempo hari itu.
+5. Setelah commit, generate menjalankan:
+   - snapshot target penagihan,
+   - pemotongan kompensasi yang menunggu dan pembayaran otomatis dari saldo deposit,
+   - antrian notifikasi.
+
+   Kegagalan notifikasi tidak membatalkan generate.
+6. Otomatis: `billing:generate-monthly` jalan setiap hari pukul 01:00. Generate hanya terjadi bila `config:auto_generate_enabled` aktif dan tanggal hari ini sudah mencapai `config:auto_generate_day` (1–28). Periode bulan berjalan dibuat otomatis bila belum ada. Opsi `--force` melewati kedua syarat itu (lihat `GenerateMonthlyBilling`).
+
+Tipe tagihan:
+
+- `regular`: siklus penuh.
+- `prorate`: aktivasi di tengah siklus.
+- `restore`: setelah suspend.
+- `final`: pemakaian terakhir untuk layanan bayar di akhir yang disuspend atau diputus.
+- `opening`: saldo awal dari pembukuan lama, nomor `MIG…` (lihat bagian 12).
+
+Status tagihan yang disimpan: `unpaid`, `paid`, `cancelled`.
+
+### Prorata (`BillingCycleService`)
+
+- Rumus: `harga × hari layanan ÷ hari siklus`, tanggal mulai dan akhir ikut dihitung, dibulatkan ke rupiah.
+- Aktif bila `config:prorate_enabled = 1`. Bayar di akhir selalu prorata.
+- Rincian perhitungan disimpan di `billings.prorate_snapshot`.
+
+### Perubahan status layanan (`ServiceBillingLifecycle`)
+
+| Kejadian | Bayar di awal (prepaid, hanya bila prorata aktif kecuali putus) | Bayar di akhir (postpaid) |
+|---|---|---|
+| Suspend tanggal S | Tagihan siklus S dipotong sampai S−1. Tagihan siklus sesudahnya jadi 0 hari (dibatalkan bila belum dibayar). Kelebihan bayar pindah ke saldo | Tagihan `final` (awal siklus s/d S−1) terbit, jatuh tempo hari itu |
+| Restore tanggal R | R s/d akhir siklus ditagih, ditambah periode yang terlewat selama suspend | Pemakaian R s/d akhir siklus ditagih di tanggal tagih berikutnya |
+| Putus tanggal T | Dipotong seperti suspend. Hari yang sudah dibayar tapi tak terpakai jadi saldo, lalu sisanya masuk antrian refund | Seperti suspend |
+
+Hitung ulang nominal dilakukan oleh `BillingAdjustmentService`: `total = langganan + instalasi + pajak − kompensasi`. Pembayaran lama tidak diubah. Kelebihannya dipindah ke saldo dengan satu baris `payments` **negatif** bermetode `deposit`, sehingga laporan yang menjumlah `payments` tetap konsisten.
+
+---
+
+## 3. Outstanding dan overdue (`Billing` model)
+
+- `outstandingAmount() = total_amount − jumlah payments`, minimal 0. Bernilai 0 bila status bukan `unpaid`.
+- Overdue **dihitung, tidak disimpan**: `status = unpaid` dan `due_date < hari ini` (`scopeOverdue`, `isOverdue`, `daysPastDue`).
+- Kandidat suspend: overdue lebih dari `config:suspend_after_days` hari (bawaan 15), dihitung di `BillingStatsService::suspensionCandidates`.
+- Review Suspend punya dua pilihan:
+  - beri toleransi (tanggal dan catatan),
+  - suspend, lewat MikroTik bila layanan sudah dipetakan (lihat bagian 9).
+
+---
+
+## 4. Invoice
+
+- Invoice admin: `GET /billings/{billing}/invoice` (`BillingController@invoice`).
+- Invoice portal pelanggan: `/portal/tagihan/{invoice}/invoice`.
+- Halaman bayar publik tanpa login: `/bayar/{invoice_number}`, memakai signed URL.
+- Kwitansi kolektif: `resources/views/collection/my/kwitansi.blade.php`. Setiap cetak ulang ditandai "CETAK ULANG ke-N" dan dicatat ke audit.
+
+---
+
+## 5. Pembayaran (`PaymentService`)
+
+- `record()`:
+  - mengunci tagihan;
+  - hanya tagihan `unpaid` yang bisa dibayar;
+  - nominal harus antara 1 dan sisa tagihan;
+  - tagihan menjadi `paid` (dengan `paid_at`) bila lunas;
+  - audit `payment.recorded` ditulis dalam transaksi yang sama.
+- `recordWithExcess()`: kelebihan bayar dipakai berurutan:
+  1. melunasi tagihan ini,
+  2. melunasi tagihan lain yang belum lunas, jatuh tempo terlama dulu, masing-masing dengan baris pembayaran sendiri,
+  3. sisanya menjadi deposit dengan sumber `overpayment`.
+- Info bank pengirim untuk metode transfer, verifikasi mutasi, dan kunci data setelah diverifikasi: lihat [PAYMENTS.md](../PAYMENTS.md).
+- Notifikasi bukti bayar diantrikan setelah commit.
+
+### Pembayaran online (`OnlinePaymentService`, Duitku)
+
+- Status **hanya** berubah dari callback yang lolos verifikasi signature dan nominal, atau dari cek status ke Duitku. Tidak ada jalur lain.
+- Jalur cadangan:
+  - `payments:sync-online` (30 menit, maks. 20 transaksi),
+  - `payments:reconcile-online` (03:15).
+- Isi saldo lewat online (`depositCheckout`) ditolak selama customer masih punya tunggakan.
+
+---
+
+## 6. Deposit / saldo (`DepositService`)
+
+- Deposit baru dari sumber `manual` dan `first_billing` **ditolak** selama customer punya tagihan belum lunas (`arrearsBlocker`). Uang dicatat sebagai pembayaran tagihan, dan kelebihannya otomatis menjadi deposit.
+- `allocate()`: saldo memotong tagihan. Customer dan tagihan dikunci, lalu dicatat sebagai `payments` metode `deposit` dan `deposit_allocations`.
+- Alokasi otomatis berjalan saat generate dan saat tagihan baru terbit (`autoAllocate`, `allocateCustomer`).
+- Refund deposit (`refund`) adalah kas keluar.
+
+Catatan: deposit yang diterima lewat transfer belum menyimpan bank pengirim, berbeda dengan pembayaran tagihan.
+
+---
+
+## 7. Kompensasi (`CompensationService`)
+
+- Downtime: `harga × menit gangguan ÷ menit siklus`. Gangguan yang melewati pergantian siklus dipecah per siklus.
+- Persentase: `harga × persen`, maksimal satu per layanan per periode.
+- Downtime yang tumpang tindih ditolak.
+- Hanya kompensasi yang **disetujui** yang memotong tagihan. Urutannya:
+  1. tagihan siklus itu bila belum lunas,
+  2. sisanya ke tagihan berikutnya.
+
+  Kompensasi tidak dijadikan deposit, supaya tidak terhitung sebagai uang terkumpul.
+- Kompensasi yang sudah disetujui hanya bisa dibatalkan dengan alasan, dan hanya selama potongannya belum dipakai di tagihan yang sudah lunas.
+
+---
+
+## 8. Target penagihan (`CollectionTargetService`)
+
+Untuk periode M:
+
+- **Basis target** = total tagihan periode M yang tidak dibatalkan (setelah prorata dan kompensasi) dikurangi bagian yang dibayar dari deposit. Tunggakan lama tidak menambah target.
+- **Pencapaian** dijumlahkan dari:
+  - pembayaran non-deposit atas tagihan (periode mana pun) yang **lunas** di bulan M,
+  - deposit tunai/transfer/online yang diterima di bulan M,
+  - dikurangi refund deposit di bulan M.
+
+  Tagihan yang baru dibayar sebagian belum dihitung. Pencapaian bisa melebihi 100%.
+- Target 1 dan Target 2 diambil dari `config:collection_target_1` dan `_2` (bawaan 95% dan 100%), lalu di-snapshot per periode saat generate.
+- Target per **petugas kolektif** dihitung terpisah: lihat [COLLECTION.md](../COLLECTION.md) bagian 6.
+
+---
+
+## 9. Suspend dan restore jaringan (`Network/*`)
+
+- Layanan yang sudah dipetakan PPPoE diproses lewat `NetworkActionService::request()`, lalu job `ExecuteNetworkAction` di antrian `network`, lalu RouterOS API. Status Billing baru berubah **setelah profil di router terverifikasi**.
+- Layanan tanpa pemetaan: status diubah langsung di Billing. Ini ditolak bila `NETWORK_REQUIRE_MAPPING=true`.
+- Cara isolir diatur per router di kolom `network_routers.isolation_profile`: bila diisi, secret dipindah ke profil itu (router produksi memakai `expired`); bila kosong, secret di-*disable*.
+- Retry: `network:process-actions` jalan setiap menit. Kesehatan dan sinkronisasi router: `network:health` (5 menit) dan `network:sync` (15 menit).
+
+---
+
+## 10. Verifikasi dan rekonsiliasi
+
+| Jenis | Arti | Tempat |
+|---|---|---|
+| Verifikasi pembayaran | Petugas menandai bahwa pembayaran transfer cocok dengan mutasi bank | [PAYMENTS.md](../PAYMENTS.md) bagian 5 |
+| Pengesahan kwitansi kolektif | Uang yang diterima petugas baru menjadi `payments` setelah disahkan admin/operator | [COLLECTION.md](../COLLECTION.md) bagian 5 |
+| Rekonsiliasi online | Transaksi Duitku yang callback-nya hilang atau terbayar tanpa catatan pembayaran | `payments:reconcile-online` |
+| Konflik sinkronisasi offline | Item dari aplikasi kolektif yang ditolak server masuk daftar pemeriksaan | [COLLECTION.md](../COLLECTION.md) bagian 10 |
+
+---
+
+## 11. Notifikasi (`Notification/*`)
+
+- Pesan tidak dikirim langsung. Pesan ditulis ke `notification_logs` dengan status `pending`.
+- `notifications:dispatch` mengirimnya setiap menit antara 07:00 dan 21:00 lewat driver `log`, `fonnte` (WhatsApp), atau `telegram`.
+- Pengingat dibuat pukul 08:00 sesuai `config:notify_due_reminder_days` dan `config:notify_overdue_days`.
+- Template pesan diatur di `config:template_*`. Saklar global: `config:notification_whatsapp_enabled` dan `config:notification_telegram_enabled`.
+
+---
+
+## 12. Saldo awal / migrasi piutang (`OpeningBalanceService`)
+
+Dipakai sekali (atau beberapa batch) saat cut-over dari pembukuan lama. Rinciannya ada di [OPENING-BALANCE.md](OPENING-BALANCE.md).
+
+- **Tunggakan lama** disimpan sebagai tagihan `opening` di periode bulan asalnya. Nominalnya adalah **sisa** yang belum dibayar. Nominal asli dan bagian yang sudah dibayar disimpan di `prorate_snapshot` lalu ditampilkan di invoice. Tidak ada baris `payments` yang dibuat.
+- **Bayar di muka** disimpan sebagai deposit sumber `opening` dengan `is_cash = false` dan tanggal terima sehari sebelum cut-over. Deposit ini otomatis memotong tagihan pertama hasil generate.
+- Tagihan `opening` **tidak pernah dihitung ulang**: dilewati oleh suspend/restore, kompensasi, dan ubah paket. `BillingAdjustmentService` menolaknya.
+- Selain itu tagihan `opening` diperlakukan sama seperti tagihan biasa:
+  - outstanding dan overdue (jatuh tempo asli),
+  - Review Suspend,
+  - penagihan kolektif,
+  - pembayaran manual, Duitku, portal,
+  - target (pelunasannya dihitung sebagai pencapaian tunggakan di bulan lunas).
+- Tidak ada notifikasi saat posting. Audit: `opening_balance.posted` dan `opening_balance.reverted`, satu event per batch.
+
+## 13. Rekap Bayar Tahunan (`PaymentMatrixService`, `PaymentMatrixExport`)
+
+- Satu baris per **layanan**: layanan aktif/suspend, ditambah layanan lain yang punya tagihan di tahun itu. Diurutkan per desa (`customers.village`) lalu nama.
+- Kolom bulan memakai **bulan periode tagihan**. Beberapa tagihan dalam satu bulan (mis. prorata + reguler) dijumlah. Kolom ditampilkan sampai bulan berjalan, atau sampai periode terjauh yang sudah dibuat.
+- Status sel dihitung dari tagihan yang tidak dibatalkan:
+  - `paid`: lunas, ada uang masuk (metode selain `deposit`).
+  - `deposit`: lunas seluruhnya dari deposit → tampil "lunas".
+  - `compensated`: lunas tanpa uang, karena kompensasi.
+  - `partial`: masih `unpaid` tetapi sudah ada pembayaran.
+  - `unpaid`: belum dibayar sama sekali (kosong); `overdue` bila lewat jatuh tempo.
+  - `none`: belum ada tagihan. `cancelled`: semua tagihannya dibatalkan.
+- Tanda tambahan: `comp > 0` (ada `compensation_applications`) dan `+dep` (lunas sebagian dari deposit).
+- Nominal ditampilkan dalam ribuan. Excel memakai angka (bisa dijumlah) kecuali sel bertanda.
+- Akses: `reports.view` / `collection.view` / `collection.report` melihat semua. User yang hanya punya `collection.tasks` (petugas) dibatasi ke layanan dengan penugasan aktif atas namanya di periode tahun itu, dan tidak mendapat tautan ke tagihan bila tidak punya `billings.view`.
+- Hanya membaca; tidak mengubah data.

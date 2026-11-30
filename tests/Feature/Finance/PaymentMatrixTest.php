@@ -1,0 +1,167 @@
+<?php
+
+namespace Tests\Feature\Finance;
+
+use App\Models\Billing;
+use App\Models\CollectionAssignment;
+use App\Models\User;
+use App\Services\Billing\BillingService;
+use App\Services\Billing\PaymentMatrixService;
+use App\Services\Compensation\CompensationService;
+use App\Services\Deposit\DepositService;
+use App\Services\Payment\PaymentService;
+use App\Support\Permissions;
+use OpenSpout\Reader\XLSX\Reader;
+
+/**
+ * Rekap Bayar Tahunan (pelanggan × bulan).
+ */
+class PaymentMatrixTest extends FinanceTestCase
+{
+    private function bill($service, $period): Billing
+    {
+        return Billing::where('customer_service_id', $service->id)->where('billing_period_id', $period->id)->sole();
+    }
+
+    /** Skenario: lunas tunai, sebagian, dari deposit, belum bayar (lewat jatuh tempo). */
+    private function scenario(): array
+    {
+        $this->travelTo('2026-10-01');
+        $ica = $this->activeService('2026-06-01', customer: $this->makeCustomer(['name' => 'Ica', 'village' => 'Kalikatir']));
+        $rukanah = $this->activeService('2026-06-01', customer: $this->makeCustomer(['name' => 'Rukanah', 'village' => 'Kalikatir']));
+        $sania = $this->activeService('2026-06-01', customer: $this->makeCustomer(['name' => 'Sania', 'village' => 'Sumbersari']));
+
+        $oct = $this->period(2026, 10);
+        app(BillingService::class)->generate($oct);
+        app(PaymentService::class)->record($this->bill($ica, $oct), ['amount' => 150000, 'payment_date' => '2026-10-05', 'payment_method' => 'cash']);
+        app(PaymentService::class)->record($this->bill($rukanah, $oct), ['amount' => 50000, 'payment_date' => '2026-10-06', 'payment_method' => 'cash']);
+        app(PaymentService::class)->record($this->bill($sania, $oct), ['amount' => 150000, 'payment_date' => '2026-10-06', 'payment_method' => 'cash']);
+        // Sania bayar di muka untuk November.
+        app(DepositService::class)->record($sania->customer, ['amount' => 150000, 'received_date' => '2026-10-20', 'payment_method' => 'cash']);
+
+        $this->travelTo('2026-11-01');
+        $nov = $this->period(2026, 11);
+        app(BillingService::class)->generate($nov); // Sania lunas dari deposit
+
+        $this->travelTo('2026-11-30 10:00');
+
+        return compact('ica', 'rukanah', 'sania', 'oct', 'nov');
+    }
+
+    public function test_cells_show_paid_amount_partial_deposit_and_unpaid(): void
+    {
+        ['ica' => $ica, 'rukanah' => $rukanah, 'sania' => $sania] = $this->scenario();
+
+        $matrix = app(PaymentMatrixService::class)->build(2026);
+        $this->assertSame(range(1, 11), $matrix['months']);
+        $rows = $matrix['rows']->keyBy(fn ($r) => $r['service']->id);
+
+        $this->assertSame('none', $rows[$ica->id]['cells'][9]['state']);
+        $this->assertSame('paid', $rows[$ica->id]['cells'][10]['state']);
+        $this->assertEquals(150000, $rows[$ica->id]['cells'][10]['cash']);
+        $this->assertSame('unpaid', $rows[$ica->id]['cells'][11]['state']);
+
+        $this->assertSame('partial', $rows[$rukanah->id]['cells'][10]['state']);
+        $this->assertEquals(100000, $rows[$rukanah->id]['cells'][10]['outstanding']);
+        $this->assertEquals(250000, $rows[$rukanah->id]['outstanding']);
+        $this->assertSame(2, $rows[$rukanah->id]['arrears_months']);
+
+        $this->assertSame('deposit', $rows[$sania->id]['cells'][11]['state']);
+        $this->assertSame(0, $rows[$sania->id]['arrears_months']);
+
+        // Diurutkan per desa lalu nama.
+        $this->assertSame(['Ica', 'Rukanah', 'Sania'], $matrix['rows']->map(fn ($r) => $r['customer']->name)->all());
+        $this->assertEquals(350000, $matrix['totals'][10]['received']);
+        $this->assertSame(2, $matrix['totals'][11]['unpaid_count']);
+    }
+
+    public function test_compensation_is_marked(): void
+    {
+        ['ica' => $ica, 'nov' => $nov] = $this->scenario();
+
+        // Gangguan 2 hari → kompensasi Rp10.000 memotong tagihan November, sisanya dibayar.
+        [$compensation] = app(CompensationService::class)->create($ica, [
+            'method' => 'downtime', 'downtime_start' => '2026-11-10 08:00', 'downtime_end' => '2026-11-12 08:00', 'reason' => 'Gangguan FO',
+        ]);
+        app(CompensationService::class)->approve($compensation);
+        $billing = $this->bill($ica, $nov);
+        app(PaymentService::class)->record($billing, ['amount' => (float) $billing->total_amount, 'payment_date' => '2026-11-30', 'payment_method' => 'cash']);
+
+        $cell = app(PaymentMatrixService::class)->build(2026)['rows']->first(fn ($r) => $r['service']->id === $ica->id)['cells'][11];
+        $this->assertSame('paid', $cell['state']);
+        $this->assertGreaterThan(0, $cell['comp']);
+
+        $this->get(route('billings.payment-matrix', ['search' => 'Ica']))->assertOk()
+            ->assertSee('pm-has-comp', false)
+            ->assertSee('<small class="pm-comp">komp</small>', false);
+    }
+
+    public function test_page_filters_by_village_package_and_arrears(): void
+    {
+        ['sania' => $sania, 'rukanah' => $rukanah] = $this->scenario();
+
+        $this->get(route('billings.payment-matrix'))->assertOk()
+            ->assertSee('Rekap Bayar Tahunan')
+            ->assertSee('Kalikatir')->assertSee('Sumbersari')
+            ->assertSee('lunas')
+            ->assertSee('sisa 100', false);
+
+        $this->get(route('billings.payment-matrix', ['village' => 'Sumbersari']))->assertOk()
+            ->assertSee('Sania')->assertDontSee('Rukanah');
+
+        $this->get(route('billings.payment-matrix', ['package_id' => $rukanah->service_package_id]))->assertOk()
+            ->assertSee('Rukanah')->assertDontSee('Sania');
+
+        $this->get(route('billings.payment-matrix', ['status' => 'arrears']))->assertOk()
+            ->assertSee('Rukanah')->assertSee('Ica')->assertDontSee('>Sania', false);
+
+        $this->assertNotNull($sania);
+    }
+
+    public function test_collector_only_sees_assigned_customers(): void
+    {
+        ['ica' => $ica, 'nov' => $nov] = $this->scenario();
+        $collector = User::factory()->withBillingRole(Permissions::COLLECTOR)->create();
+        CollectionAssignment::create([
+            'billing_period_id' => $nov->id, 'customer_id' => $ica->customer_id, 'customer_service_id' => $ica->id,
+            'collector_user_id' => $collector->id, 'source' => 'manual', 'assigned_at' => now(), 'assigned_by' => $this->user->id,
+        ]);
+
+        $this->actingAs($collector)->get(route('billings.payment-matrix'))->assertOk()
+            ->assertSee('Ica')->assertDontSee('Rukanah')->assertDontSee('Sania')
+            ->assertDontSee(route('billings.show', $this->bill($ica, $nov)), false); // tanpa billings.view: tanpa tautan
+
+        $outsider = User::factory()->withBillingRole(Permissions::OPERATOR)->create();
+        $outsider->syncRoles([]);
+        $this->actingAs($outsider)->get(route('billings.payment-matrix'))->assertForbidden();
+    }
+
+    public function test_excel_export_matches_manual_format(): void
+    {
+        $this->scenario();
+
+        $response = $this->get(route('billings.payment-matrix.export', ['year' => 2026]))->assertOk();
+        $this->assertStringContainsString('rekap-bayar-2026.xlsx', $response->headers->get('content-disposition'));
+
+        $reader = new Reader;
+        $reader->open($response->getFile()->getPathname());
+        $rows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $rows[] = $row->toArray();
+            }
+            break;
+        }
+        $reader->close();
+
+        $this->assertSame(['NO', 'ALAMAT', 'NAMA', 'Jan'], array_slice($rows[2], 0, 4));
+        $this->assertSame(['Nov', 'Paket', 'Nominal', 'Sisa'], array_slice($rows[2], 13, 4));
+        $ica = $rows[3];
+        $this->assertSame([1, 'Kalikatir', 'Ica'], array_slice($ica, 0, 3));
+        $this->assertSame(150, $ica[12]);   // Okt: 150 ribu
+        $this->assertSame('', $ica[13]);    // Nov: kosong = belum lunas
+        $this->assertSame(150, $ica[15]);   // Nominal
+        $this->assertSame('50 (sisa 100)', $rows[4][12]);
+        $this->assertSame('lunas', $rows[5][13]);
+    }
+}

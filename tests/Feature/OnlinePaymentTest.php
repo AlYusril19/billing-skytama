@@ -4,13 +4,17 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\Billing;
+use App\Models\CustomerDeposit;
 use App\Models\OnlinePayment;
 use App\Models\User;
 use App\Services\Billing\BillingService;
+use App\Services\BillingPeriod\BillingPeriodService;
+use App\Services\Notification\BillingNotifier;
 use App\Services\Payment\PaymentService;
+use App\Services\PaymentGateway\OnlinePaymentService;
 use Database\Seeders\ConfigurationSeeder;
-use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
 use Spatie\Permission\Models\Role;
@@ -232,6 +236,111 @@ class OnlinePaymentTest extends TestCase
         $this->assertStringContainsString('sudah lunas', $online->review_note);
         $this->assertNull($online->payment_id);
         $this->assertSame(1, $this->billing->payments()->count());
+
+        // Uangnya tidak hilang: menjadi saldo deposit layanan (sekali saja walau callback diulang).
+        $deposit = CustomerDeposit::sole();
+        $this->assertSame('online', $deposit->source);
+        $this->assertEquals(150000, $deposit->amount);
+        $this->assertSame($this->billing->customer_service_id, $deposit->customer_service_id);
+        $this->assertStringContainsString($deposit->deposit_number, $online->review_note);
+        $this->sendCallback($online)->assertOk();
+        $this->assertSame(1, CustomerDeposit::count());
+    }
+
+    public function test_deposit_topup_link_becomes_customer_balance_once(): void
+    {
+        $this->fakeDuitku();
+        $this->actingAs($this->admin);
+        $service = $this->billing->customerService;
+
+        // Masih ada tunggakan → link isi saldo ditolak.
+        $this->post(route('customers.deposit-topup', $this->billing->customer_id), ['amount' => 300000])
+            ->assertSessionHas('error', fn ($message) => str_contains($message, 'tagihan belum lunas'));
+        $this->assertSame(0, OnlinePayment::count());
+
+        app(PaymentService::class)->record($this->billing, [
+            'amount' => 150000, 'payment_date' => today()->toDateString(), 'payment_method' => 'cash',
+        ], $this->admin->id);
+
+        $this->post(route('customers.deposit-topup', $this->billing->customer_id), [
+            'amount' => 300000, 'customer_service_id' => $service->id,
+        ])->assertRedirect()->assertSessionHas('topup_url');
+
+        $online = OnlinePayment::latest('id')->firstOrFail();
+        $this->assertSame(OnlinePayment::PURPOSE_DEPOSIT, $online->purpose);
+        $this->assertNull($online->billing_id);
+        $this->assertSame($service->id, $online->customer_service_id);
+        $this->assertStringStartsWith('DEP-', $online->merchant_order_id);
+
+        $this->sendCallback($online)->assertOk();
+        $this->sendCallback($online)->assertOk(); // callback ulang tidak menggandakan saldo
+
+        $online->refresh();
+        $this->assertSame(OnlinePayment::STATUS_PAID, $online->status);
+        $this->assertFalse($online->needs_review);
+        $deposit = CustomerDeposit::sole();
+        $this->assertSame('online', $deposit->source);
+        $this->assertTrue($deposit->is_cash);
+        $this->assertEquals(300000, $deposit->amount);
+        $this->assertSame($online->id, $deposit->online_payment_id);
+        $this->assertSame($service->id, $deposit->customer_service_id);
+        $this->assertSame(1, $this->billing->payments()->count(), 'isi saldo bukan pembayaran tagihan');
+
+        $this->get(URL::signedRoute('pay.topup.return', ['order' => $online->merchant_order_id]).'&merchantOrderId='.$online->merchant_order_id.'&resultCode=00')
+            ->assertOk()->assertSee('Isi saldo berhasil');
+        $this->get(route('pay.topup.return', ['order' => $online->merchant_order_id]))->assertForbidden();
+        $this->get(route('online-payments.index'))->assertOk()->assertSee('Isi saldo')->assertSee($deposit->deposit_number);
+        $this->get(route('customers.deposits', $this->billing->customer_id))->assertOk()->assertSee('Isi Saldo lewat Duitku');
+        $this->get(route('payments.report', ['start_date' => today()->toDateString(), 'end_date' => today()->toDateString()]))
+            ->assertViewHas('cash', fn ($cash) => $cash['deposit_received'] == 300000);
+    }
+
+    public function test_deposit_topup_via_api_and_permission(): void
+    {
+        $this->fakeDuitku();
+        config(['services.billing_api.key' => 'k', 'services.billing_api.permissions' => 'deposits.create,payments.online']);
+
+        $this->withHeaders(['X-API-Key' => 'k'])->postJson(route('api.v1.customers.deposit-topup', $this->billing->customer_id), ['amount' => 50000])
+            ->assertUnprocessable(); // tunggakan
+        app(PaymentService::class)->record($this->billing, [
+            'amount' => 150000, 'payment_date' => today()->toDateString(), 'payment_method' => 'cash',
+        ], $this->admin->id);
+
+        $this->withHeaders(['X-API-Key' => 'k'])->postJson(route('api.v1.customers.deposit-topup', $this->billing->customer_id), ['amount' => 50000])
+            ->assertCreated()
+            ->assertJsonPath('data.purpose', 'deposit')
+            ->assertJsonPath('data.billing_id', null);
+
+        $this->withHeaders(['X-API-Key' => 'k'])->postJson(route('api.v1.customers.deposit-topup', $this->billing->customer_id), ['amount' => 5000])
+            ->assertUnprocessable();
+
+        config(['services.billing_api.permissions' => 'deposits.create']);
+        $this->withHeaders(['X-API-Key' => 'k'])->postJson(route('api.v1.customers.deposit-topup', $this->billing->customer_id), ['amount' => 50000])
+            ->assertForbidden();
+    }
+
+    public function test_topup_paid_after_new_arrears_appear_settles_those_arrears(): void
+    {
+        $this->fakeDuitku();
+        app(PaymentService::class)->record($this->billing, [
+            'amount' => 150000, 'payment_date' => today()->toDateString(), 'payment_method' => 'cash',
+        ], $this->admin->id);
+        $online = app(OnlinePaymentService::class)
+            ->depositCheckout($this->billing->customer, 150000, null, $this->admin->id);
+
+        // Tagihan baru terbit sebelum pelanggan membayar link isi saldo.
+        $december = app(BillingPeriodService::class)->findOrCreateFor(now()->addMonthNoOverflow());
+        app(BillingService::class)->generate($december, $this->admin->id);
+        $newBilling = Billing::latest('id')->firstOrFail();
+        $this->assertSame(Billing::STATUS_UNPAID, $newBilling->status);
+
+        $this->sendCallback($online)->assertOk();
+
+        $this->assertSame(Billing::STATUS_PAID, $newBilling->fresh()->status, 'uang tidak ditolak: langsung melunasi tunggakan');
+        // Dibayar sebagai pembayaran Duitku biasa (bukti bayar di tagihan itu), bukan lewat deposit.
+        $this->assertSame('duitku', $newBilling->payments()->sole()->payment_method);
+        $this->assertSame(0, CustomerDeposit::count());
+        $this->assertTrue($online->fresh()->needs_review);
     }
 
     public function test_return_page_confirms_status_with_duitku(): void
@@ -314,10 +423,10 @@ class OnlinePaymentTest extends TestCase
             ->assertJsonPath('data.amount', 150000)
             ->assertJsonPath('data.url', fn ($url) => str_contains($url, '/bayar/'.$this->billing->invoice_number) && str_contains($url, 'signature='));
 
-        $vars = app(\App\Services\Notification\BillingNotifier::class)->billingVars($this->billing->fresh());
+        $vars = app(BillingNotifier::class)->billingVars($this->billing->fresh());
         $this->assertStringContainsString('/bayar/'.$this->billing->invoice_number, $vars['{link_bayar}']);
 
         config(['services.duitku.enabled' => false]);
-        $this->assertSame('', app(\App\Services\Notification\BillingNotifier::class)->billingVars($this->billing->fresh())['{link_bayar}']);
+        $this->assertSame('', app(BillingNotifier::class)->billingVars($this->billing->fresh())['{link_bayar}']);
     }
 }

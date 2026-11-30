@@ -36,6 +36,12 @@ return [
     ],
 
     // start konfig by develop
+    // Penagihan kolektif offline (PWA / APK petugas).
+    'collection' => [
+        // Bila tidak sinkron lebih lama dari ini, app menolak input baru sampai sinkron.
+        'offline_max_hours' => (int) env('COLLECTION_OFFLINE_MAX_HOURS', 24),
+    ],
+
     'gudang' => [
         'url' => env('APP_URL_API'),
         // Alamat Gudang yang bisa dibuka browser user (untuk foto profil dari storage Gudang).
@@ -89,6 +95,25 @@ return [
             'sandbox' => ['182.23.85.11', '182.23.85.12', '103.177.101.187', '103.177.101.188'],
         ],
         'timeout' => (int) env('DUITKU_TIMEOUT', 15),
+    ],
+
+    /*
+    | Phase 11 — MikroTik / PPPoE. Kredensial router disimpan per router di
+    | database (terenkripsi APP_KEY), bukan di .env.
+    */
+    'routeros' => [
+        // Verifikasi sertifikat API-SSL. Router MikroTik umumnya self-signed → false; aman bila lewat VPN.
+        'verify_tls' => (bool) env('ROUTEROS_VERIFY_TLS', false),
+        // Nama antrian job tindakan jaringan.
+        'queue' => env('NETWORK_QUEUE', 'network'),
+        // true = scheduler ikut menjalankan worker antrian tiap menit (XAMPP / tanpa supervisor).
+        'scheduler_worker' => (bool) env('NETWORK_SCHEDULER_WORKER', true),
+        // Percobaan maksimum bila router tidak dapat dihubungi.
+        'max_attempts' => (int) env('NETWORK_MAX_ATTEMPTS', 3),
+        // Router dianggap mati & admin diberi tahu setelah tidak terlihat selama (menit).
+        'offline_alert_minutes' => (int) env('NETWORK_OFFLINE_ALERT_MINUTES', 10),
+        // Suspend layanan yang BELUM dipetakan: true = ditolak, false = hanya status Billing (perilaku lama).
+        'require_mapping' => (bool) env('NETWORK_REQUIRE_MAPPING', false),
     ],
 
     'billing_api' => [

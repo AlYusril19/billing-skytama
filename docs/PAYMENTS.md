@@ -1,0 +1,139 @@
+# Pembayaran, Otorisasi & Rekonsiliasi Bank
+
+Revisi 2026-11-28. Dokumen ini menjelaskan pemisahan PIC kolektif dan administrator, permission pembayaran, info transfer bank, verifikasi, dan laporan rekonsiliasi.
+
+## 1. Keputusan
+
+| Topik | Keputusan user |
+|---|---|
+| Arti verifikasi (`payments.verify`) | Tanda bahwa pembayaran sudah dicek dengan mutasi atau bukti bank. **Tidak mengubah status tagihan.** Pembayaran yang dicatat admin/kasir tetap langsung berlaku tanpa persetujuan. |
+| Nomor referensi transfer | **Opsional.** Bank asal wajib. Transfer tanpa referensi dihitung terpisah di rekap. |
+| Role Finance | Tidak dibuat sebagai role sistem. Buat lewat **paket "Finance"** di halaman Role. |
+| Role admin bawaan | Tetap lengkap: Admin Penagihan + Kasir + Finance, **tanpa** permission petugas kolektif. |
+
+## 2. PIC kolektif vs administrator
+
+- **PIC kolektif** adalah user yang ditunjuk di menu Petugas & Tim (`collection_collectors` aktif). Hanya PIC yang melihat menu dan halaman **Tugas Saya** (web) serta endpoint `api/v1/collection/my/*`.
+  - Memiliki permission `collection.tasks` saja tidak cukup. Superadmin lolos semua permission lewat Gate, tetapi tetap tidak dianggap PIC.
+- **Admin, Finance, dan Superadmin** tidak otomatis menjadi PIC.
+  - User yang punya hak pembayaran atau pengesahan (`payments.create`, `collection.approve-payment`, `payments.verify`, `payments.manage`, `payments.reconcile`) **ditolak** saat ditunjuk sebagai petugas.
+  - Mereka mengelola penugasan, mencatat, memverifikasi, dan mengesahkan pembayaran **tanpa perlu** penugasan pelanggan.
+- Pembayaran yang dicatat admin/kasir **tidak** dihitung sebagai hasil PIC, karena hanya setoran petugas yang disahkan yang dihitung (aturan atribusi tetap). Di laporan kolektif, pembayaran itu tampil sebagai "dibayar lewat jalur lain".
+
+## 3. Permission
+
+| Grup | Permission | Fungsi |
+|---|---|---|
+| **Petugas Kolektif (tugas sendiri)** | `collection.tasks` | Tugas Saya: daftar tugas, riwayat, pencapaian sendiri |
+| | `collection.visit` | Catat kunjungan & janji bayar |
+| | `collection.receive-payment` | Catat setoran (menunggu pengesahan) |
+| **Administrasi Penagihan Kolektif** | `collection.view` | Monitoring semua penugasan |
+| | `collection.assign` / `collection.reassign` | Tugaskan / pindahkan pelanggan, PIC desa |
+| | `collection.collectors` | Petugas & tim |
+| | `collection.report` / `collection.target-manage` | Laporan & target kolektif |
+| **Pembayaran & Pengesahan** | `payments.view` | Daftar & laporan seluruh pembayaran |
+| | `payments.create` | Catat pembayaran langsung |
+| | `payments.online` | Duitku |
+| | `collection.approve-payment` | Sahkan / tolak setoran petugas |
+| | `payments.verify` | Verifikasi (cocok mutasi), batalkan verifikasi dengan alasan |
+| | `payments.manage` | Ubah info pembayaran (metode, bank, referensi, rekening, catatan). **Nominal, tanggal bayar, dan tagihan tidak bisa diubah.** |
+| | `payments.reconcile` | Rekonsiliasi: verifikasi massal dari laporan |
+
+Laporan Pembayaran bisa dibuka dengan `payments.view` **atau** `reports.view` (yang lama).
+
+### Aturan relasi
+
+Aturan ini ada di `App\Support\Permissions`, dicek di server oleh `AccessControlService` dan dibantu otomatis di form role.
+
+- **`REQUIRES`** (ketergantungan):
+  - `collection.visit` dan `collection.receive-payment` butuh `collection.tasks`.
+  - `collection.assign`, `collection.reassign`, dan `collection.collectors` butuh `collection.view`.
+  - `collection.target-manage` butuh `collection.report`.
+  - `payments.verify` dan `payments.manage` butuh `payments.view`.
+  - `payments.reconcile` butuh `payments.view` dan `payments.verify`.
+  - `collection.approve-payment` butuh `payments.view`.
+- **Larangan kombinasi:** `FIELD_COLLECTOR` (permission petugas) tidak boleh digabung dengan `PAYMENT_AUTHORITY` (hak pembayaran langsung atau pengesahan). Larangan ini berlaku dalam satu role **dan** untuk gabungan role milik satu user (halaman Akses User).
+- **Paket (`PACKAGES`):** Petugas Kolektif, Admin Penagihan, Kasir / Pencatat Pembayaran, Finance (Verifikasi & Rekonsiliasi), dan Pengesah Setoran Kolektif.
+- **Cara kerja form role:**
+  - Bagian atas menampilkan **paket** yang bisa digabung.
+  - Tombol "Atur manual (lanjutan)" membuka semua checkbox.
+  - Mencentang sebuah permission otomatis mencentang permission yang dibutuhkannya. Melepasnya otomatis melepas permission yang bergantung padanya.
+  - Permission atau paket yang bertentangan dinonaktifkan dan diberi keterangan merah.
+
+Role bawaan:
+
+- **superadmin:** semua.
+- **admin:** semua kecuali permission petugas.
+- **operator:** catat pembayaran, sahkan setoran, `payments.view`.
+- **kolektif:** 3 permission petugas.
+
+## 4. Info transfer bank
+
+- **Kolom baru di `payments`** (semua nullable, sehingga data lama tetap utuh):
+  - `sender_bank`: kode bank, atau `OTHER`.
+  - `sender_bank_name`: nama bank bila `OTHER`.
+  - `sender_account_number`, `sender_account_name`.
+  - `transfer_date`.
+  - `verified_at`, `verified_by`, `verification_note`.
+- **Daftar bank:** satu sumber di `App\Support\Banks`, urut abjad, dengan "Lainnya" di akhir. Menambah bank cukup di sana.
+- **Validasi** (`PaymentService::bankRules()`):
+  - Bila metode = **Transfer Bank**: bank asal **wajib**, nama bank wajib bila "Lainnya", dan isian lain opsional.
+  - Metode lain tidak diwajibkan, dan isian bank yang terkirim diabaikan (tidak disimpan).
+- **Form:** isian bank (`payments/_bank-fields`) hanya muncul saat metode Transfer dipilih. Dipakai di form Catat Pembayaran, Ubah Info Pembayaran, dan laporan cepat petugas kolektif.
+- **Kelebihan bayar:** bila pembayaran melunasi tagihan lain, baris pembayaran tambahan ikut membawa info bank.
+- **Setoran kolektif via transfer:** bank asal wajib. Saat disahkan, info bank diteruskan ke Payment (lewat `PaymentService::record()` yang sama). Kwitansi menampilkan bank asal.
+- **Tempat tampil:** detail tagihan (riwayat pembayaran), laporan pembayaran, dan API (`bank`, `verification` di `PaymentResource`).
+
+## 5. Laporan Pembayaran & rekonsiliasi (`/payments/report`)
+
+- **Filter:**
+  - Rentang tanggal, metode, status verifikasi, nomor referensi, dan periode.
+  - Pencarian (invoice, pelanggan, nomor layanan, referensi).
+  - **Deretan bank** (abjad, dengan jumlah transaksi). Memilih bank otomatis membatasi ke transfer, dan bisa digabung dengan filter lain. Baris ini bisa digeser ke samping di HP.
+- **Tabel kolom:**
+  - Tanggal (+ tanggal transfer bila beda), invoice, pelanggan & nomor layanan.
+  - Metode & bank (+ rekening pengirim), referensi, nominal.
+  - Status verifikasi (siapa & kapan), pencatat, aksi.
+  - Pagination mempertahankan filter.
+- **Rekap Transfer Bank** (mengikuti filter):
+  - Jumlah dan nominal transfer, per bank.
+  - Sudah dan belum diverifikasi.
+  - Jumlah transfer tanpa referensi.
+- **Aksi:**
+  - Verifikasi per baris (`payments.verify`).
+  - Verifikasi massal untuk pembayaran yang dicentang (`payments.reconcile`).
+  - Ubah info (`payments.manage`).
+- Filter hanya membaca data, tidak mengubah apa pun.
+- **API:**
+  - `GET /api/v1/payments`: filter sama, plus `meta_summary` (per metode, bank, rekap transfer).
+  - `POST /api/v1/payments/{id}/verify`: `verified=false` untuk membatalkan, dengan catatan wajib.
+  - `PUT /api/v1/payments/{id}`: ubah info.
+
+## 6. Audit trail
+
+| Event | Isi |
+|---|---|
+| `payment.recorded` | Pencatat, metode, referensi, bank asal, tanggal transfer, nominal, status tagihan |
+| `payment.verified` / `payment.unverified` | Pemverifikasi, waktu, catatan / alasan |
+| `payment.updated` | Nilai lama → baru untuk info yang berubah. `verification_reset` bila verifikasi dibatalkan karena perubahan. |
+| `payment.reconciled` | Rekonsiliasi massal: daftar ID, jumlah yang diverifikasi, catatan |
+| `role.created` / `role.updated` | Permission ditambah / dikurangi |
+
+Riwayat tidak dihapus. Mengubah info pembayaran yang sudah diverifikasi **membatalkan verifikasinya**, sehingga harus dicek ulang.
+
+## 7. Test
+
+`tests/Feature/PaymentAuthorizationTest.php` (11 test) mencakup:
+
+- **Aturan role:** kombinasi terlarang, ketergantungan, paket, dan gabungan role user.
+- **Akses tanpa jadi PIC:**
+  - Superadmin dan admin tidak melihat Tugas Saya, tetapi tetap bisa memonitor.
+  - Finance (paket) bisa rekonsiliasi tanpa menjadi PIC dan tanpa hak penugasan.
+  - Admin Penagihan tidak bisa verifikasi maupun mencatat pembayaran.
+- **Pembayaran:** tunai, QRIS, transfer BCA (dengan referensi), BNI (tanpa referensi), BRI (parsial), bank "Lainnya", serta transfer tanpa bank (ditolak).
+- **Atribusi:** pembayaran admin tidak dihitung sebagai hasil PIC. Setoran transfer petugas membawa info bank ke Payment.
+- **Verifikasi & ubah info:** tercatat di audit, dan perubahan info mereset verifikasi.
+- **Filter & laporan:**
+  - Semua metode, khusus transfer, BCA / BNI / BRI / Lainnya, serta bank + rentang tanggal.
+  - Referensi, pencarian invoice, status verifikasi, dan rekap per bank.
+  - Pagination mempertahankan filter, dan API rekap berfungsi.

@@ -3,9 +3,14 @@
 namespace App\Services\Payment;
 
 use App\Models\Billing;
+use App\Models\CustomerDeposit;
 use App\Models\Payment;
+use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Deposit\DepositService;
 use App\Services\Notification\BillingNotifier;
+use App\Support\Banks;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -73,7 +78,7 @@ class PaymentService
                 'reference_number' => $data['reference_number'] ?? null,
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $userId,
-            ]);
+            ] + self::bankFields($data));
 
             if ($amount >= $remaining) {
                 $locked->update([
@@ -94,6 +99,9 @@ class PaymentService
                 'payment_date' => $data['payment_date'],
                 'payment_method' => $data['payment_method'] ?? null,
                 'reference_number' => $data['reference_number'] ?? null,
+                'sender_bank' => $payment->sender_bank,
+                'sender_bank_name' => $payment->sender_bank_name,
+                'transfer_date' => $payment->transfer_date?->toDateString(),
                 'billing_status' => $billing->status,
                 'outstanding' => max($remaining - $amount, 0),
             ], $billing->invoice_number, ['billing_id' => $billing->id, 'customer_id' => $billing->customer_id]);
@@ -102,15 +110,250 @@ class PaymentService
         });
     }
 
-    /** Aturan validasi input pembayaran (web & API). */
-    public static function rules(float $remaining): array
+    /**
+     * Catat pembayaran yang boleh melebihi sisa tagihan.
+     *
+     * Urutan pemakaian uang: (1) tagihan ini dilunasi, (2) kelebihannya melunasi
+     * tagihan lain customer yang belum lunas — jatuh tempo terlama dulu, masing-masing
+     * dengan baris pembayaran sendiri (bukti bayar per tagihan), (3) baru sisanya
+     * menjadi saldo deposit (sumber "overpayment").
+     *
+     * @return array{payment: Payment, others: list<array{invoice_number: string, billing_id: int, amount: float, paid_off: bool}>, deposit: ?CustomerDeposit}
+     *
+     * @throws ValidationException sisa untuk deposit tetapi $allowDeposit false
+     */
+    public function recordWithExcess(Billing $billing, array $data, ?int $userId = null, bool $allowDeposit = true): array
+    {
+        return DB::transaction(function () use ($billing, $data, $userId, $allowDeposit) {
+            $locked = Billing::query()->whereKey($billing->getKey())->lockForUpdate()->firstOrFail();
+            $remaining = $locked->outstandingAmount();
+            $amount = round((float) $data['amount'], 2);
+            $excess = round($amount - $remaining, 2);
+
+            if ($excess <= 0 || $remaining <= 0) {
+                return ['payment' => $this->record($billing, $data, $userId), 'others' => [], 'deposit' => null];
+            }
+
+            $payment = $this->record($billing, ['amount' => $remaining] + $data, $userId);
+            [$others, $left] = $this->payOtherBillings($locked->customer_id, $locked->id, $excess, $data, $userId, 'Kelebihan pembayaran '.$locked->invoice_number);
+            $deposit = null;
+
+            if ($left > 0) {
+                if (! $allowDeposit) {
+                    throw ValidationException::withMessages([
+                        'amount' => 'Setelah melunasi tagihan lain masih ada kelebihan Rp '.number_format($left, 0, ',', '.')
+                            .' yang harus dicatat sebagai deposit, tetapi Anda tidak berhak mencatat deposit.',
+                    ]);
+                }
+
+                $deposit = app(DepositService::class)->record($locked->customer, [
+                    'amount' => $left,
+                    'received_date' => $data['payment_date'],
+                    'payment_method' => $data['payment_method'] ?? null,
+                    'reference_number' => $data['reference_number'] ?? null,
+                    'customer_service_id' => $locked->customer_service_id,
+                    'source' => 'overpayment',
+                    'payment_id' => $payment->id,
+                    'billing_id' => $locked->id,
+                    'notes' => 'Kelebihan pembayaran '.$locked->invoice_number,
+                    'idempotency_key' => 'overpayment:'.$payment->id,
+                ], $userId);
+            }
+
+            return ['payment' => $payment, 'others' => $others, 'deposit' => $deposit];
+        });
+    }
+
+    /**
+     * Tagihan lain customer yang belum lunas (jatuh tempo terlama dulu) — dipakai juga
+     * untuk pratinjau di form pembayaran.
+     *
+     * @return Collection<int, Billing>
+     */
+    public function otherUnpaidBillings(Billing|int $billing, ?int $exceptId = null)
+    {
+        $customerId = $billing instanceof Billing ? $billing->customer_id : $billing;
+        $exceptId = $billing instanceof Billing ? $billing->getKey() : $exceptId;
+
+        return Billing::query()
+            ->where('customer_id', $customerId)
+            ->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))
+            ->unpaid()
+            ->withSum('payments', 'amount')
+            ->orderBy('due_date')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (Billing $b) => $b->outstandingAmount() > 0)
+            ->values();
+    }
+
+    /**
+     * Lunasi tagihan belum lunas customer (jatuh tempo terlama dulu) dengan kelebihan
+     * bayar; tiap tagihan mendapat baris pembayaran & bukti bayar sendiri.
+     * Dipanggil di dalam transaksi.
+     *
+     * @return array{0: list<array{invoice_number: string, billing_id: int, amount: float, paid_off: bool}>, 1: float} [rincian, sisa]
+     */
+    public function payOtherBillings(int $customerId, ?int $exceptBillingId, float $amount, array $data, ?int $userId, string $note): array
+    {
+        $left = $amount;
+        $paid = [];
+
+        foreach ($this->otherUnpaidBillings($customerId, $exceptBillingId) as $other) {
+            if ($left <= 0) {
+                break;
+            }
+
+            $take = round(min($left, $other->outstandingAmount()), 2);
+            $this->record($other, [
+                'amount' => $take,
+                'payment_date' => $data['payment_date'],
+                'payment_method' => $data['payment_method'] ?? null,
+                'reference_number' => $data['reference_number'] ?? null,
+                'notes' => $note,
+            ] + self::bankFields($data), $userId);
+
+            $paid[] = [
+                'invoice_number' => $other->invoice_number,
+                'billing_id' => $other->id,
+                'amount' => $take,
+                'paid_off' => $other->fresh()->status === Billing::STATUS_PAID,
+            ];
+            $left = round($left - $take, 2);
+        }
+
+        return [$paid, max(0, $left)];
+    }
+
+    /** Aturan validasi input pembayaran (web & API). $allowExcess: kelebihan jadi saldo. */
+    public static function rules(float $remaining, bool $allowExcess = false): array
     {
         return [
-            'amount' => ['required', 'numeric', 'min:1', 'max:'.$remaining],
+            'amount' => array_merge(['required', 'numeric', 'min:1'], $allowExcess ? ['max:9999999999'] : ['max:'.$remaining]),
+            'excess_to_deposit' => ['sometimes', 'boolean'],
             'payment_date' => ['required', 'date', 'before_or_equal:today'],
             'payment_method' => ['nullable', 'string', 'max:50'],
             'reference_number' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
+        ] + self::bankRules();
+    }
+
+    /**
+     * Info bank asal: hanya untuk metode transfer. Bank asal wajib; nomor referensi,
+     * rekening & nama pengirim opsional (keputusan user 2026-11-28). Metode lain tidak
+     * diwajibkan dan isian bank diabaikan.
+     */
+    public static function bankRules(string $methodField = 'payment_method'): array
+    {
+        return [
+            'sender_bank' => ['nullable', "required_if:{$methodField},".Payment::METHOD_TRANSFER, 'string', 'in:'.implode(',', Banks::codes())],
+            'sender_bank_name' => ['nullable', 'required_if:sender_bank,'.Banks::OTHER, 'string', 'max:100'],
+            'sender_account_number' => ['nullable', 'string', 'max:50'],
+            'sender_account_name' => ['nullable', 'string', 'max:150'],
+            'transfer_date' => ['nullable', 'date', 'before_or_equal:today'],
         ];
+    }
+
+    public static function bankMessages(): array
+    {
+        return [
+            'sender_bank.required_if' => 'Bank asal wajib diisi untuk pembayaran transfer bank.',
+            'sender_bank.in' => 'Bank asal tidak dikenal. Pilih "Lainnya" lalu tulis nama banknya.',
+            'sender_bank_name.required_if' => 'Tulis nama bank asal.',
+        ];
+    }
+
+    /** Kolom bank yang disimpan — kosong untuk selain transfer. */
+    public static function bankFields(array $data): array
+    {
+        if (($data['payment_method'] ?? null) !== Payment::METHOD_TRANSFER || blank($data['sender_bank'] ?? null)) {
+            return [];
+        }
+        $bank = (string) $data['sender_bank'];
+
+        return [
+            'sender_bank' => $bank,
+            'sender_bank_name' => $bank === Banks::OTHER ? trim((string) ($data['sender_bank_name'] ?? '')) ?: null : null,
+            'sender_account_number' => filled($data['sender_account_number'] ?? null) ? trim($data['sender_account_number']) : null,
+            'sender_account_name' => filled($data['sender_account_name'] ?? null) ? trim($data['sender_account_name']) : null,
+            'transfer_date' => $data['transfer_date'] ?? null ?: null,
+        ];
+    }
+
+    /**
+     * Verifikasi: tandai pembayaran cocok dengan mutasi / bukti bank. Tidak mengubah
+     * nominal maupun status tagihan. Bisa dibatalkan (unverify) dengan catatan audit.
+     */
+    public function verify(Payment $payment, User $actor, ?string $note = null, bool $verified = true): Payment
+    {
+        return DB::transaction(function () use ($payment, $actor, $note, $verified) {
+            $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $old = ['verified_at' => $locked->verified_at?->toDateTimeString(), 'verified_by' => $locked->verified_by];
+
+            if ($verified === ($locked->verified_at !== null)) {
+                return $locked;
+            }
+
+            $locked->forceFill($verified
+                ? ['verified_at' => now(), 'verified_by' => $actor->id, 'verification_note' => $note]
+                : ['verified_at' => null, 'verified_by' => null, 'verification_note' => $note])->save();
+
+            $this->audit->record($verified ? 'payment.verified' : 'payment.unverified', 'payments', $locked, $old, [
+                'verified_at' => $locked->verified_at?->toDateTimeString(),
+                'verified_by' => $locked->verified_by,
+                'note' => $note,
+                'payment_method' => $locked->payment_method,
+                'sender_bank' => $locked->sender_bank,
+                'reference_number' => $locked->reference_number,
+            ], $locked->billing?->invoice_number, ['billing_id' => $locked->billing_id], $actor);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Ubah info pembayaran (metode transfer/tunai/QRIS/lainnya, bank asal, referensi,
+     * rekening, tanggal transfer, catatan). Nominal, tanggal bayar & tagihan TIDAK bisa
+     * diubah. Perubahan info membatalkan verifikasi sebelumnya (harus dicek ulang).
+     */
+    public function updateInfo(Payment $payment, array $data, User $actor): Payment
+    {
+        if (in_array($payment->payment_method, [Payment::METHOD_DEPOSIT, 'duitku'], true)) {
+            throw new \DomainException('Pembayaran dari saldo deposit / online dicatat sistem dan tidak bisa diubah.');
+        }
+
+        return DB::transaction(function () use ($payment, $data, $actor) {
+            $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $fields = ['payment_method', 'reference_number', 'notes', 'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'transfer_date'];
+            $old = collect($locked->only($fields))->map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : $v)->all();
+
+            $bank = self::bankFields($data);
+            $locked->fill([
+                'payment_method' => $data['payment_method'],
+                'reference_number' => $data['reference_number'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'sender_bank' => $bank['sender_bank'] ?? null,
+                'sender_bank_name' => $bank['sender_bank_name'] ?? null,
+                'sender_account_number' => $bank['sender_account_number'] ?? null,
+                'sender_account_name' => $bank['sender_account_name'] ?? null,
+                'transfer_date' => $bank['transfer_date'] ?? null,
+            ]);
+            $new = collect($locked->only($fields))->map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : $v)->all();
+
+            if ($old === $new) {
+                return $locked;
+            }
+
+            $wasVerified = $locked->verified_at !== null;
+            if ($wasVerified) {
+                $locked->forceFill(['verified_at' => null, 'verified_by' => null, 'verification_note' => 'Verifikasi dibatalkan karena info pembayaran diubah']);
+            }
+            $locked->save();
+
+            $this->audit->record('payment.updated', 'payments', $locked, array_diff_assoc($old, $new), array_diff_assoc($new, $old) + ($wasVerified ? ['verification_reset' => true] : []),
+                $locked->billing?->invoice_number, ['billing_id' => $locked->billing_id], $actor);
+
+            return $locked;
+        });
     }
 }

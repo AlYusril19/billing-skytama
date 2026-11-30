@@ -38,7 +38,7 @@ class PayController extends Controller
     public function checkout(Billing $billing)
     {
         try {
-            $online = $this->online->checkoutUrl($billing);
+            $online = $this->online->checkoutUrl($billing, null, ['source' => OnlinePayment::SOURCE_PUBLIC]);
         } catch (DomainException|DuitkuException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -71,6 +71,31 @@ class PayController extends Controller
         return view('pay.finish', $this->viewData($billing) + [
             'online' => $online,
             'showUrl' => $this->online->publicUrl($billing),
+        ]);
+    }
+
+    /**
+     * GET /bayar/saldo/{order}/selesai?signature=… — kembali dari Duitku setelah isi saldo.
+     * Status dipastikan lewat callback / API cek status, bukan dari parameter URL.
+     */
+    public function topupFinish(Request $request, string $order)
+    {
+        abort_unless($request->hasValidSignatureWhileIgnoring(['merchantOrderId', 'resultCode', 'reference']), 403);
+
+        $online = OnlinePayment::query()
+            ->where('purpose', OnlinePayment::PURPOSE_DEPOSIT)
+            ->where('merchant_order_id', $order)
+            ->firstOrFail();
+
+        if ($online->status === OnlinePayment::STATUS_PENDING
+            && ($online->last_checked_at === null || $online->last_checked_at->lt(now()->subSeconds(30)))) {
+            $online = rescue(fn () => $this->online->refresh($online), $online, report: false);
+        }
+
+        return view('pay.topup-finish', [
+            'online' => $online->loadMissing('customer'),
+            'companyName' => $this->settings->company('company_name', config('app.name')),
+            'companyPhone' => $this->settings->company('company_phone'),
         ]);
     }
 

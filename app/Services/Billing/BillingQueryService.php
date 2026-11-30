@@ -12,7 +12,7 @@ class BillingQueryService
 {
     /**
      * Filter: search (invoice / nama customer / no. layanan), status
-     * (unpaid|paid|cancelled|overdue), billing_period_id, customer_id,
+     * (unpaid|paid|cancelled|overdue), billing_period_id, customer_id, billing_type,
      * due_from, due_to, per_page (maks 100).
      */
     public function filter(array $filters): LengthAwarePaginator
@@ -28,11 +28,13 @@ class BillingQueryService
             ->when($status && $status !== 'overdue', fn ($q) => $q->where('status', $status))
             ->when($filters['billing_period_id'] ?? null, fn ($q, $id) => $q->where('billing_period_id', $id))
             ->when($filters['customer_id'] ?? null, fn ($q, $id) => $q->where('customer_id', $id))
+            ->when($filters['billing_type'] ?? null, fn ($q, $type) => $q->where('billing_type', $type))
             ->when($filters['due_from'] ?? null, fn ($q, $date) => $q->whereDate('due_date', '>=', $date))
             ->when($filters['due_to'] ?? null, fn ($q, $date) => $q->whereDate('due_date', '<=', $date))
             ->when($search, fn ($q) => $q->where(fn ($q) => $q
                 ->where('invoice_number', 'like', "%{$search}%")
                 ->orWhere('customer_name', 'like', "%{$search}%")
+                ->orWhereHas('customer', fn ($c) => $c->withTrashed()->where('alias', 'like', "%{$search}%"))
                 ->orWhere('service_number', 'like', "%{$search}%")))
             ->orderByDesc('due_date')
             ->orderByDesc('id')

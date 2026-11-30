@@ -4,8 +4,13 @@ namespace App\Services\Notification;
 
 use App\Models\Billing;
 use App\Models\BillingPeriod;
+use App\Models\NetworkAction;
+use App\Models\NetworkRouter;
 use App\Models\NotificationLog;
+use App\Models\OnlinePayment;
 use App\Models\Payment;
+use App\Services\Audit\AuditLogger;
+use App\Services\PaymentGateway\OnlinePaymentService;
 use Carbon\Carbon;
 
 /**
@@ -106,7 +111,7 @@ class BillingNotifier
 
         $template = $billing->isOverdue() ? 'overdue_reminder' : 'due_reminder';
 
-        app(\App\Services\Audit\AuditLogger::class)->record('notification.reminder', 'notifications', $billing, null, null, $billing->invoice_number, ['recipient' => $phone, 'template' => $template]);
+        app(AuditLogger::class)->record('notification.reminder', 'notifications', $billing, null, null, $billing->invoice_number, ['recipient' => $phone, 'template' => $template]);
 
         return $this->notifications->queue(
             NotificationLog::CHANNEL_WHATSAPP,
@@ -175,21 +180,51 @@ class BillingNotifier
     }
 
     /** Peringatan admin: pembayaran online masuk tetapi perlu ditangani manual. */
-    public function onlinePaymentNeedsReview(\App\Models\OnlinePayment $online): void
+    public function onlinePaymentNeedsReview(OnlinePayment $online): void
     {
         $billing = $online->billing;
 
         $this->toAdmins(
             'admin_payment',
-            "⚠️ Pembayaran online perlu dicek
-"
+            '⚠️ Pembayaran online perlu dicek
+'
             .($billing ? "{$billing->customer_name} · {$billing->invoice_number}
-" : '')
-            .'Nominal: '.$this->money($online->amount).' ('.$online->paymentCodeLabel().")
-"
+" : ($online->customer ? "{$online->customer->name} · isi saldo
+" : ''))
+            .'Nominal: '.$this->money($online->amount).' ('.$online->paymentCodeLabel().')
+'
             .$online->review_note,
             "online_review:{$online->id}",
             $billing ? $this->context($billing) : []
+        );
+    }
+
+    /** Peringatan admin: router MikroTik tidak dapat dihubungi (Phase 11). */
+    public function routerOffline(NetworkRouter $router): void
+    {
+        $this->toAdmins(
+            'admin_network',
+            "🔴 Router {$router->name} tidak dapat dihubungi\n"
+            .'Terakhir terlihat: '.($router->last_seen_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i') ?? '-')."\n"
+            .(string) $router->last_error,
+            "router_offline:{$router->id}:".now()->format('YmdHi'),
+            []
+        );
+    }
+
+    /** Peringatan admin: tindakan suspend / restore gagal (Phase 11). */
+    public function networkActionFailed(NetworkAction $action): void
+    {
+        $service = $action->service;
+
+        $this->toAdmins(
+            'admin_network',
+            '⚠️ '.$action->typeLabel().' gagal'."\n"
+            .($service ? ($service->customer?->name ?? '-')." · {$service->service_number}\n" : '')
+            .'PPPoE: '.($action->pppoe_username ?? '-')."\n"
+            .(string) $action->error,
+            "network_action_failed:{$action->id}",
+            []
         );
     }
 
@@ -206,6 +241,8 @@ class BillingNotifier
 
         return [
             '{nama}' => $billing->customer?->name ?? $billing->customer_name,
+            // Nama yang dikenal di lapangan; sama dengan {nama} bila tidak ada alias.
+            '{alias}' => $billing->customer?->fieldName() ?? $billing->customer_name,
             '{invoice}' => $billing->invoice_number,
             '{periode}' => $period ? Carbon::create($period->year, $period->month, 1)->translatedFormat('F Y') : '',
             '{layanan}' => (string) $billing->service_number,
@@ -219,7 +256,8 @@ class BillingNotifier
             '{perusahaan}' => $this->settings->company('company_short_name') ?: $this->settings->company('company_name'),
             '{telepon_perusahaan}' => $this->settings->company('company_phone'),
             // Link bayar online (Duitku); kosong bila gateway nonaktif / tagihan sudah lunas.
-            '{link_bayar}' => (string) rescue(fn () => app(\App\Services\PaymentGateway\OnlinePaymentService::class)->publicUrlIfPayable($billing), '', report: false),
+            '{link_portal}' => (string) rescue(fn () => route('portal.login'), '', report: false),
+            '{link_bayar}' => (string) rescue(fn () => app(OnlinePaymentService::class)->publicUrlIfPayable($billing), '', report: false),
         ];
     }
 

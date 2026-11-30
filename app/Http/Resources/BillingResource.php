@@ -31,6 +31,7 @@ class BillingResource extends JsonResource
                 'id' => $this->customer->id,
                 'customer_code' => $this->customer->customer_code,
                 'name' => $this->customer->name,
+                'alias' => $this->customer->alias,
                 'phone' => $this->customer->phone,
                 'is_archived' => $this->customer->trashed(),
             ] : null),
@@ -42,7 +43,20 @@ class BillingResource extends JsonResource
             'service_number' => $this->service_number,
             'package_name' => $this->package_name,
 
+            'billing_type' => $this->billing_type,
+            'billing_term' => $this->billing_term ?: 'prepaid',
+            // Siklus layanan & prorata (null pada tagihan lama sebelum fitur prorata).
+            'period_start' => $this->period_start?->toDateString(),
+            'period_end' => $this->period_end?->toDateString(),
+            'period_days' => $this->period_days,
+            'billed_days' => $this->billed_days,
+            'is_prorated' => $this->isProrated(),
+            // Saldo awal migrasi (billing_type = opening): nominal asli & dibayar sebelum cut-over; null untuk tagihan lain.
+            'opening' => $this->openingInfo(),
+            'prorate' => $this->prorate_snapshot,
+
             'monthly_price' => $this->monthly_price,
+            'subscription_amount' => $money($this->subscriptionAmount()),
             'installation_fee' => $this->installation_fee,
             'discount' => $this->discount,
             'tax' => $this->tax,
@@ -58,6 +72,14 @@ class BillingResource extends JsonResource
             'notes' => $this->notes,
 
             'payments' => PaymentResource::collection($this->whenLoaded('payments')),
+
+            // Potongan kompensasi yang membentuk "discount".
+            'compensations' => $this->whenLoaded('compensationApplications', fn () => $this->compensationApplications->map(fn ($a) => [
+                'compensation_id' => $a->customer_compensation_id,
+                'compensation_number' => $a->compensation?->compensation_number,
+                'method' => $a->compensation?->method,
+                'amount' => $a->amount,
+            ])->values()),
 
             'created_at' => $this->created_at?->toIso8601String(),
         ];

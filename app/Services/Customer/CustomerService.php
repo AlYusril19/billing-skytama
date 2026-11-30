@@ -5,6 +5,10 @@ namespace App\Services\Customer;
 use App\Helpers\CodeGenerator;
 use App\Models\Customer;
 use App\Models\CustomerService as CustomerServiceModel;
+use App\Models\NetworkAction;
+use App\Services\CustomerService\ServiceStatusHistory;
+use App\Services\Network\NetworkActionService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -53,14 +57,23 @@ class CustomerService
      */
     public function delete(Customer $customer): void
     {
+        // Phase 11 (K8): layanan aktif yang terpetakan PPPoE diajukan untuk
+        // diisolir di router. Tetap menunggu persetujuan, tidak langsung dieksekusi.
+        $mapped = $customer->services()
+            ->where('status', CustomerServiceModel::STATUS_ACTIVE)
+            ->whereHas('connection', fn ($q) => $q->whereNotNull('network_router_id')->whereNotNull('pppoe_username'))
+            ->get();
+
         DB::transaction(function () use ($customer) {
 
+            // Per layanan (bukan update massal) agar tagihan akhir / refund ikut diproses.
             $customer->services()
                 ->where('status', '!=', CustomerServiceModel::STATUS_TERMINATED)
-                ->update([
+                ->get()
+                ->each(fn (CustomerServiceModel $service) => $service->update([
                     'status' => CustomerServiceModel::STATUS_TERMINATED,
                     'updated_by' => Auth::id(),
-                ]);
+                ]));
 
             $customer->updated_by = Auth::id();
             $customer->save();
@@ -68,6 +81,14 @@ class CustomerService
             $customer->delete();
 
         });
+
+        foreach ($mapped as $service) {
+            rescue(fn () => app(NetworkActionService::class)->request(
+                $service->fresh(),
+                NetworkAction::TYPE_SUSPEND,
+                ['source' => 'archive', 'reason' => 'Customer diarsipkan', 'auto_approve' => false]
+            ), report: false);
+        }
     }
 
     /**
@@ -143,11 +164,11 @@ class CustomerService
     /**
      * Data halaman detail customer: layanan, ringkasan piutang, billing terakhir.
      *
-     * @return array{customer: Customer, outstanding: float, overdue: float, unpaidCount: int, recentBillings: \Illuminate\Support\Collection}
+     * @return array{customer: Customer, outstanding: float, overdue: float, unpaidCount: int, recentBillings: Collection}
      */
     public function detail(Customer $customer): array
     {
-        $customer->load(['services' => fn ($q) => $q->with('package')->orderBy('id'), 'creator', 'updater']);
+        $customer->load(['services' => fn ($q) => $q->with('package', 'updater:id,name')->orderBy('id'), 'creator', 'updater']);
 
         $unpaid = $customer->billings()
             ->unpaid()
@@ -159,6 +180,8 @@ class CustomerService
             'outstanding' => $unpaid->sum(fn ($billing) => $billing->outstandingAmount()),
             'overdue' => $unpaid->filter->isOverdue()->sum(fn ($billing) => $billing->outstandingAmount()),
             'unpaidCount' => $unpaid->count(),
+            // Siapa yang mengaktifkan / suspend / memutus layanan (dari audit trail).
+            'statusHistory' => app(ServiceStatusHistory::class)->forServices($customer->services),
             'recentBillings' => $customer->billings()
                 ->withSum('payments', 'amount')
                 ->latest('due_date')

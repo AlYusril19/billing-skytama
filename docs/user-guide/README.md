@@ -1,0 +1,28 @@
+# Panduan Pengguna Skytama Billing
+
+Panduan memakai aplikasi, ditulis dengan bahasa sehari-hari untuk setiap peran. Isi folder ini **juga tampil di aplikasi**, di menu **Bantuan → Panduan Pengguna** (`/panduan`). Di sana setiap user hanya melihat panduan yang sesuai hak aksesnya; superadmin melihat semua.
+
+| File | Untuk siapa | Tampil bila user punya salah satu permission |
+|---|---|---|
+| [01-mulai.md](01-mulai.md) | Semua pengguna | (semua) |
+| [02-kasir.md](02-kasir.md) | Operator / kasir / CS | `payments.create`, `customers.create` |
+| [03-admin.md](03-admin.md) | Admin penagihan | `billing-periods.manage`, `billings.suspension`, `compensations.approve` |
+| [04-keuangan.md](04-keuangan.md) | Finance | `payments.verify`, `payments.reconcile`, `payments.view` |
+| [05-petugas-kolektif.md](05-petugas-kolektif.md) | Petugas lapangan | `collection.tasks` **dan** terdaftar aktif sebagai petugas |
+| [06-koordinator-kolektif.md](06-koordinator-kolektif.md) | Koordinator penagihan | `collection.assign`, `collection.collectors`, `collection.approve-payment`, `collection.report` |
+| [07-jaringan.md](07-jaringan.md) | Jaringan / teknisi | `network.view` |
+| [08-website.md](08-website.md) | Pengelola website | `landing.view` |
+| [09-superadmin.md](09-superadmin.md) | Superadmin | `access.roles`, `access.users` |
+| [10-kendala.md](10-kendala.md) | Semua pengguna | (semua) |
+
+Aturan tampil diatur di `App\Support\UserGuides`. Menambah panduan baru:
+
+1. Tulis file `.md` di folder ini.
+2. Daftarkan file itu di `UserGuides::GUIDES`.
+
+Cara menulis:
+
+- Pakai "Anda", kalimat pendek, dan langkah bernomor.
+- Sebut nama menu dan tombol **persis** seperti di layar.
+- Hindari istilah teknis; kalau terpaksa, jelaskan.
+- HTML mentah tidak ditampilkan (Markdown saja).

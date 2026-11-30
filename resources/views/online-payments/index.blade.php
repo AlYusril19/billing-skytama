@@ -4,7 +4,11 @@
 
 @section('content')
 
-<x-page-header title="Pembayaran Online" subtitle="Transaksi pelanggan lewat Duitku (VA, QRIS, e-wallet, retail). Pembayaran sukses tercatat otomatis ke tagihan." />
+<x-page-header title="Pembayaran Online" subtitle="Transaksi pelanggan lewat Duitku (VA, QRIS, e-wallet, retail). Pembayaran sukses tercatat otomatis ke tagihan.">
+    <x-slot:actions>
+        <x-live-indicator interval="15" />
+    </x-slot:actions>
+</x-page-header>
 
 @if(! $enabled)
     <div class="alert alert-warning" role="alert">
@@ -17,6 +21,7 @@
     </div>
 @endif
 
+<div data-live-region="stats">
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
         <x-stat label="Menunggu Bayar" :value="$counts['pending']" icon="bx-time" color="warning"
@@ -35,6 +40,7 @@
     </div>
 </div>
 
+</div>
 <x-filter :action="route('online-payments.index')">
     <x-form.search label="Cari" placeholder="Invoice, order ID, referensi, nama" col="col-md-4" />
     <div class="col-md-3">
@@ -54,6 +60,7 @@
     </div>
 </x-filter>
 
+<div data-live-region="table">
 <x-table>
     <caption class="visually-hidden">Transaksi pembayaran online, terbaru di atas</caption>
     <thead>
@@ -80,6 +87,12 @@
                     @if($online->billing)
                         <a href="{{ route('billings.show', $online->billing) }}" class="fw-semibold">{{ $online->billing->invoice_number }}</a>
                         <small class="text-muted d-block">{{ $online->billing->customer_name }}</small>
+                    @elseif($online->isDepositTopup())
+                        <span class="badge bg-label-info">Isi saldo</span>
+                        @if($online->deposit)
+                            <a href="{{ route('deposits.show', $online->deposit) }}" class="fw-semibold">{{ $online->deposit->deposit_number }}</a>
+                        @endif
+                        <small class="text-muted d-block">{{ $online->customer?->name }}</small>
                     @else
                         -
                     @endif
@@ -117,6 +130,7 @@
 
 <div class="mt-3">
     {{ $payments->links() }}
+</div>
 </div>
 
 @endsection

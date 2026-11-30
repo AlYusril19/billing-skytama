@@ -25,6 +25,11 @@
     </div>
 @endif
 
+<div class="alert alert-info" role="note">
+    Layanan yang sudah dipetakan PPPoE diisolir lewat router; status menjadi <em>Suspend</em> setelah isolir terverifikasi
+    (pantau di <a href="{{ route('network.actions.index') }}">Tindakan Jaringan</a>). Layanan belum dipetakan hanya berubah status di Billing.
+</div>
+
 @if($candidates->isEmpty())
     <x-card>
         <x-empty text="Tidak ada layanan yang perlu disuspend." />
@@ -64,6 +69,7 @@
                             <th scope="col">Invoice Tertua</th>
                             <th scope="col">Lewat</th>
                             <th scope="col" class="text-end">Sisa</th>
+                            <th scope="col">Jaringan</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -76,7 +82,7 @@
                                     <label for="svc-{{ $service->id }}" class="visually-hidden">Pilih {{ $service->customer->name }} {{ $service->service_number }}</label>
                                 </td>
                                 <td>
-                                    <a href="{{ route('customers.outstanding', $service->customer) }}" class="fw-semibold">{{ $service->customer->name }}</a>
+                                    <a href="{{ route('customers.outstanding', $service->customer) }}" class="fw-semibold"><x-customer-name :customer="$service->customer" /></a>
                                     <small class="d-block"><a href="tel:{{ $service->customer->phone }}" class="text-muted">{{ $service->customer->phone }}</a></small>
                                 </td>
                                 <td>{{ $service->service_number }}</td>
@@ -86,6 +92,15 @@
                                 </td>
                                 <td><span class="badge bg-label-danger">{{ $service->suspension_days_overdue }} hari</span></td>
                                 <td class="text-end text-nowrap fw-semibold">@rupiah($service->suspension_outstanding)</td>
+                                <td>
+                                    @if($service->isNetworkMapped())
+                                        <x-status-badge type="network" :status="$service->connection->networkState()" />
+                                        <small class="text-muted d-block">{{ $service->connection->pppoe_username }}</small>
+                                    @else
+                                        <span class="badge bg-label-secondary">Belum dipetakan</span>
+                                        <small class="text-muted d-block">status Billing saja</small>
+                                    @endif
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>

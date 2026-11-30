@@ -3,14 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Models\Billing;
-use App\Services\Billing\BillingStatsService;
-use Illuminate\Http\Request;
-use App\Services\Configuration\ConfigurationService;
 use App\Models\BillingPeriod;
-use App\Services\Billing\BillingService;
+use App\Models\CollectionReceipt;
 use App\Models\Customer;
 use App\Models\CustomerService;
+use App\Models\NotificationLog;
+use App\Models\OnlinePayment;
 use App\Models\Payment;
+use App\Services\Billing\BillingQueryService;
+use App\Services\Billing\BillingService;
+use App\Services\Billing\BillingStatsService;
+use App\Services\BillingPeriod\BillingPeriodService;
+use App\Services\Configuration\ConfigurationService;
+use App\Services\Deposit\DepositService;
+use App\Services\Network\NetworkQueryService;
+use App\Services\Notification\NotificationSettings;
+use App\Services\Payment\PaymentQueryService;
+use App\Services\PaymentGateway\OnlinePaymentService;
+use Illuminate\Http\Request;
 
 class BillingController extends Controller
 {
@@ -19,12 +29,15 @@ class BillingController extends Controller
         private BillingService $billingService
     ) {}
 
-    public function index(Request $request, \App\Services\Billing\BillingQueryService $queryService)
+    public function index(Request $request, BillingQueryService $queryService)
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:unpaid,paid,cancelled,overdue'],
             'billing_period_id' => ['nullable', 'integer'],
+            'billing_type' => ['nullable', 'in:'.implode(',', array_keys(Billing::TYPES))],
+            'due_from' => ['nullable', 'date'],
+            'due_to' => ['nullable', 'date'],
         ]);
 
         return view('billings.index', [
@@ -39,7 +52,10 @@ class BillingController extends Controller
             'customer',
             'customerService',
             'billingPeriod',
-            'payments',
+            'payments.depositAllocation.deposit',
+            'payments.creator:id,name',
+            'payments.verifier:id,name',
+            'compensationApplications.compensation',
         ]);
 
         $totalPaid = $billing->payments->sum('amount');
@@ -53,19 +69,22 @@ class BillingController extends Controller
             'billing' => $billing,
             'totalPaid' => $totalPaid,
             'remainingAmount' => $remainingAmount,
-            'onlinePayments' => \App\Models\OnlinePayment::query()
+            'onlinePayments' => OnlinePayment::query()
                 ->where('billing_id', $billing->id)
                 ->latest('id')
                 ->limit(5)
                 ->get(),
-            'payLink' => app(\App\Services\PaymentGateway\OnlinePaymentService::class)->publicUrlIfPayable($billing),
-            'onlineEnabled' => app(\App\Services\PaymentGateway\OnlinePaymentService::class)->enabled(),
-            'notifications' => \App\Models\NotificationLog::query()
+            'payLink' => app(OnlinePaymentService::class)->publicUrlIfPayable($billing),
+            'availableDeposit' => $billing->status === Billing::STATUS_UNPAID
+                ? app(DepositService::class)->availableFor($billing->customer_id, $billing->customer_service_id)
+                : 0.0,
+            'onlineEnabled' => app(OnlinePaymentService::class)->enabled(),
+            'notifications' => NotificationLog::query()
                 ->where('billing_id', $billing->id)
                 ->latest('id')
                 ->limit(10)
                 ->get(),
-            'whatsappEnabled' => app(\App\Services\Notification\NotificationSettings::class)->whatsappEnabled(),
+            'whatsappEnabled' => app(NotificationSettings::class)->whatsappEnabled(),
         ]);
     }
 
@@ -75,7 +94,8 @@ class BillingController extends Controller
             'customer',
             'customerService',
             'billingPeriod',
-            'payments',
+            'payments.depositAllocation.deposit',
+            'compensationApplications.compensation',
         ]);
 
         $totalPaid = $billing->payments->sum('amount');
@@ -126,7 +146,17 @@ class BillingController extends Controller
 
     public function dashboard(Request $request, BillingStatsService $stats)
     {
-        $billingPeriodId = $request->integer('billing_period_id') ?: null;
+        // Petugas kolektif tanpa akses billing tidak melihat ringkasan perusahaan;
+        // diarahkan ke dashboard tugasnya sendiri.
+        if (! $request->user()->can('billings.view') && $request->user()->can('collection.tasks')) {
+            return redirect()->route('collection.my.index');
+        }
+
+        // Tanpa pilihan periode di URL: tampilkan bulan ini (atau periode terdekat).
+        // "Semua periode" dipilih eksplisit dengan billing_period_id kosong.
+        $billingPeriodId = $request->has('billing_period_id')
+            ? ($request->integer('billing_period_id') ?: null)
+            : $this->defaultDashboardPeriod($request)?->id;
 
         // Ringkasan dihitung di database (tidak memuat semua tagihan ke memori).
         $summary = $stats->summary(
@@ -138,10 +168,17 @@ class BillingController extends Controller
             ->when($billingPeriodId, fn ($q) => $q->whereHas('billing', fn ($b) => $b->where('billing_period_id', $billingPeriodId)))
             ->latest('payment_date')
             ->latest('id')
-            ->limit(6)
+            ->limit(8)
             ->get();
 
+        $user = $request->user();
+
         return view('billings.dashboard', [
+            'today' => $stats->today(),
+            'daily' => $stats->dailyCollections(14),
+            'pendingReceipts' => $user->can('collection.approve-payment')
+                ? CollectionReceipt::where('status', CollectionReceipt::STATUS_PENDING)->count() : null,
+            'network' => $user->can('network.view') ? app(NetworkQueryService::class)->dashboardStats() : null,
             'totalBilling' => $summary['count'],
             'totalAmount' => $summary['amount'],
             'totalPaid' => $summary['paid'],
@@ -162,6 +199,32 @@ class BillingController extends Controller
         ]);
     }
 
+    /**
+     * Periode bawaan dashboard: periode bulan berjalan; bila belum ada, periode
+     * dengan jarak bulan terdekat (yang lalu didahulukan bila sama jauh). Bila
+     * belum ada periode sama sekali, periode bulan ini dibuat (draft, tanpa
+     * tagihan) untuk user yang boleh mengelola periode.
+     */
+    private function defaultDashboardPeriod(Request $request): ?BillingPeriod
+    {
+        $now = now();
+        $current = $now->year * 12 + $now->month;
+
+        $nearest = BillingPeriod::query()->get(['id', 'year', 'month'])
+            ->sortBy(function (BillingPeriod $period) use ($current) {
+                $diff = $period->year * 12 + $period->month - $current;
+
+                return abs($diff) * 2 + ($diff > 0 ? 1 : 0);
+            })
+            ->first();
+
+        if ($nearest || ! $request->user()->can('billing-periods.manage')) {
+            return $nearest;
+        }
+
+        return app(BillingPeriodService::class)->findOrCreateFor($now, $request->user()->id);
+    }
+
     public function receivables(Request $request)
     {
         $request->validate([
@@ -180,6 +243,7 @@ class BillingController extends Controller
             ->when($request->integer('billing_period_id'), fn ($q, $id) => $q->where('billing_period_id', $id))
             ->when($search, fn ($q) => $q->where(fn ($q) => $q
                 ->where('customer_name', 'like', "%{$search}%")
+                ->orWhereHas('customer', fn ($c) => $c->withTrashed()->where('alias', 'like', "%{$search}%"))
                 ->orWhere('service_number', 'like', "%{$search}%")
                 ->orWhere('invoice_number', 'like', "%{$search}%")));
 
@@ -198,50 +262,47 @@ class BillingController extends Controller
         ]);
     }
 
-    public function paymentReport(Request $request)
+    /**
+     * Daftar & laporan pembayaran (Finance / rekonsiliasi bank). Filter tanggal, metode,
+     * bank asal (deretan abjad), status verifikasi, referensi, invoice/pelanggan/layanan.
+     * Ringkasan & rekap transfer mengikuti filter aktif. Hanya membaca data.
+     */
+    public function paymentReport(Request $request, PaymentQueryService $payments)
     {
-        $request->validate([
-            'start_date' => ['nullable', 'date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            'payment_method' => ['nullable', 'string', 'max:50'],
-            'billing_period_id' => ['nullable', 'integer'],
-            'search' => ['nullable', 'string', 'max:100'],
-        ]);
+        $filters = $request->validate(PaymentQueryService::rules());
 
-        $search = $request->input('search');
+        $byMethod = $payments->byMethod($filters);
 
-        $query = Payment::query()
-            ->with(['billing', 'creator'])
-            ->when($request->input('start_date'), fn ($q, $date) => $q->whereDate('payment_date', '>=', $date))
-            ->when($request->input('end_date'), fn ($q, $date) => $q->whereDate('payment_date', '<=', $date))
-            ->when($request->input('payment_method'), fn ($q, $method) => $q->where('payment_method', $method))
-            ->when($request->integer('billing_period_id'), fn ($q, $id) => $q->whereHas('billing', fn ($b) => $b->where('billing_period_id', $id)))
-            ->when($search, fn ($q) => $q->whereHas('billing', fn ($b) => $b->where(fn ($b) => $b
-                ->where('invoice_number', 'like', "%{$search}%")
-                ->orWhere('customer_name', 'like', "%{$search}%")
-                ->orWhere('service_number', 'like', "%{$search}%"))));
-
-        // Ringkasan per metode (metode tak dikenal/kosong tetap tampil).
-        $byMethod = (clone $query)
-            ->reorder()
-            ->selectRaw('payment_method, COUNT(*) as transactions, SUM(amount) as total')
-            ->groupBy('payment_method')
-            ->get()
-            ->map(fn ($row) => [
-                'label' => $row->payment_method ? Payment::labelFor($row->payment_method) : 'Tanpa metode',
-                'transactions' => (int) $row->transactions,
-                'total' => (float) $row->total,
-            ])
-            ->sortByDesc('total')
-            ->values();
+        // Uang masuk (basis kas): pembayaran tagihan selain dari saldo + deposit
+        // diterima − refund. Pembayaran dari saldo deposit bukan uang masuk baru.
+        $start = $filters['start_date'] ?? null;
+        $end = $filters['end_date'] ?? null;
+        $depositCash = app(DepositService::class)->cashSummary($start, $end);
+        $billingCash = (float) Payment::query()
+            ->where(fn ($q) => $q->whereNull('payment_method')->orWhere('payment_method', '!=', Payment::METHOD_DEPOSIT))
+            ->when($start, fn ($q, $date) => $q->whereDate('payment_date', '>=', $date))
+            ->when($end, fn ($q, $date) => $q->whereDate('payment_date', '<=', $date))
+            ->sum('amount');
 
         return view('payments.report', [
-            'payments' => $query->latest('payment_date')->latest('id')->paginate(20)->withQueryString(),
+            'payments' => $payments->paginate($filters),
+            'filters' => $filters,
             'billingPeriods' => BillingPeriod::query()->latest('year')->latest('month')->get(),
-            'methods' => Payment::METHODS + Payment::ONLINE_METHODS,
+            'methods' => Payment::METHODS + Payment::ONLINE_METHODS + Payment::SYSTEM_METHODS,
             'byMethod' => $byMethod,
             'totalTransactions' => $byMethod->sum('transactions'),
             'totalAmount' => $byMethod->sum('total'),
+            'bankChips' => $payments->bankChips($filters),
+            'transfer' => $payments->transferRecap($filters),
+            'cash' => [
+                'billing_payments' => round($billingCash, 2),
+                'deposit_received' => $depositCash['received'],
+                'deposit_count' => $depositCash['received_count'],
+                'refunded' => $depositCash['refunded'],
+                'refund_count' => $depositCash['refund_count'],
+                'net' => round($billingCash + $depositCash['received'] - $depositCash['refunded'], 2),
+                'deposit_allocated' => $depositCash['allocated'],
+            ],
         ]);
     }
 
@@ -656,19 +717,37 @@ class BillingController extends Controller
             ],
         ]);
 
-        $count = $this->billingService->processSuspensionReview(
+        $result = $this->billingService->processSuspensionReview(
             $validated['service_ids'],
             $validated['action'],
             $validated['tolerance_until'] ?? null,
             $validated['tolerance_note'] ?? null,
         );
 
-        $message = $validated['action'] === 'suspend'
-            ? "{$count} layanan berhasil disuspend."
-            : "{$count} layanan berhasil diberikan toleransi.";
+        if ($validated['action'] !== 'suspend') {
+            return redirect()
+                ->route('billings.suspension-review')
+                ->with('success', "{$result['processed']} layanan berhasil diberikan toleransi.");
+        }
 
-        return redirect()
-            ->route('billings.suspension-review')
-            ->with('success', $message);
+        $parts = [];
+        if ($result['network'] > 0) {
+            $parts[] = "{$result['network']} layanan diajukan ke router (status berubah setelah isolir terverifikasi)";
+        }
+        if ($result['direct'] > 0) {
+            $parts[] = "{$result['direct']} layanan belum dipetakan PPPoE disuspend di Billing saja";
+        }
+
+        $redirect = redirect()->route('billings.suspension-review');
+
+        if ($parts !== []) {
+            $redirect->with('success', implode('; ', $parts).'.');
+        }
+
+        if ($result['skipped'] !== []) {
+            $redirect->with('error', 'Dilewati: '.implode(' ', $result['skipped']));
+        }
+
+        return $redirect;
     }
 }

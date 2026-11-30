@@ -6,6 +6,13 @@
   />
   <title>@yield('title', 'Dashboard') | {{ str_replace('_', ' ', config('app.name', 'Skytama Billing')) }}</title>
   <meta name="description" content="" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  @if(auth('web')->check() && (int) config('session.idle_timeout') > 0)
+  {{-- Logout otomatis saat tidak aktif: dibaca assets/js/idle.js. --}}
+  <meta name="idle-timeout" content="{{ (int) config('session.idle_timeout') * 60 }}"
+        data-warning="{{ (int) config('session.idle_warning', 60) }}"
+        data-ping="{{ route('session.ping') }}" data-logout="{{ route('logout') }}" data-login="{{ route('login') }}" />
+  @endif
   <!-- Favicon -->
   {{-- asset(): path absolut, agar halaman bertingkat (mis. /customers/1/edit) tidak memicu request 404 ke Laravel. --}}
   <link rel="icon" type="image/x-icon" href="{{ asset('assets/img/favicon/favicon.ico') }}" />
@@ -38,6 +45,7 @@
       a { color: inherit !important; text-decoration: none !important; }
     }
   </style>
+  <link rel="stylesheet" href="{{ asset('assets/css/live.css') }}?v={{ @filemtime(public_path('assets/css/live.css')) }}" />
   @stack('styles')
   <!-- Helpers -->
   <script src="{{ asset('assets/vendor/js/helpers.js') }}"></script>

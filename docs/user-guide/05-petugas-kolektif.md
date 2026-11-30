@@ -1,0 +1,81 @@
+# Panduan Petugas Kolektif (Penagihan Lapangan)
+
+Terima kasih sudah turun ke lapangan! 🙏 Panduan ini menjelaskan cara memakai Billing (atau aplikasi **Skytama Kolektif** di HP) untuk mencatat penagihan dengan cepat dan aman.
+
+## Yang perlu Anda tahu dulu
+
+- Anda hanya melihat **pelanggan yang ditugaskan kepada Anda**: semua pelanggan di desa tempat Anda menjadi **PIC**, ditambah tugas khusus dari koordinator. Tugas khusus hanya berlaku untuk bulan itu.
+- Uang yang Anda terima **belum langsung melunasi tagihan**. Tagihan baru lunas setelah setoran Anda **disahkan** oleh admin atau operator di kantor. Ini demi keamanan Anda dan perusahaan.
+- Semua yang Anda catat tersimpan atas nama Anda. Catat dengan jujur dan lengkap. Bila ada masalah, catatan itulah yang melindungi Anda.
+
+## Membuka daftar tugas
+
+Buka menu **Penagihan Kolektif → Tugas Saya**. Anda akan melihat:
+
+- **Harus ditagih**: pelanggan yang masih punya tagihan, lengkap dengan alamat, nomor telepon, tombol **Maps**, dan **sisa yang harus dibayar**.
+- **Pencapaian**: berapa yang sudah Anda kumpulkan bulan ini dibanding target.
+
+Ketik di kotak cari atau pilih desa, dan daftar langsung tersaring tanpa perlu menekan tombol. Pencarian juga menemukan **nama alias** (nama yang biasa dipakai di lapangan). Di daftar tugas, nama alias tampil besar dan nama KTP kecil di bawahnya.
+
+## Mencatat kunjungan
+
+Setelah bertemu (atau mendatangi) pelanggan, buka namanya lalu isi **Laporan penagihan**. Pertanyaan pertama: **"Apakah pelanggan membayar?"**
+
+### Pelanggan membayar
+
+1. Pilih **Bayar**.
+2. Isi **Nominal diterima** dan **Cara bayar** (tunai, transfer, QRIS). Untuk transfer, pilih bank asalnya.
+3. Kalau bayarnya **sebagian**, aplikasi akan menampilkan *"Bayar sebagian, kurang Rp…"*. Isi **alasannya** dan, bila ada, **janji pelunasan**.
+4. Boleh lampirkan **foto bukti** (opsional).
+5. Klik **Simpan Laporan**.
+6. **Kwitansi** langsung muncul. Klik **Cetak Kwitansi** dan serahkan kepada pelanggan.
+
+### Pelanggan tidak membayar
+
+Pilih **Tidak bayar**, lalu pilih alasannya, misalnya *tidak ada di rumah* atau *belum mau membayar*. Isi **janji bayar** bila pelanggan menyebutkan tanggal. Simpan.
+
+Kunjungan tetap tercatat sebagai bukti bahwa Anda sudah datang.
+
+## Kwitansi gagal tercetak?
+
+Tenang, tidak perlu mencatat ulang. Buka **Riwayat**, cari kwitansinya, lalu klik **Cetak ulang**. Kwitansi cetak ulang akan bertanda *"CETAK ULANG ke-…"*, dan setiap cetak ulang tercatat.
+
+## Bekerja tanpa sinyal: App Offline
+
+Di daerah yang sinyalnya lemah, pakai **App Offline** (menu di halaman Tugas Saya, atau aplikasi Skytama Kolektif di HP Android):
+
+1. **Sebelum berangkat**, buka aplikasinya saat masih ada sinyal supaya daftar tugas terunduh.
+2. Di lapangan, catat seperti biasa. Kwitansi dicetak dengan tanda **SEMENTARA** dan nomor lapangan `KS…`.
+3. Begitu dapat sinyal, aplikasi **mengirim sendiri** catatan Anda ke kantor.
+4. Bila sudah lebih dari 24 jam belum tersambung, aplikasi akan meminta Anda menyambungkan internet dulu sebelum mencatat lagi.
+
+> Jangan menghapus data browser atau aplikasi sebelum semua catatan terkirim. Jumlah yang belum terkirim terlihat di aplikasi.
+
+Kadang catatan offline **masuk pemeriksaan** (konflik), misalnya karena pelanggan sudah membayar di kantor lebih dulu. Itu bukan kesalahan Anda. Admin akan memeriksanya.
+
+## Rekap bayar pelanggan Anda
+
+Menu **Laporan → Rekap Bayar Tahunan** menampilkan pelanggan yang ditugaskan kepada Anda dalam satu tabel per bulan, mirip buku rekap. **Kotak kosong berarti belum lunas.** Pilih desa untuk mempersempit daftar, lalu **Cetak** untuk dibawa ke lapangan.
+
+Cara membaca isi kolom bulan (angka dalam **ribuan rupiah**, 150 = Rp150.000):
+
+| Tampilan | Artinya |
+|---|---|
+| **150** (hijau) | Lunas. Angkanya uang yang dibayar untuk bulan itu. |
+| Kosong | **Belum lunas.** Kalau berwarna merah muda, sudah lewat jatuh tempo. |
+| **50** + *sisa 100* (oranye) | Baru dibayar sebagian. |
+| *lunas* (biru) | Lunas dari deposit: dibayar di muka, atau kelebihan bayar bulan sebelumnya. |
+| *komp* / garis ungu di bawah | Ada potongan kompensasi gangguan. *komp* saja = lunas karena kompensasi. |
+| – (abu-abu) | Belum ada tagihan (belum berlangganan atau belum di-generate). |
+
+## Menyetor uang ke kantor
+
+Bawa uang beserta salinan atau daftar kwitansi ke kantor. Petugas di kantor akan mencocokkan lalu **mengesahkan** setoran Anda. Setelah disahkan, status di **Riwayat** berubah menjadi **Setoran disahkan**.
+
+Kalau setoran **ditolak**, alasannya tertulis di riwayat. Hubungi koordinator Anda.
+
+## Tips di lapangan
+
+- Selalu tawarkan kwitansi, walaupun pelanggan bilang tidak perlu.
+- Catat janji bayar dengan tanggal yang jelas. Ini memudahkan kunjungan berikutnya.
+- Jangan menerima pembayaran untuk pelanggan yang tidak ada di daftar tugas Anda. Arahkan ke kantor atau petugas desanya.

@@ -42,6 +42,7 @@ class AuditTrailTest extends TestCase
             'address' => 'Jl. Audit 1',
             'status' => 'prospect',
             'nik' => '3507123456780001',
+            'google_maps_url' => 'https://maps.google.com/?q=-7.55,112.47',
         ])->assertSessionHasNoErrors();
 
         $customer = Customer::where('name', 'Budi Audit')->sole();
@@ -63,6 +64,7 @@ class AuditTrailTest extends TestCase
             'address' => 'Jl. Audit 1',
             'status' => 'active',
             'nik' => '3507123456780001',
+            'google_maps_url' => 'https://maps.google.com/?q=-7.55,112.47',
         ])->assertSessionHasNoErrors();
 
         $updated = AuditLog::where('event', 'updated')->where('module', 'customers')->sole();
@@ -96,7 +98,7 @@ class AuditTrailTest extends TestCase
         $this->post(route('billings.payments.store', $billing), [
             'amount' => (float) $billing->total_amount,
             'payment_date' => today()->toDateString(),
-            'payment_method' => 'transfer',
+            'payment_method' => 'transfer', 'sender_bank' => 'BRI',
         ])->assertSessionHasNoErrors();
 
         $payment = AuditLog::where('event', 'payment.recorded')->sole();
@@ -189,6 +191,7 @@ class AuditTrailTest extends TestCase
         config(['services.billing_api.permissions' => 'customers.view,customers.create']);
         $this->postJson('/api/v1/customers', [
             'name' => 'Dari Integrasi', 'phone' => '0811', 'address' => 'Jl. B', 'status' => 'prospect',
+            'nik' => '3507000000000003', 'google_maps_url' => 'https://maps.google.com/?q=-7.55,112.47',
         ], $writer)->assertCreated();
 
         $log = AuditLog::where('description', 'like', 'CUS%')->where('actor_type', 'api_key')->sole();

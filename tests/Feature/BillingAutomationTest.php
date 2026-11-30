@@ -87,7 +87,7 @@ class BillingAutomationTest extends TestCase
         $this->assertSame(1, $this->generate($period));
         $this->assertSame(0, $this->generate($period));
 
-        $this->makeService($customer, $user);
+        $this->makeService($this->makeCustomer(), $user);
         $this->assertSame(1, $this->generate($period));
 
         $this->assertSame(

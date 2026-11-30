@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\NetworkSyncLog;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,6 +16,12 @@ Artisan::command('inspire', function () {
 | Server wajib menjalankan setiap menit:  php artisan schedule:run
 | (cron Linux, atau Task Scheduler di Windows/XAMPP). Lihat docs/OPERATIONS.md.
 */
+
+// Downgrade terjadwal berlaku di awal siklus berikutnya (sebelum generate).
+Schedule::command('services:apply-package-changes')
+    ->dailyAt('00:30')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping();
 
 Schedule::command('billing:generate-monthly')
     ->dailyAt('01:00')
@@ -44,3 +51,30 @@ Schedule::command('notifications:dispatch')
 Schedule::command('payments:sync-online')
     ->everyThirtyMinutes()
     ->withoutOverlapping(10);
+
+// Phase 12: rekonsiliasi harian (callback hilang / dibayar tanpa catatan pembayaran).
+Schedule::command('payments:reconcile-online')
+    ->dailyAt('03:15')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping(30);
+
+/*
+| Phase 11 — MikroTik / PPPoE.
+| - network:health          : status router + online PPPoE (tiap 5 menit)
+| - network:sync            : sinkronisasi secret hanya-baca (tiap 15 menit)
+| - network:process-actions : retry tindakan yang menunggu / macet (tiap menit)
+| - Worker antrian "network": production Debian sebaiknya systemd/supervisor
+|   (NETWORK_SCHEDULER_WORKER=false); XAMPP memakai worker dari scheduler.
+*/
+Schedule::command('network:health')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('network:sync')->everyFifteenMinutes()->withoutOverlapping(20);
+Schedule::command('network:process-actions')->everyMinute()->withoutOverlapping(5);
+
+if (config('services.routeros.scheduler_worker')) {
+    Schedule::command('queue:work --queue='.config('services.routeros.queue', 'network').' --stop-when-empty --max-time=50 --tries=1')
+        ->everyMinute()
+        ->withoutOverlapping(5)
+        ->runInBackground();
+}
+
+Schedule::command('model:prune', ['--model' => [NetworkSyncLog::class]])->dailyAt('02:30');

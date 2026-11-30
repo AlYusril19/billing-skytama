@@ -59,13 +59,13 @@
             <tr>
                 <td>
                     @if($billing->customer)
-                        <a href="{{ route('customers.outstanding', $billing->customer) }}" class="fw-semibold">{{ $billing->customer_name }}</a>
+                        <a href="{{ route('customers.outstanding', $billing->customer) }}" class="fw-semibold"><x-customer-name :customer="$billing->customer" :name="$billing->customer_name" /></a>
                         <small class="text-muted d-block">
                             <a href="tel:{{ $billing->customer->phone }}" class="text-muted">{{ $billing->customer->phone }}</a>
                             · {{ $billing->service_number }}
                         </small>
                     @else
-                        {{ $billing->customer_name }}
+                        <x-customer-name :customer="$billing->customer" :name="$billing->customer_name" />
                     @endif
                 </td>
                 <td><a href="{{ route('billings.show', $billing) }}">{{ $billing->invoice_number }}</a></td>

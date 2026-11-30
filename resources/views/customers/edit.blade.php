@@ -6,7 +6,7 @@
 
 <x-page-header title="Edit Customer" subtitle="{{ $customer->customer_code }} — {{ $customer->name }}">
     <x-slot:actions>
-        <x-button.cancel :href="route('customers.show', $customer)">Kembali</x-button.cancel>
+        <x-button.back-to-customers />
     </x-slot:actions>
 </x-page-header>
 

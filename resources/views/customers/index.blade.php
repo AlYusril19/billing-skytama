@@ -11,7 +11,15 @@
             <i class="bx bx-archive me-1" aria-hidden="true"></i>Arsip
         </a>
         @endcan
+        @can('customers.update')
+        <a href="{{ route('customers.alias') }}" class="btn btn-outline-secondary">
+            <i class="bx bx-rename me-1" aria-hidden="true"></i>Isi Nama Alias
+        </a>
+        @endcan
         @can('customers.create')
+        <a href="{{ route('customers.import') }}" class="btn btn-outline-primary">
+            <i class="bx bx-import me-1" aria-hidden="true"></i>Import Excel
+        </a>
         <a href="{{ route('customers.create') }}" class="btn btn-primary">
             <i class="bx bx-plus me-1" aria-hidden="true"></i>Tambah Customer
         </a>
@@ -47,11 +55,11 @@
     </thead>
     <tbody>
         @forelse ($customers as $customer)
-            @php($activeServices = $customer->services->where('status', 'active')->count())
+            @php($service = $customer->services->first())
             <tr>
                 <td>
                     <a href="{{ route('customers.show', $customer) }}" class="fw-semibold d-block">
-                        {{ $customer->name }}
+                        <x-customer-name :customer="$customer" />
                     </a>
                     <small class="text-muted">{{ $customer->customer_code }}@if($customer->village) · {{ $customer->village }}@endif</small>
                 </td>
@@ -59,10 +67,14 @@
                     <a href="tel:{{ $customer->phone }}" class="text-body">{{ $customer->phone }}</a>
                 </td>
                 <td>
-                    @if($customer->services->isEmpty())
-                        <span class="text-muted small">Belum ada</span>
+                    {{-- 1 customer = 1 layanan: tampilkan paket yang dipakai. --}}
+                    @if($service)
+                        <span class="d-block">{{ $service->package?->name ?? '-' }}</span>
+                        @if($service->status !== 'active')
+                            <x-status-badge type="service" :status="$service->status" />
+                        @endif
                     @else
-                        <span class="small">{{ $activeServices }} aktif dari {{ $customer->services->count() }}</span>
+                        <span class="text-muted small">Belum ada</span>
                     @endif
                 </td>
                 <td>
@@ -78,9 +90,11 @@
                 <td>
                     <x-button.action class="justify-content-end" aria-label="Aksi untuk {{ $customer->name }}">
                         <x-button.icon :href="route('customers.show', $customer)" icon="bx-show" label="Detail" variant="primary" />
+                        @if(! $service)
                         @can('services.create')
                         <x-button.icon :href="route('customers.services.create', $customer)" icon="bx-plus-circle" label="Tambah layanan" variant="success" />
                         @endcan
+                        @endif
                         @can('services.view')
                         <x-button.icon :href="route('customers.services.index', $customer)" icon="bx-wifi" label="Daftar layanan" variant="info" />
                         @endcan

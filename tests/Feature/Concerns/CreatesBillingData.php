@@ -27,8 +27,9 @@ trait CreatesBillingData
             'name' => 'Customer '.$this->sequence,
             'phone' => '0812000'.$this->sequence,
             'address' => 'Jl. Test '.$this->sequence,
-            'nik' => '3500000000000001',
-            'npwp' => '01.234.567.8-901.000',
+            'nik' => sprintf('35%014d', $this->sequence),
+            'google_maps_url' => 'https://maps.google.com/?q=-7.55,112.47',
+            'npwp' => sprintf('01.234.567.8-%03d.000', $this->sequence),
             'status' => 'active',
         ], $attributes));
     }

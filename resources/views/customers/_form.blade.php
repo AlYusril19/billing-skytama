@@ -12,7 +12,12 @@
 <x-card title="Identitas" class="mb-4">
     <div class="row">
         <div class="col-md-6">
-            <x-form.input name="name" label="Nama Customer" :value="$c->name" required autocomplete="off" />
+            <x-form.input name="name" label="Nama Customer (sesuai KTP)" :value="$c->name" required autocomplete="off" />
+        </div>
+        <div class="col-md-6">
+            <x-form.input name="alias" label="Nama Alias" :value="$c->alias" autocomplete="off" maxlength="150"
+                          placeholder="mis. Ica, B. Lin sekolahan, Ferdi / P. Sulis"
+                          help="Nama yang dikenal di lapangan bila berbeda dari KTP. Ikut dicari dan tampil di daftar penagihan." />
         </div>
         <div class="col-md-6">
             <x-form.select name="status" label="Status" :options="\App\Models\Customer::STATUSES" :selected="$c->status ?? 'prospect'" required />
@@ -24,7 +29,7 @@
             <x-form.input name="pic" label="PIC / Penanggung Jawab" :value="$c->pic" />
         </div>
         <div class="col-md-6">
-            <x-form.input name="nik" label="NIK" :value="$c->nik" inputmode="numeric" maxlength="16" placeholder="16 digit" />
+            <x-form.input name="nik" label="NIK" :value="$c->nik" inputmode="numeric" maxlength="16" required placeholder="16 digit" />
         </div>
         <div class="col-md-6">
             <x-form.input name="npwp" label="NPWP" :value="$c->npwp" />
@@ -64,7 +69,7 @@
             <x-form.input name="longitude" label="Longitude" :value="$c->longitude" inputmode="decimal" placeholder="112.4" />
         </div>
         <div class="col-md-4">
-            <x-form.input name="google_maps_url" label="Link Google Maps" type="url" :value="$c->google_maps_url" placeholder="https://maps.google.com/…" />
+            <x-form.input name="google_maps_url" label="Link Google Maps" type="url" :value="$c->google_maps_url" required placeholder="https://maps.google.com/…" />
         </div>
     </div>
 </x-card>
@@ -74,7 +79,7 @@
 
     <x-slot:footer>
         <div class="d-flex justify-content-end gap-2">
-            <x-button.cancel :href="$c->exists ? route('customers.show', $c) : route('customers.index')" />
+            <x-button.cancel :href="session('customers.list_url', route('customers.index'))" />
             <x-button.save />
         </div>
     </x-slot:footer>

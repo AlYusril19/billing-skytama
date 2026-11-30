@@ -68,6 +68,11 @@
                     <x-button.action class="justify-content-end" aria-label="Aksi untuk layanan {{ $service->service_number }}">
                         <x-button.icon :href="route('customers.show', $service->customer)" icon="bx-user" label="Lihat pelanggan" variant="primary" />
                         @can('services.update')
+                        @can('services.change-package')
+                        @if($service->status === 'active')
+                        <x-button.icon :href="route('customers.services.change-package', [$service->customer, $service])" icon="bx-transfer-alt" label="Ubah paket" variant="primary" />
+                        @endif
+                        @endcan
                         <x-button.icon :href="route('customers.services.edit', [$service->customer, $service])" icon="bx-edit" label="Edit layanan" variant="warning" />
                         @endcan
                     </x-button.action>

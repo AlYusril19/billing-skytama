@@ -24,6 +24,8 @@ class PaymentController extends Controller
 
         return view('payments.create', [
             'billing' => $billing,
+            // Untuk pratinjau: kelebihan bayar melunasi tagihan lain dulu, sisanya deposit.
+            'otherUnpaid' => $this->paymentService->otherUnpaidBillings($billing),
         ]);
     }
 
@@ -37,18 +39,34 @@ class PaymentController extends Controller
                 ->with('error', 'Billing ini sudah lunas atau dibatalkan.');
         }
 
+        $allowExcess = $request->boolean('excess_to_deposit');
+
         $validated = $request->validate(
-            PaymentService::rules($remaining),
+            PaymentService::rules($remaining, $allowExcess),
             [
                 'amount.max' => 'Nominal melebihi sisa tagihan.',
                 'payment_date.before_or_equal' => 'Tanggal bayar tidak boleh di masa depan.',
-            ]
+            ] + PaymentService::bankMessages()
         );
 
-        $this->paymentService->record($billing, $validated, $request->user()?->id);
+        if (! $allowExcess) {
+            $this->paymentService->record($billing, $validated, $request->user()?->id);
+
+            return redirect()->route('billings.show', $billing)->with('success', 'Pembayaran berhasil dicatat.');
+        }
+
+        $result = $this->paymentService->recordWithExcess($billing, $validated, $request->user()?->id, (bool) $request->user()?->can('deposits.create'));
+        $rupiah = fn (float $v) => 'Rp '.number_format($v, 0, ',', '.');
+        $parts = array_map(fn ($o) => $o['invoice_number'].' '.$rupiah($o['amount']).($o['paid_off'] ? ' (lunas)' : ' (sebagian)'), $result['others']);
+
+        if ($result['deposit']) {
+            $parts[] = 'saldo deposit '.$rupiah((float) $result['deposit']->amount);
+        }
 
         return redirect()
             ->route('billings.show', $billing)
-            ->with('success', 'Pembayaran berhasil dicatat.');
+            ->with('success', $parts
+                ? 'Pembayaran dicatat. Kelebihan dipakai untuk: '.implode(', ', $parts).'.'
+                : 'Pembayaran berhasil dicatat.');
     }
 }

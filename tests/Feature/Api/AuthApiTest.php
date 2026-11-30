@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -112,6 +113,8 @@ class AuthApiTest extends TestCase
             'phone' => '0811',
             'address' => 'Jl. A',
             'status' => 'prospect',
+            'nik' => '3507000000000004',
+            'google_maps_url' => 'https://maps.google.com/?q=-7.55,112.47',
         ])->assertCreated();
 
         $user = User::where('master_user_id', 501)->first();
@@ -169,9 +172,10 @@ class AuthApiTest extends TestCase
             ->getJson('/api/v1/auth/me')
             ->assertForbidden();
     }
+
     public function test_gudang_unavailable_returns_503_not_500(): void
     {
-        Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('timeout'));
+        Http::fake(fn () => throw new ConnectionException('timeout'));
 
         $this->postJson('/api/v1/auth/login', ['email' => 'admin@skytama.test', 'password' => 'benar'])
             ->assertStatus(503);

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 class NotificationLog extends Model
 {
     public const CHANNEL_WHATSAPP = 'whatsapp';
+
     public const CHANNEL_TELEGRAM = 'telegram';
 
     public const CHANNELS = [
@@ -18,8 +19,11 @@ class NotificationLog extends Model
     ];
 
     public const STATUS_PENDING = 'pending';
+
     public const STATUS_SENDING = 'sending';
+
     public const STATUS_SENT = 'sent';
+
     public const STATUS_FAILED = 'failed';
 
     public const STATUSES = [
@@ -37,6 +41,7 @@ class NotificationLog extends Model
         'payment_received' => 'Bukti pembayaran',
         'admin_payment' => 'Admin: pembayaran masuk',
         'admin_generate' => 'Admin: generate billing',
+        'admin_network' => 'Admin: jaringan / router',
         'test' => 'Pesan uji',
     ];
 

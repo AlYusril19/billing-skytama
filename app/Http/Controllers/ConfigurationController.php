@@ -2,17 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Services\Configuration\ConfigurationService;
-use App\Models\Configuration;
 use App\Http\Requests\UpdateConfigurationRequest;
+use App\Services\Configuration\ConfigurationService;
+use App\Services\Notification\NotificationSettings;
 
 class ConfigurationController extends Controller
 {
     public function __construct(
         protected ConfigurationService $configurationService
-    ) {
-    }
+    ) {}
+
     /**
      * Display a listing of the resource.
      */
@@ -24,7 +23,7 @@ class ConfigurationController extends Controller
             'serviceConfigurations' => $this->configurationService->getByGroup('service'),
             'generalConfigurations' => $this->configurationService->getByGroup('general'),
             'notificationConfigurations' => $this->configurationService->getByGroup('notification')
-                ->sortBy(fn ($c) => array_search($c->key, array_column(\App\Services\Notification\NotificationSettings::defaults(), 'key')))
+                ->sortBy(fn ($c) => array_search($c->key, array_column(NotificationSettings::defaults(), 'key')))
                 ->values(),
         ]);
     }
@@ -35,6 +34,16 @@ class ConfigurationController extends Controller
     public function update(UpdateConfigurationRequest $request)
     {
         $configurations = $request->validated()['configurations'];
+
+        // Target penagihan punya menu & permission sendiri.
+        unset($configurations['collection_target_1'], $configurations['collection_target_2']);
+
+        // Prorata mengubah nominal tagihan: butuh permission khusus.
+        if (array_key_exists('prorate_enabled', $configurations)
+            && (string) $configurations['prorate_enabled'] !== (string) $this->configurationService->get('prorate_enabled', '0')
+            && ! $request->user()->can('billing.prorate')) {
+            abort(403, 'Anda tidak berhak mengubah konfigurasi prorata.');
+        }
 
         if ($request->hasFile('configurations.company_logo')) {
 
@@ -56,5 +65,4 @@ class ConfigurationController extends Controller
                 'Konfigurasi berhasil diperbarui.'
             );
     }
-    
 }

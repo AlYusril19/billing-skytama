@@ -2,8 +2,9 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use App\Models\CustomerService;
+use App\Services\CustomerService\FirstBillingService;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -33,6 +34,8 @@ class StoreCustomerServiceRequest extends FormRequest
 
             'billing_day' => ['required', 'integer', 'between:1,31'],
 
+            'billing_term' => ['nullable', Rule::in(array_keys(CustomerService::BILLING_TERMS))],
+
             'monthly_price' => ['required', 'numeric', 'min:0'],
 
             'installation_fee' => ['nullable', 'numeric', 'min:0'],
@@ -40,7 +43,7 @@ class StoreCustomerServiceRequest extends FormRequest
             'status' => ['required', Rule::in(CustomerService::STATUSES)],
 
             'notes' => ['nullable', 'string'],
-        ];
+        ] + FirstBillingService::rules();
     }
 
     public function attributes(): array
@@ -50,6 +53,7 @@ class StoreCustomerServiceRequest extends FormRequest
             'activation_date' => 'Tanggal Aktivasi',
             'billing_start_date' => 'Tanggal Mulai Billing',
             'billing_day' => 'Tanggal Billing',
+            'billing_term' => 'Aturan Bayar',
             'monthly_price' => 'Harga Bulanan',
             'installation_fee' => 'Biaya Instalasi',
             'status' => 'Status',

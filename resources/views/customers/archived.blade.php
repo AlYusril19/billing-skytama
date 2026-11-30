@@ -50,7 +50,7 @@
 
                 <td>{{ $customer->customer_code }}</td>
 
-                <td>{{ $customer->name }}</td>
+                <td><x-customer-name :customer="$customer" /></td>
 
                 <td>{{ $customer->phone }}</td>
 

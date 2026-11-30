@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Billing;
-use App\Models\Configuration;
 use App\Services\Billing\BillingService;
 use Database\Seeders\ConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,7 +35,8 @@ class PageSmokeTest extends TestCase
             'customer show' => ['/customers/{customer}'],
             'customer edit' => ['/customers/{customer}/edit'],
             'customer services' => ['/customers/{customer}/services'],
-            'customer service create' => ['/customers/{customer}/services/create'],
+            'customer service create' => ['/customers/{newcustomer}/services/create'],
+            'customer change package' => ['/customers/{customer}/services/{service}/change-package'],
             'customer service edit' => ['/customers/{customer}/services/{service}/edit'],
             'customer billing history' => ['/customers/{customer}/billing-history'],
             'customer outstanding' => ['/customers/{customer}/outstanding'],
@@ -62,6 +62,14 @@ class PageSmokeTest extends TestCase
             'report overdue filter' => ['/billings/report?status=overdue'],
             'customer history overdue' => ['/customers/{customer}/billing-history?status=overdue'],
             'archived customer history' => ['/customers/{archived}/billing-history'],
+            'deposits' => ['/deposits'],
+            'deposit create' => ['/deposits/create'],
+            'deposit create for customer' => ['/deposits/create?customer_id={customer}'],
+            'customer deposits' => ['/customers/{customer}/deposits'],
+            'archived customer deposits' => ['/customers/{archived}/deposits'],
+            'compensations' => ['/compensations'],
+            'compensation create' => ['/compensations/create?customer_service_id={service}'],
+            'collection targets' => ['/collection-targets'],
         ];
     }
 
@@ -71,18 +79,29 @@ class PageSmokeTest extends TestCase
         $this->seed(ConfigurationSeeder::class);
 
         $user = $this->makeUser();
-        $customer = $this->makeCustomer();
+        // Semua kolom opsional diisi supaya format tanggal dll. ikut teruji.
+        $customer = $this->makeCustomer([
+            'email' => 'smoke@example.test', 'company' => 'PT Uji', 'pic' => 'Andi', 'village' => 'Sukamaju',
+            'latitude' => -7.25, 'longitude' => 112.75, 'installation_location' => 'Tiang 12',
+            'installation_date' => '2026-11-01', 'notes' => 'Catatan uji',
+        ]);
         $service = $this->makeService($customer, $user);
+        $service->update([
+            'activation_date' => '2026-10-01', 'billing_start_date' => '2026-10-01',
+            'suspension_tolerance_until' => '2026-12-31',
+        ]);
         $period = $this->makePeriod($user);
 
         $archived = $this->makeCustomer();
         $archived->delete();
+        $newCustomer = $this->makeCustomer(); // belum punya layanan (1 customer = 1 layanan)
 
         $this->actingAs($user);
         app(BillingService::class)->generate($period);
         $billing = Billing::firstOrFail();
 
         $uri = strtr($uri, [
+            '{newcustomer}' => $newCustomer->id,
             '{customer}' => $customer->id,
             '{archived}' => $archived->id,
             '{service}' => $service->id,

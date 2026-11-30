@@ -20,7 +20,6 @@ class CustomerArchiveTest extends TestCase
         $user = $this->makeUser();
         $customer = $this->makeCustomer();
         $active = $this->makeService($customer, $user, 'active');
-        $suspended = $this->makeService($customer, $user, 'suspended');
 
         $period = $this->makePeriod($user);
         $this->actingAs($user);
@@ -31,7 +30,6 @@ class CustomerArchiveTest extends TestCase
 
         $this->assertSoftDeleted($customer);
         $this->assertSame(CustomerService::STATUS_TERMINATED, $active->fresh()->status);
-        $this->assertSame(CustomerService::STATUS_TERMINATED, $suspended->fresh()->status);
 
         // Billing tetap ada (tidak ikut dihapus) dan tetap terbaca dari laporan.
         $this->assertSame(1, Billing::count());

@@ -19,6 +19,7 @@ class CustomerResource extends JsonResource
             'customer_code' => $this->customer_code,
 
             'name' => $this->name,
+            'alias' => $this->alias,
             'company' => $this->company,
             'pic' => $this->pic,
 
@@ -33,7 +34,7 @@ class CustomerResource extends JsonResource
             'google_maps_url' => $this->google_maps_url,
 
             'installation_location' => $this->installation_location,
-            'installation_date' => $this->installation_date,
+            'installation_date' => $this->installation_date?->format('Y-m-d'),
 
             'status' => $this->status,
             'notes' => $this->notes,

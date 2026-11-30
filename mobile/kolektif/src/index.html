@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id" class="light-style" dir="ltr" data-theme="theme-default">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src *; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="theme-color" content="#696cff">
+    <title>Skytama Kolektif</title>
+    <link rel="stylesheet" href="assets/vendor/fonts/boxicons.css">
+    <link rel="stylesheet" href="assets/vendor/css/core.css">
+    <link rel="stylesheet" href="assets/vendor/css/theme-default.css">
+    <link rel="stylesheet" href="assets/css/kolektif-app.css">
+    <link rel="stylesheet" href="native.css">
+</head>
+<body>
+    <div id="kolektif-app" data-mode="native">
+        <header class="ka-header">
+            <a href="#/" class="ka-brand"><i class="bx bx-receipt" aria-hidden="true"></i> Kolektif</a>
+            <span id="ka-net" class="badge rounded-pill bg-secondary" role="status" aria-live="polite">…</span>
+            <button type="button" class="btn btn-sm btn-icon btn-outline-light ms-1" id="ka-menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="ka-menu"><i class="bx bx-dots-vertical-rounded" aria-hidden="true"></i></button>
+            <div id="ka-menu" class="ka-menu card shadow" hidden>
+                <div class="list-group list-group-flush">
+                    <a class="list-group-item list-group-item-action" href="#/antrean"><i class="bx bx-sync me-2" aria-hidden="true"></i>Antrean</a>
+                    <a class="list-group-item list-group-item-action" href="#/printer" id="ka-printer-link"><i class="bx bx-printer me-2" aria-hidden="true"></i>Printer</a>
+                    <button type="button" class="list-group-item list-group-item-action" id="ka-lock-now"><i class="bx bx-lock-alt me-2" aria-hidden="true"></i>Kunci app</button>
+                    <button type="button" class="list-group-item list-group-item-action text-danger" id="ka-logout"><i class="bx bx-log-out me-2" aria-hidden="true"></i>Keluar</button>
+                </div>
+            </div>
+        </header>
+
+        <main id="ka-main" class="ka-main" tabindex="-1">
+            <div class="text-center text-muted py-5">
+                <div class="spinner-border text-primary mb-2" role="status"></div>
+                <div>Menyiapkan app…</div>
+            </div>
+        </main>
+
+        <div id="ka-toast" class="ka-toast" role="status" aria-live="polite" title="Ketuk untuk menutup" hidden></div>
+    </div>
+
+    <!-- Layar login / PIN / perangkat tidak aman (di atas app) -->
+    <div id="ka-gate" class="ka-gate" hidden></div>
+
+    <script src="config.js"></script>
+    <script src="escpos.js"></script>
+    <script src="native.js"></script>
+    <script src="assets/vendor/libs/dexie/dexie.min.js"></script>
+    <script src="assets/js/kolektif/app.js"></script>
+</body>
+</html>

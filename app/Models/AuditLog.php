@@ -23,6 +23,9 @@ class AuditLog extends Model
 
     public const ACTOR_GUEST = 'guest';
 
+    /** Pelanggan dari portal (Phase 12). */
+    public const ACTOR_CUSTOMER = 'customer';
+
     /** Label modul untuk filter & tampilan. */
     public const MODULES = [
         'auth' => 'Login & Sesi',
@@ -33,7 +36,14 @@ class AuditLog extends Model
         'billing' => 'Billing',
         'payments' => 'Pembayaran',
         'notifications' => 'Notifikasi',
+        'network' => 'Jaringan',
         'configurations' => 'Konfigurasi',
+        'deposits' => 'Deposit / Saldo',
+        'compensations' => 'Kompensasi',
+        'collection' => 'Target Penagihan',
+        'portal' => 'Portal Pelanggan',
+        'landing' => 'Landing Page',
+        'collection' => 'Penagihan Kolektif',
     ];
 
     /** Label event yang umum; event lain ditampilkan apa adanya. */
@@ -42,8 +52,12 @@ class AuditLog extends Model
         'auth.failed' => 'Login gagal',
         'auth.logout' => 'Logout',
         'auth.forced_logout' => 'Sesi diakhiri sistem',
+        'auth.idle_logout' => 'Logout otomatis (tidak aktif)',
         'auth.password_changed' => 'Ganti password',
         'created' => 'Dibuat',
+        'customer.imported' => 'Import customer',
+        'opening_balance.posted' => 'Saldo awal diimpor',
+        'opening_balance.reverted' => 'Batch saldo awal dibatalkan',
         'updated' => 'Diubah',
         'deleted' => 'Dihapus',
         'restored' => 'Dipulihkan',
@@ -52,6 +66,29 @@ class AuditLog extends Model
         'payment.recorded' => 'Pembayaran dicatat',
         'payment.link_created' => 'Invoice online dibuat',
         'payment.online_paid' => 'Pembayaran online diterima',
+        'payment.online_failed' => 'Pembayaran online gagal / kedaluwarsa',
+        'payment.callback_received' => 'Callback gateway diterima',
+        'payment.callback_rejected' => 'Callback gateway ditolak',
+        'payment.reconcile_flagged' => 'Rekonsiliasi: perlu dicek',
+        'portal.login' => 'Login portal pelanggan',
+        'portal.login_failed' => 'Login portal gagal',
+        'portal.logout' => 'Logout portal pelanggan',
+        'portal.invited' => 'Undangan portal dikirim',
+        'portal.activation_requested' => 'Permintaan aktivasi portal',
+        'portal.activation_rejected' => 'Aktivasi portal ditolak',
+        'portal.activated' => 'Akun portal diaktifkan pelanggan',
+        'portal.password_reset_requested' => 'Minta reset password portal',
+        'portal.password_reset' => 'Reset password portal',
+        'portal.password_changed' => 'Ganti password portal',
+        'portal.disabled' => 'Akun portal dinonaktifkan',
+        'portal.enabled' => 'Akun portal diaktifkan kembali',
+        'portal.email_changed' => 'Email diubah dari portal',
+        'portal.change_requested' => 'Permintaan ubah data',
+        'portal.change_approved' => 'Permintaan ubah data disetujui',
+        'portal.change_rejected' => 'Permintaan ubah data ditolak',
+        'portal.change_cancelled' => 'Permintaan ubah data dibatalkan',
+        'portal.payment_started' => 'Pelanggan memulai pembayaran online',
+        'portal.topup_started' => 'Pelanggan memulai isi saldo online',
         'notification.reminder' => 'Kirim pengingat',
         'notification.resend' => 'Kirim ulang notifikasi',
         'notification.test' => 'Kirim pesan uji',
@@ -61,6 +98,31 @@ class AuditLog extends Model
         'role.updated' => 'Role diubah',
         'role.deleted' => 'Role dihapus',
         'user.roles_updated' => 'Role user diubah',
+        'network.mapped' => 'Pemetaan PPPoE diubah',
+        'network.unmapped' => 'Pemetaan PPPoE dihapus',
+        'network.action_requested' => 'Tindakan jaringan diajukan',
+        'network.action_approved' => 'Tindakan jaringan disetujui',
+        'network.action_cancelled' => 'Tindakan jaringan dibatalkan',
+        'network.action_succeeded' => 'Tindakan jaringan berhasil',
+        'network.action_failed' => 'Tindakan jaringan gagal',
+        'network.restore_direct' => 'Restore tanpa tindakan router',
+        'deposit.recorded' => 'Deposit dicatat',
+        'deposit.allocated' => 'Saldo dialokasikan ke tagihan',
+        'deposit.refunded' => 'Refund saldo',
+        'billing.prorated' => 'Tagihan prorata dibuat',
+        'billing.adjusted' => 'Nominal tagihan disesuaikan',
+        'service.package_changed' => 'Paket layanan diubah',
+        'service.package_change_scheduled' => 'Ubah paket dijadwalkan',
+        'service.package_change_cancelled' => 'Jadwal ubah paket dibatalkan',
+        'refund.requested' => 'Refund pelanggan diajukan',
+        'refund.paid' => 'Refund pelanggan dibayar',
+        'refund.cancelled' => 'Refund pelanggan dibatalkan',
+        'service.first_billing' => 'Kebijakan tagihan awal',
+        'compensation.created' => 'Kompensasi diajukan',
+        'compensation.approved' => 'Kompensasi disetujui',
+        'compensation.applied' => 'Kompensasi memotong tagihan',
+        'compensation.cancelled' => 'Kompensasi dibatalkan',
+        'collection_target.updated' => 'Target penagihan diubah',
     ];
 
     protected $guarded = ['id'];
@@ -107,6 +169,7 @@ class AuditLog extends Model
             self::ACTOR_API_KEY => 'API Key',
             self::ACTOR_SYSTEM => 'Sistem',
             self::ACTOR_GUEST => $this->meta['email'] ?? 'Tamu',
+            self::ACTOR_CUSTOMER => $this->user_name ?? 'Pelanggan',
             default => $this->user_name ?? 'User #'.$this->user_id,
         };
     }

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Skytama Kolektif</string>
+    <string name="title_activity_main">Skytama Kolektif</string>
+    <string name="package_name">id.skytama.kolektif</string>
+    <string name="custom_url_scheme">id.skytama.kolektif</string>
+</resources>

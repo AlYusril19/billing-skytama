@@ -33,6 +33,27 @@
             'sent' => ['Terkirim', 'success'],
             'failed' => ['Gagal', 'danger'],
         ],
+        'router' => [
+            'unknown' => ['Belum dicek', 'secondary'],
+            'online' => ['Online', 'success'],
+            'offline' => ['Offline', 'danger'],
+        ],
+        'network' => [
+            'unmapped' => ['Belum dipetakan', 'secondary'],
+            'unknown' => ['Belum sync', 'secondary'],
+            'missing' => ['Secret hilang', 'danger'],
+            'isolated' => ['Terisolir', 'warning'],
+            'online' => ['Online', 'success'],
+            'offline' => ['Offline', 'secondary'],
+        ],
+        'action' => [
+            'pending_approval' => ['Menunggu persetujuan', 'warning'],
+            'approved' => ['Antri', 'info'],
+            'running' => ['Berjalan', 'info'],
+            'succeeded' => ['Berhasil', 'success'],
+            'failed' => ['Gagal', 'danger'],
+            'cancelled' => ['Dibatalkan', 'secondary'],
+        ],
         'online' => [
             'pending' => ['Menunggu bayar', 'warning'],
             'paid' => ['Dibayar', 'success'],

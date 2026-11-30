@@ -187,3 +187,230 @@ Accepted
 
 Tanggal:
 25 November 2026
+
+---
+
+## Integrasi MikroTik: protokol API RouterOS, tindakan dengan persetujuan & verifikasi (Phase 11)
+
+Router campuran RouterOS v6 dan v7, PPPoE secret lokal di setiap router (tanpa RADIUS).
+Keputusan (audit Phase 11, K1–K11):
+
+- **K1** Protokol API RouterOS (8728/8729) karena REST hanya ada di v7. Client ditulis sendiri
+  (`RouterOsApiClient`, tanpa paket & tanpa `ext-sockets`), login v6.43+ dan challenge MD5 lama.
+- **K2** Suspend = ganti profile secret ke profile isolir router (`expired`) lalu putus sesi aktif;
+  router tanpa profile isolir memakai disable secret. Profile asal disimpan untuk restore.
+- **K3** Pengajuan (`network.actions.request`) dan persetujuan (`network.actions.approve`) dipisah;
+  pemegang izin setuju langsung menyetujui pengajuannya sendiri.
+- **K4** Status layanan hanya berubah setelah perubahan di router dibaca ulang dan cocok.
+  Layanan belum dipetakan tetap memakai perilaku lama (status Billing saja) selama masa transisi;
+  `NETWORK_REQUIRE_MAPPING=true` untuk mewajibkan pemetaan.
+- **K5** Pemetaan memperluas tabel `service_connections` yang sudah ada (kosong), bukan tabel baru.
+- **K6** Password PPPoE tidak disimpan di Billing (kolom `pppoe_password` dihapus).
+- **K7** Sinkronisasi hanya membaca; Billing tidak membuat / menghapus secret.
+- **K8** Arsip customer membuat permintaan suspend yang menunggu persetujuan.
+- **K9** Eksekusi lewat job antrian `network` (worker systemd di Debian; worker dari scheduler di XAMPP).
+  Retry dikelola di tabel (`attempts`, `next_attempt_at`), hanya untuk gangguan koneksi, maks. 3×.
+- **K10** Siap restore = tidak ada tagihan bersisa yang lewat batas suspend; selain itu wajib alasan.
+  Pembayaran tidak pernah memulihkan layanan otomatis.
+- **K11** Form layanan menolak perubahan aktif ↔ suspend untuk layanan terpetakan.
+
+Perintah ke router dibatasi pada `/ppp/secret` (baca, set profile/disabled), `/ppp/active`
+(baca, remove), `/ppp/profile` dan `/system/identity|resource` (baca). Password router terenkripsi
+`APP_KEY`, disembunyikan dari JSON, audit, dan log. Satu layanan hanya boleh punya satu tindakan terbuka
+(dikunci per baris layanan) dan eksekusi diklaim atomik sehingga tidak berjalan ganda.
+
+Status:
+Accepted
+
+Tanggal:
+25 November 2026
+
+## Prorata, deposit, kompensasi & target penagihan (25 Nov 2026)
+
+Keputusan bisnis dikonfirmasi user sebelum implementasi (D1–D14 + jawaban lanjutan):
+
+- **Siklus** = tanggal tagihan s/d sehari sebelum tanggal tagihan berikutnya; tagihan dibayar di
+  muka (periode November = layanan 5 Nov – 4 Des). Pembagi = hari aktual siklus.
+- **Prorata aktivasi** dari tanggal aktivasi s/d akhir siklus, inklusif (29 Okt – 4 Nov = 7 hari),
+  dibulatkan ke rupiah penuh (setengah ke atas). Konfigurasi `prorate_enabled` (default 0 agar
+  perilaku lama tidak berubah sampai diaktifkan admin dengan permission `billing.prorate`).
+- **Prorata suspend**: tagihan siklus berjalan dipotong ke hari aktif; selama suspend tidak ditagih;
+  restore ditagih prorata dari tanggal restore. Bulan terminasi tetap penuh.
+- **Tagihan awal**: `prorate_only` / `prorate_next` / `full_next`. Revisi 26 Nov 2026 (hasil uji
+  coba user): bagian bulan berikutnya langsung dibuat sebagai **tagihan** periode berikutnya
+  (bukan deposit), sehingga total prorata + bulan depan tertagih. Jatuh tempo mengikuti aturan
+  billing; generate periode itu tidak menagih ulang. Jatuh tempo prorata ≥ tanggal mulai.
+- **Deposit** dicatat terpisah dari payment (uang masuk di tanggal diterima). Alokasi membuat
+  payment bermetode `deposit` agar semua laporan yang menjumlah `payments` tetap konsisten;
+  tagihan yang dibayar dari deposit dikeluarkan dari target penagihan. Alokasi otomatis saat
+  tagihan dibuat. Kelebihan pembayaran (form dengan centang, Duitku) melunasi tagihan lain
+  customer yang belum lunas lebih dulu (pembayaran biasa + bukti bayar per tagihan, dihitung
+  pendapatan/target), baru sisanya menjadi deposit (revisi 26 Nov 2026).
+  Kelebihan karena tagihan turun (prorata suspend) dipindah lewat payment `deposit` negatif +
+  deposit non-kas, sehingga payment historis tidak diubah.
+- **Kompensasi** memotong `billings.discount` lewat `compensation_applications` setelah disetujui;
+  sisa / tagihan lunas → tagihan berikutnya (bukan deposit, agar tidak terhitung uang terkumpul).
+  Downtime lintas siklus dipecah; tumpang tindih & persentase ganda per periode ditolak.
+  Koreksi hanya lewat pembatalan beralasan selama potongannya belum ada di tagihan lunas.
+- **Target penagihan** (laporan & acuan bonus staf admin) — revisi 26 Nov 2026, seperti target
+  pendapatan: target = total tagihan layanan di periode M − bagian yang sudah dibayar deposit;
+  pencapaian bulan M = tagihan (periode mana pun) yang lunas di bulan M + deposit diterima di bulan M
+  − refund. Pelunasan tunggakan menaikkan pencapaian bulan pelunasannya (bisa > 100%); bayar
+  sebagian belum dihitung; layanan yang disuspend sejak bulan sebelumnya tidak punya tagihan
+  sehingga tidak masuk target. Target 1/2 disnapshot per periode saat generate. Hanya admin.
+- Konkurensi: semua perubahan saldo mengunci baris customer → billing → deposit (urutan sama).
+- **Isi saldo lewat Duitku** (permintaan lanjutan): `online_payments.billing_id` dibuat nullable +
+  kolom `purpose` (`billing` | `deposit`). Link dibuat admin (`deposits.create` + `payments.online`),
+  callback sukses → deposit `online` dengan kunci idempotensi per transaksi. Tidak langsung melunasi
+  tagihan lama; saldo dipakai otomatis saat tagihan berikutnya dibuat atau lewat "Bayar dari Saldo".
+- **Deposit hanya tanpa tunggakan** (permintaan user): setoran admin/API, isi saldo Duitku (dan
+  portal pelanggan nanti), serta pembayaran di muka ditolak selama ada tagihan belum lunas; dicek di
+  `DepositService` setelah baris customer dikunci. Jalur untuk pelanggan bertunggakan = bayar tagihan
+  dengan kelebihan → deposit. Kelebihan bayar & penyesuaian sistem tidak terkena aturan ini.
+
+## 1 customer = 1 layanan & ubah paket (26 Nov 2026)
+
+- **Aturan ISP**: satu customer satu layanan, dijaga di model (`CustomerService::creating`) dan di
+  form/API (customer dikunci saat membuat layanan). Ganti kecepatan = ubah paket; berhenti lalu
+  berlangganan lagi = aktifkan kembali layanan yang diputus (prorata seperti restore). Alasan: riwayat
+  tagihan, saldo, dan pemetaan PPPoE tetap di satu nomor layanan.
+- **Upgrade = prorata selisih** (dipilih user): tagihan siklus berjalan dihitung ulang per tanggal
+  harga (`price_changes` di `prorate_snapshot`, dibulatkan sekali). Suspend/restore berikutnya tetap
+  memakai rincian harga itu. Tanpa prorata (konfigurasi) upgrade dijadwalkan ke siklus berikutnya.
+- **Downgrade = siklus berikutnya** (dipilih user): siklus berjalan sudah dibayar di muka, tanpa refund.
+  Harga baru dibaca saat generate (`PackageChangeService::priceAt`), jadi generate sebelum tanggal
+  efektif sudah benar; scheduler hanya mengganti paket di layanan.
+- Paket/harga layanan berjalan tidak bisa diubah lewat form edit (sebelumnya bisa tanpa jejak).
+  Riwayat di tabel `service_package_changes`; permission baru `services.change-package`.
+- Router: profile PPPoE tidak diubah otomatis (paket belum punya pemetaan profile).
+
+## Bayar di awal / bayar di akhir & refund putus (26 Nov 2026)
+
+- Data nyata punya dua aturan bayar dengan tanggal tagih sama (5): `prepaid` (default) dan
+  `postpaid` (aturan lama). Disimpan per layanan (`customer_services.billing_term`) dan disalin ke
+  tagihan. Bayar di akhir: periode M menagih siklus pemakaian M−1 (dipilih user: tagihan 5 Des =
+  pemakaian 5 Nov – 4 Des). Kompensasi gangguan siklus M−1 memotong tagihan periode M.
+- Putus di tengah siklus (dipilih user): bayar di awal pasti refund — sisa hari terbayar menjadi saldo,
+  saldo melunasi tunggakan, sisanya antrian refund yang dibayar admin (`service_refunds` → refund
+  deposit). Bayar di akhir pasti tagihan baru — tagihan akhir pemakaian langsung terbit, jatuh tempo
+  hari itu. Suspend bayar di awal: sisa hari menjadi saldo untuk restore (bukan refund tunai).
+- Putus & bayar di akhir dihitung per hari walau `prorate_enabled` nonaktif (tanpa itu pemakaian
+  bayar di akhir hilang / bayar di awal tidak pernah refund). Prorata suspend/restore bayar di awal
+  tetap mengikuti konfigurasi seperti sebelumnya. Revisi atas keputusan lama "putus = tetap 1 bulan".
+- Arsip customer memutus layanan satu per satu (bukan update massal) agar tagihan akhir & refund ikut
+  terproses.
+- Ubah paket bayar di akhir: tagihan terbit belakangan, jadi harga per tanggal dibaca dari riwayat
+  ubah paket (`PackageChangeService::pricingFor`) saat generate.
+
+## Portal pelanggan & pembayaran online mandiri — Phase 12 (26 Nov 2026)
+
+- Akun pelanggan = tabel `customer_accounts` + guard `customer` (session) dan token portal sendiri untuk
+  API. Tidak memakai tabel `users`/Gudang, tidak punya role/permission admin. Sesi admin dan pelanggan
+  di browser yang sama tidak saling memberi akses.
+- Pembuatan akun (dipilih user): undangan admin lewat WhatsApp **dan** aktivasi mandiri yang harus
+  disetujui admin. Akun tidak pernah dibuat massal/otomatis; password selalu dibuat pelanggan sendiri.
+  Login: No. Pelanggan atau No. HP (No. HP dipakai >1 akun → harus pakai No. Pelanggan).
+- Pembayaran online dari portal = **sisa tagihan penuh** (dipilih user; kebijakan parsial lama tidak
+  diubah — parsial tetap hanya lewat admin).
+- Metode bayar dipilih di **popup Duitku POP di dalam web Skytama** (dipilih user): `checkout.process`
+  dari `duitku.js`, cadangan redirect `payment_url`. Metode yang tampil mengikuti aktivasi akun merchant.
+- Gateway di balik kontrak `PaymentGatewayClient` (implementasi `DuitkuClient`); ganti provider = binding
+  baru, alur Billing/Payment/deposit tetap di `OnlinePaymentService`.
+- Profil (dipilih user): email diubah langsung; No. HP & alamat lewat persetujuan admin; nama/NIK/
+  kepemilikan layanan hanya oleh admin.
+- Isi saldo dari portal memakai aturan deposit yang ada (ditolak selama ada tunggakan); uang tercatat
+  sebagai deposit, bukan pembayaran tagihan, dan dialokasikan otomatis saat tagihan terbit.
+- Tagihan `cancelled` tidak ditampilkan ke pelanggan. Riwayat refund ditampilkan (uang milik pelanggan).
+- Rate limit portal memakai limiter bernama (`portal`, `portal-sensitive`, `portal-status`,
+  `portal-auth`, `portal-request`) karena throttle bertumpuk `throttle:N,1` di Laravel memakai satu
+  kunci per user/IP untuk semua route (batas ketat ikut terpakai oleh request biasa).
+- Route admin, API, dan halaman bayar publik ikut dipindah ke limiter bernama dengan angka yang sama:
+  `login` (10/menit per IP), `sensitive` (10), `notify` (20), `action` (30) — tiga terakhir berkunci
+  per route + user — serta `api` (60 per user), `public-pay` (30 per IP), `gateway-callback` (120 per IP).
+  Batas per route kini berdiri sendiri; sebelumnya semua route berbagi satu hitungan per user/IP.
+
+## NIK customer unik (2026-11-27)
+
+- NIK wajib unik, termasuk terhadap customer yang diarsipkan (validasi web/API + indeks unik
+  `customers.nik`). Pesan: "NIK sudah dipakai customer lain (termasuk arsip)."
+- Migration `2026_11_30_100000_add_unique_nik_to_customers_table`: bila ada NIK ganda, customer
+  paling lama tetap memakai NIK aslinya; yang lain diberi NIK dummy `99` + ID customer (16 digit)
+  dan dicatat di audit log. NIK asli customer tersebut perlu dilengkapi ulang oleh admin.
+
+## No. HP & NPWP customer unik (2026-11-27)
+
+- No. HP dan NPWP wajib unik (termasuk arsip), dibandingkan ternormalisasi (`App\Rules\UniqueCustomerContact`):
+  No. HP lewat `NotificationService::normalizePhone` ("0857…" = "62857…" = "+62 857…"), NPWP angkanya saja.
+  NPWP "-" diperlakukan kosong. Indeks unik `customers.phone` & `customers.npwp` sebagai pengaman terakhir.
+- Migration `2026_11_30_110000_add_unique_phone_npwp_to_customers_table`: customer paling lama memakai nilai
+  aslinya; NPWP ganda (dan "-") dikosongkan, No. HP ganda diganti `DUMMY-<id>` (bukan nomor WhatsApp valid,
+  jadi tidak ada pesan terkirim). Dicatat di audit log; admin perlu melengkapi data aslinya.
+
+## Import customer dari Excel (2026-11-27)
+
+- Library `openspout/openspout` (baca/tulis .xlsx, tanpa ekstensi GD, hemat memori). PhpSpreadsheet tidak
+  dipakai karena butuh GD yang tidak aktif di XAMPP.
+- Hanya data customer; layanan tetap lewat form (kebijakan tagihan awal / prorata per pelanggan).
+- Unggah → pratinjau (error per nomor baris Excel) → simpan. Semua atau tidak sama sekali; divalidasi ulang
+  di dalam transaksi saat disimpan. Pratinjau disimpan di cache 30 menit, token sekali pakai milik pengunggah.
+- Template menyertakan 1000 baris berformat teks di kolom NIK / No. HP / NPWP (OpenSpout tidak menulis sel
+  kosong, jadi diisi spasi yang diabaikan saat import). NIK yang terbaca sebagai angka ditolak karena digitnya
+  sudah dibulatkan Excel. Satu entri audit `customer.imported` + entri `created` per customer.
+
+## Saldo awal / migrasi piutang saat cut-over (2026-11-29)
+
+**Masalah.** Billing akan dipakai di perusahaan yang sudah berjalan. Ada pelanggan yang menunggak beberapa bulan tidak berurutan, bayar sebagian, atau bayar di muka. Sistem sebelumnya hanya mengenal tagihan hasil generate.
+
+**Keputusan** (opsi B, K1–K9 disetujui pemilik):
+
+- Setiap bulan tunggakan diimpor dari Excel sebagai tagihan `opening` di periode bulan asalnya. Periode baru dibuat berstatus `closed`.
+- **Nominal = sisa yang belum dibayar.** Jumlah yang sudah dibayar sebelum cut-over hanya menjadi keterangan. Alasannya, total pembayaran dijumlahkan di 18 file; pembayaran "migrasi" bisa bocor ke laporan kas.
+- Jatuh tempo memakai tanggal asli. Penunggak lama diberi toleransi massal lewat Review Suspend.
+- Bayar di muka menjadi deposit `opening` yang bukan kas.
+- Pelunasan tunggakan lama setelah cut-over dihitung ke target bulan lunas, sesuai aturan target yang ada.
+- Posting harus cocok dengan total kontrol dari pembukuan lama. Batch bisa dibatalkan selama belum ada transaksi.
+- Tagihan saldo awal tidak pernah dihitung ulang oleh prorata, kompensasi, atau ubah paket.
+
+**Alternatif yang ditolak:**
+
+- Rekonstruksi penuh (generate periode lama): prorata dan harga lama bisa berbeda, notifikasi terkirim, target bulan lalu berubah.
+- Satu saldo tunggakan per pelanggan: rincian bulan hilang.
+
+Lihat [modules/OPENING-BALANCE.md](modules/OPENING-BALANCE.md).
+
+## Logout otomatis saat tidak aktif (2026-11-29)
+
+**Masalah.** Laptop atau HP petugas bisa ditinggal dalam keadaan terbuka. Siapa pun bisa memakai sesi yang masih login.
+
+**Keputusan:**
+
+- Logout setelah **10 menit** tanpa aktivitas (`SESSION_IDLE_TIMEOUT`, bisa diubah, `0` = mati). Aktivitas = gerak mouse, klik, ketik, scroll, sentuh, atau membuka halaman.
+- **Dua lapis.** Browser (`idle.js`) memberi peringatan hitung mundur 1 menit sebelumnya lalu logout. Server (`LogoutIdleSession`) menegakkan batas yang sama ditambah 60 detik, untuk kasus JS tidak jalan atau laptop tidur.
+- **Polling live tidak dihitung aktivitas.** Kalau dihitung, dashboard yang dibiarkan terbuka membuat sesi hidup selamanya.
+- Aktivitas dibagi antar-tab lewat `localStorage`: bekerja di satu tab Billing menjaga tab lain tetap masuk, dan logout di satu tab menutup semuanya.
+- Ping ke server hanya dikirim saat ada aktivitas, paling sering tiap 30 detik. Selama user diam tidak ada request tambahan.
+- Hanya untuk admin web. Portal pelanggan dan API (token/API key) tidak terpengaruh.
+
+**Alternatif yang ditolak:** memperpendek `SESSION_LIFETIME`. Cara ini tidak bisa memberi peringatan, dan polling live akan terus memperpanjang sesi.
+
+## Nama alias pelanggan (2026-11-30)
+
+**Masalah.** Pelanggan lama mendaftar sebelum ada sistem dengan nama bebas. Sekarang data memakai nama KTP, padahal penagihan di lapangan sudah terbiasa dengan nama lama.
+
+**Keputusan** (disetujui pemilik, label "Nama Alias"):
+
+- `customers.name` tetap **nama KTP**, karena nama ini yang dipakai untuk invoice, bukti bayar, dan pembayaran online. Kolom baru `customers.alias` (opsional, maks. 150 karakter) menyimpan nama lapangan. Boleh berisi lebih dari satu nama, misalnya "Ferdi / P. Sulis".
+- **Pencarian** di semua daftar memeriksa nama KTP dan alias (`Customer::scopeNameLike`, `scopeSearch`, plus `orWhereHas('customer', alias)` pada pencarian berbasis snapshot `billings.customer_name`).
+- **Tampilan** lewat `<x-customer-name>`:
+  - admin, invoice, kwitansi: "Nama KTP (alias)" (`displayName()`);
+  - daftar petugas, App Offline, Rekap Bayar Tahunan: alias besar dengan "KTP: …" kecil (`fieldName()`).
+- Alias yang sama dengan nama KTP disimpan kosong.
+- Snapshot tagihan (`billings.customer_name`) tidak diubah. Alias dibaca dari relasi customer.
+- WhatsApp: placeholder baru `{alias}`. Template bawaan tidak diubah (tetap `{nama}`).
+- Pengisian massal: template Excel berisi semua pelanggan, lalu unggah, pratinjau, dan simpan. Sel kosong berarti tidak diubah, "-" menghapus. Setiap perubahan teraudit per pelanggan.
+
+**Alternatif yang ditolak:**
+
+- Mengganti `name` dengan nama lama, karena tidak cocok dengan KTP.
+- Memakai kolom `pic`/`notes`, karena tidak ikut dicari dan artinya jadi ganda.
+- Membuat dua data pelanggan, karena tagihan terpecah.

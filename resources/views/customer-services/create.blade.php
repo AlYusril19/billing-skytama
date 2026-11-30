@@ -2,7 +2,7 @@
 
 @section('title', 'Tambah Layanan')
 
-@php($backUrl = $customer ? route('customers.show', $customer) : route('services.index'))
+@php($backUrl = $customer ? session('customers.list_url', route('customers.index')) : route('services.index'))
 
 @section('content')
 

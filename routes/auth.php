@@ -25,14 +25,20 @@ Route::middleware('guest')->group(function () {
         ->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store'])
-        ->middleware('throttle:10,1');
+        ->middleware('throttle:login');
 });
 
 Route::middleware('auth')->group(function () {
     Route::put('password', [PasswordController::class, 'update'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:sensitive')
         ->name('password.update');
 
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
+
+    // Tanda "user masih aktif" dari assets/js/idle.js (mouse/keyboard bergerak
+    // tanpa membuka halaman baru). Lihat middleware LogoutIdleSession.
+    Route::post('session/ping', [AuthenticatedSessionController::class, 'ping'])
+        ->middleware('throttle:60,1')
+        ->name('session.ping');
 });

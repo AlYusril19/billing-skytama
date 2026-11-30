@@ -1,0 +1,1574 @@
+# Skema Database (dibuat otomatis)
+
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-11-30 05:27.
+> Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
+
+Total **61 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+
+## Daftar isi
+
+- **Pelanggan & layanan**: [customers](#customers), [customer_files](#customer_files), [customer_services](#customer_services), [service_catalogs](#service_catalogs), [service_packages](#service_packages), [service_package_changes](#service_package_changes), [service_connections](#service_connections)
+- **Penagihan**: [billing_periods](#billing_periods), [billings](#billings), [collection_targets](#collection_targets), [compensation_applications](#compensation_applications), [customer_compensations](#customer_compensations), [opening_balance_batches](#opening_balance_batches)
+- **Pembayaran & saldo**: [payments](#payments), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
+- **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states)
+- **Portal pelanggan**: [customer_accounts](#customer_accounts), [customer_account_tokens](#customer_account_tokens), [customer_change_requests](#customer_change_requests)
+- **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs)
+- **Notifikasi, konfigurasi & audit**: [notification_logs](#notification_logs), [configurations](#configurations), [audit_logs](#audit_logs)
+- **Landing page**: [landing_settings](#landing_settings), [landing_banners](#landing_banners), [landing_addon_services](#landing_addon_services), [landing_posts](#landing_posts), [landing_gallery_items](#landing_gallery_items), [landing_package_displays](#landing_package_displays), [landing_promos](#landing_promos), [landing_promo_package](#landing_promo_package)
+- **User & hak akses**: [users](#users), [roles](#roles), [permissions](#permissions), [role_has_permissions](#role_has_permissions), [model_has_roles](#model_has_roles), [model_has_permissions](#model_has_permissions), [password_reset_tokens](#password_reset_tokens)
+- **Infrastruktur Laravel**: [sessions](#sessions), [cache](#cache), [cache_locks](#cache_locks), [jobs](#jobs), [job_batches](#job_batches), [failed_jobs](#failed_jobs), [migrations](#migrations)
+
+## Pelanggan & layanan
+
+### customers
+
+Data pelanggan (soft delete = arsip / blacklist). NIK, phone & NPWP unik.
+
+Model: `App\Models\Customer` · Soft delete (`deleted_at`)
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_code` | varchar(255) |  |  | UNI |
+| `name` | varchar(255) |  |  |  |
+| `alias` | varchar(150) | ya |  | MUL |
+| `company` | varchar(255) | ya |  |  |
+| `pic` | varchar(255) | ya |  |  |
+| `nik` | varchar(20) |  |  | UNI |
+| `npwp` | varchar(25) | ya |  | UNI |
+| `email` | varchar(255) | ya |  |  |
+| `phone` | varchar(255) |  |  | UNI |
+| `village` | varchar(255) | ya |  |  |
+| `address` | text | ya |  |  |
+| `latitude` | decimal(10,7) | ya |  |  |
+| `longitude` | decimal(10,7) | ya |  |  |
+| `google_maps_url` | text |  |  |  |
+| `installation_location` | varchar(255) | ya |  |  |
+| `installation_date` | date | ya |  |  |
+| `status` | varchar(255) |  | `active` |  |
+| `notes` | text | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+| `deleted_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `customers_alias_index` (alias); `customers_created_by_foreign` (created_by); UNIQUE `customers_customer_code_unique` (customer_code); UNIQUE `customers_nik_unique` (nik); UNIQUE `customers_npwp_unique` (npwp); UNIQUE `customers_phone_unique` (phone); `customers_updated_by_foreign` (updated_by)
+
+### customer_files
+
+Berkas lampiran customer.
+
+Model: `App\Models\CustomerFile`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_id` | bigint(20) unsigned |  |  | MUL |
+| `type` | varchar(255) |  |  |  |
+| `disk` | varchar(255) |  | `public` |  |
+| `path` | varchar(255) |  |  |  |
+| `file_name` | varchar(255) | ya |  |  |
+| `mime_type` | varchar(255) | ya |  |  |
+| `file_size` | bigint(20) unsigned | ya |  |  |
+| `description` | text | ya |  |  |
+| `uploaded_by` | bigint(20) unsigned | ya |  | MUL |
+| `is_primary` | tinyint(1) |  | `0` |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `customer_id` → `customers.id` (on delete cascade); `uploaded_by` → `users.id` (on delete set null)
+
+**Index:** `customer_files_customer_id_foreign` (customer_id); `customer_files_uploaded_by_foreign` (uploaded_by)
+
+### customer_services
+
+Layanan internet pelanggan (aturan: 1 customer = 1 layanan aktif). Status pending/active/suspended/terminated.
+
+Model: `App\Models\CustomerService` · Soft delete (`deleted_at`)
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_id` | bigint(20) unsigned |  |  | MUL |
+| `service_package_id` | bigint(20) unsigned |  |  | MUL |
+| `service_number` | varchar(255) |  |  | UNI |
+| `activation_date` | date | ya |  |  |
+| `billing_start_date` | date | ya |  |  |
+| `billing_day` | tinyint(3) unsigned | ya |  |  |
+| `billing_term` | varchar(10) |  | `prepaid` |  |
+| `first_billing_policy` | varchar(30) | ya |  |  |
+| `first_billing_snapshot` | longtext | ya |  |  |
+| `monthly_price` | decimal(15,2) |  |  |  |
+| `installation_fee` | decimal(15,2) |  | `0.00` |  |
+| `status` | varchar(255) |  | `pending` | MUL |
+| `suspension_tolerance_until` | date | ya |  |  |
+| `suspension_tolerance_note` | text | ya |  |  |
+| `notes` | text | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+| `deleted_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete cascade); `service_package_id` → `service_packages.id` (on delete restrict); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `customer_services_created_by_foreign` (created_by); `customer_services_customer_id_foreign` (customer_id); UNIQUE `customer_services_service_number_unique` (service_number); `customer_services_service_package_id_foreign` (service_package_id); `customer_services_status_index` (status); `customer_services_updated_by_foreign` (updated_by)
+
+### service_catalogs
+
+Katalog / kelompok layanan (induk paket).
+
+Model: `App\Models\ServiceCatalog` · Soft delete (`deleted_at`)
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `code` | varchar(255) |  |  | UNI |
+| `name` | varchar(255) |  |  |  |
+| `description` | text | ya |  |  |
+| `is_active` | tinyint(1) |  | `1` |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `deleted_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** UNIQUE `service_catalogs_code_unique` (code); `service_catalogs_created_by_foreign` (created_by); `service_catalogs_updated_by_foreign` (updated_by)
+
+### service_packages
+
+Paket internet & harga bulanan (sumber harga untuk billing dan landing page).
+
+Model: `App\Models\ServicePackage` · Soft delete (`deleted_at`)
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `service_catalog_id` | bigint(20) unsigned |  |  | MUL |
+| `package_code` | varchar(255) |  |  | UNI |
+| `name` | varchar(255) |  |  |  |
+| `download_speed` | int(11) | ya |  |  |
+| `upload_speed` | int(11) | ya |  |  |
+| `monthly_price` | decimal(15,2) |  |  |  |
+| `installation_fee` | decimal(15,2) |  | `0.00` |  |
+| `is_active` | tinyint(1) |  | `1` |  |
+| `description` | text | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `deleted_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `service_catalog_id` → `service_catalogs.id` (on delete cascade); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `service_packages_created_by_foreign` (created_by); UNIQUE `service_packages_package_code_unique` (package_code); `service_packages_service_catalog_id_foreign` (service_catalog_id); `service_packages_updated_by_foreign` (updated_by)
+
+### service_package_changes
+
+Riwayat & jadwal ubah paket (upgrade prorata / downgrade siklus berikutnya).
+
+Model: `App\Models\ServicePackageChange`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_service_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_id` | bigint(20) unsigned |  |  | MUL |
+| `from_package_id` | bigint(20) unsigned | ya |  | MUL |
+| `to_package_id` | bigint(20) unsigned | ya |  | MUL |
+| `from_package_name` | varchar(255) |  |  |  |
+| `to_package_name` | varchar(255) |  |  |  |
+| `from_price` | decimal(15,2) |  |  |  |
+| `to_price` | decimal(15,2) |  |  |  |
+| `direction` | varchar(20) |  |  |  |
+| `effective_date` | date |  |  |  |
+| `status` | varchar(20) |  | `scheduled` | MUL |
+| `applied_at` | timestamp | ya |  |  |
+| `billing_adjustments` | longtext | ya |  |  |
+| `notes` | text | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `cancelled_by` | bigint(20) unsigned | ya |  | MUL |
+| `cancelled_at` | timestamp | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `cancelled_by` → `users.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete cascade); `from_package_id` → `service_packages.id` (on delete set null); `to_package_id` → `service_packages.id` (on delete set null)
+
+**Index:** `package_changes_due` (status,effective_date); `package_changes_service_status` (customer_service_id,status); `service_package_changes_cancelled_by_foreign` (cancelled_by); `service_package_changes_created_by_foreign` (created_by); `service_package_changes_customer_id_foreign` (customer_id); `service_package_changes_from_package_id_foreign` (from_package_id); `service_package_changes_to_package_id_foreign` (to_package_id)
+
+### service_connections
+
+Pemetaan layanan ke router MikroTik & PPPoE secret.
+
+Model: `App\Models\ServiceConnection`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_service_id` | bigint(20) unsigned |  |  | UNI |
+| `network_router_id` | bigint(20) unsigned | ya |  | MUL |
+| `pppoe_username` | varchar(255) | ya |  |  |
+| `ip_address` | varchar(255) | ya |  |  |
+| `mac_address` | varchar(255) | ya |  |  |
+| `olt` | varchar(255) | ya |  |  |
+| `pon` | varchar(255) | ya |  |  |
+| `onu_sn` | varchar(255) | ya |  |  |
+| `onu_model` | varchar(255) | ya |  |  |
+| `port` | varchar(255) | ya |  |  |
+| `vlan` | int(11) | ya |  |  |
+| `profile` | varchar(255) | ya |  |  |
+| `is_active` | tinyint(1) |  | `1` |  |
+| `notes` | text | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+| `secret_ref` | varchar(50) | ya |  |  |
+| `original_profile` | varchar(100) | ya |  |  |
+| `mapped_at` | timestamp | ya |  |  |
+| `mapped_by` | bigint(20) unsigned | ya |  | MUL |
+| `secret_exists` | tinyint(1) | ya |  |  |
+| `secret_disabled` | tinyint(1) | ya |  |  |
+| `secret_profile` | varchar(100) | ya |  |  |
+| `ppp_online` | tinyint(1) |  | `0` |  |
+| `ppp_address` | varchar(50) | ya |  |  |
+| `ppp_uptime` | varchar(50) | ya |  |  |
+| `last_synced_at` | timestamp | ya |  |  |
+
+**Foreign key:** `customer_service_id` → `customer_services.id` (on delete cascade); `mapped_by` → `users.id` (on delete set null); `network_router_id` → `network_routers.id` (on delete set null)
+
+**Index:** `service_connections_customer_service_id_foreign` (customer_service_id); UNIQUE `service_connections_customer_service_id_unique` (customer_service_id); `service_connections_mapped_by_foreign` (mapped_by); UNIQUE `service_connections_network_router_id_pppoe_username_unique` (network_router_id,pppoe_username)
+
+## Penagihan
+
+### billing_periods
+
+Periode tagihan bulanan (kode BPYYYYMM), status draft/generated/closed.
+
+Model: `App\Models\BillingPeriod` · Soft delete (`deleted_at`)
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `code` | varchar(255) |  |  | UNI |
+| `month` | tinyint(3) unsigned |  |  |  |
+| `year` | smallint(5) unsigned |  |  |  |
+| `start_date` | date |  |  |  |
+| `end_date` | date |  |  |  |
+| `billing_date` | date |  |  |  |
+| `status` | enum('draft','generated','closed') |  | `draft` |  |
+| `generated_at` | timestamp | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+| `deleted_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** UNIQUE `billing_periods_code_unique` (code); `billing_periods_created_by_foreign` (created_by); `billing_periods_updated_by_foreign` (updated_by)
+
+### billings
+
+Tagihan (invoice) per layanan per periode. Status unpaid/paid/cancelled; snapshot nama, paket, nomor layanan.
+
+Model: `App\Models\Billing` · Soft delete (`deleted_at`)
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `billing_period_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_service_id` | bigint(20) unsigned |  |  | MUL |
+| `invoice_number` | varchar(255) |  |  | UNI |
+| `billing_type` | varchar(20) |  | `regular` |  |
+| `billing_term` | varchar(10) |  | `prepaid` |  |
+| `customer_name` | varchar(255) |  |  |  |
+| `service_number` | varchar(255) |  |  |  |
+| `package_name` | varchar(255) |  |  |  |
+| `period_start` | date | ya |  |  |
+| `period_end` | date | ya |  |  |
+| `period_days` | smallint(5) unsigned | ya |  |  |
+| `billed_days` | smallint(5) unsigned | ya |  |  |
+| `monthly_price` | decimal(12,2) |  |  |  |
+| `subscription_amount` | decimal(12,2) | ya |  |  |
+| `prorate_snapshot` | longtext | ya |  |  |
+| `installation_fee` | decimal(12,2) |  | `0.00` |  |
+| `discount` | decimal(12,2) |  | `0.00` |  |
+| `tax` | decimal(12,2) |  | `0.00` |  |
+| `total_amount` | decimal(12,2) |  |  |  |
+| `due_date` | date |  |  |  |
+| `status` | enum('unpaid','paid','cancelled') |  | `unpaid` | MUL |
+| `paid_at` | timestamp | ya |  |  |
+| `notes` | text | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+| `deleted_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_period_id` → `billing_periods.id` (on delete cascade); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete cascade); `customer_service_id` → `customer_services.id` (on delete cascade); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `billings_billing_period_id_foreign` (billing_period_id); `billings_created_by_foreign` (created_by); `billings_customer_id_foreign` (customer_id); `billings_customer_service_id_foreign` (customer_service_id); `billings_customer_status_index` (customer_id,status); UNIQUE `billings_invoice_number_unique` (invoice_number); UNIQUE `billings_period_service_unique` (billing_period_id,customer_service_id); `billings_status_due_date_index` (status,due_date); `billings_updated_by_foreign` (updated_by)
+
+### collection_targets
+
+Snapshot Target 1/2 penagihan PERUSAHAAN per periode.
+
+Model: `App\Models\CollectionTarget`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `billing_period_id` | bigint(20) unsigned |  |  | UNI |
+| `target_1` | decimal(5,2) |  |  |  |
+| `target_2` | decimal(5,2) |  |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_period_id` → `billing_periods.id` (on delete cascade); `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** UNIQUE `collection_targets_billing_period_id_unique` (billing_period_id); `collection_targets_created_by_foreign` (created_by); `collection_targets_updated_by_foreign` (updated_by)
+
+### compensation_applications
+
+Penerapan kompensasi ke tagihan (potongan).
+
+Model: `App\Models\CompensationApplication`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_compensation_id` | bigint(20) unsigned |  |  | MUL |
+| `billing_id` | bigint(20) unsigned |  |  | MUL |
+| `amount` | decimal(12,2) |  |  |  |
+| `created_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_id` → `billings.id` (on delete restrict); `customer_compensation_id` → `customer_compensations.id` (on delete restrict)
+
+**Index:** `compensation_applications_billing_id_index` (billing_id); UNIQUE `compensation_applications_unique` (customer_compensation_id,billing_id)
+
+### customer_compensations
+
+Pengajuan kompensasi gangguan (draft/approved/cancelled).
+
+Model: `App\Models\CustomerCompensation`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `compensation_number` | varchar(255) |  |  | UNI |
+| `customer_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_service_id` | bigint(20) unsigned |  |  | MUL |
+| `billing_period_id` | bigint(20) unsigned |  |  | MUL |
+| `method` | varchar(20) |  |  |  |
+| `downtime_start` | datetime | ya |  |  |
+| `downtime_end` | datetime | ya |  |  |
+| `downtime_minutes` | int(10) unsigned | ya |  |  |
+| `cycle_start` | date |  |  |  |
+| `cycle_end` | date |  |  |  |
+| `cycle_minutes` | int(10) unsigned | ya |  |  |
+| `percentage` | decimal(5,2) | ya |  |  |
+| `base_price` | decimal(12,2) |  |  |  |
+| `amount` | decimal(12,2) |  |  |  |
+| `applied_amount` | decimal(12,2) |  | `0.00` |  |
+| `status` | varchar(20) |  | `pending` |  |
+| `reason` | text |  |  |  |
+| `calculation` | longtext | ya |  |  |
+| `group_key` | varchar(40) | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `approved_by` | bigint(20) unsigned | ya |  | MUL |
+| `approved_at` | timestamp | ya |  |  |
+| `cancelled_by` | bigint(20) unsigned | ya |  | MUL |
+| `cancelled_at` | timestamp | ya |  |  |
+| `cancel_reason` | text | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `approved_by` → `users.id` (on delete set null); `billing_period_id` → `billing_periods.id` (on delete restrict); `cancelled_by` → `users.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete restrict)
+
+**Index:** `customer_compensations_approved_by_foreign` (approved_by); `customer_compensations_billing_period_id_status_index` (billing_period_id,status); `customer_compensations_cancelled_by_foreign` (cancelled_by); UNIQUE `customer_compensations_compensation_number_unique` (compensation_number); `customer_compensations_created_by_foreign` (created_by); `customer_compensations_customer_id_foreign` (customer_id); `customer_compensations_customer_service_id_status_index` (customer_service_id,status)
+
+### opening_balance_batches
+
+Batch impor saldo awal (migrasi piutang dari pembukuan lama): total, total kontrol, ID tagihan/deposit di items, status posted/reverted.
+
+Model: `App\Models\OpeningBalanceBatch`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `code` | varchar(30) |  |  | UNI |
+| `cutover_date` | date |  |  |  |
+| `status` | varchar(20) |  | `posted` |  |
+| `file_name` | varchar(191) | ya |  |  |
+| `file_hash` | varchar(64) | ya |  | MUL |
+| `rows_total` | int(10) unsigned |  | `0` |  |
+| `billing_count` | int(10) unsigned |  | `0` |  |
+| `billing_amount` | decimal(15,2) |  | `0.00` |  |
+| `deposit_count` | int(10) unsigned |  | `0` |  |
+| `deposit_amount` | decimal(15,2) |  | `0.00` |  |
+| `control_receivable` | decimal(15,2) |  | `0.00` |  |
+| `control_deposit` | decimal(15,2) |  | `0.00` |  |
+| `items` | longtext | ya |  |  |
+| `notes` | text | ya |  |  |
+| `posted_by` | bigint(20) unsigned | ya |  | MUL |
+| `posted_at` | timestamp | ya |  |  |
+| `reverted_by` | bigint(20) unsigned | ya |  | MUL |
+| `reverted_at` | timestamp | ya |  |  |
+| `revert_reason` | varchar(500) | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `posted_by` → `users.id` (on delete set null); `reverted_by` → `users.id` (on delete set null)
+
+**Index:** UNIQUE `opening_balance_batches_code_unique` (code); `opening_balance_batches_file_hash_index` (file_hash); `opening_balance_batches_posted_by_foreign` (posted_by); `opening_balance_batches_reverted_by_foreign` (reverted_by)
+
+## Pembayaran & saldo
+
+### payments
+
+Pembayaran tagihan (manual, Duitku, deposit, setoran kolektif yang disahkan). Info bank transfer & verifikasi.
+
+Model: `App\Models\Payment`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `billing_id` | bigint(20) unsigned |  |  | MUL |
+| `amount` | decimal(12,2) |  |  |  |
+| `payment_date` | date |  |  | MUL |
+| `payment_method` | varchar(255) | ya |  | MUL |
+| `sender_bank` | varchar(20) | ya |  |  |
+| `sender_bank_name` | varchar(100) | ya |  |  |
+| `sender_account_number` | varchar(50) | ya |  |  |
+| `sender_account_name` | varchar(150) | ya |  |  |
+| `transfer_date` | date | ya |  |  |
+| `reference_number` | varchar(255) | ya |  |  |
+| `notes` | text | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `verified_at` | timestamp | ya |  | MUL |
+| `verified_by` | bigint(20) unsigned | ya |  | MUL |
+| `verification_note` | varchar(500) | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `created_by` → `users.id` (on delete set null); `verified_by` → `users.id` (on delete set null)
+
+**Index:** `payments_bank_filter_idx` (payment_method,sender_bank,payment_date); `payments_billing_id_foreign` (billing_id); `payments_created_by_foreign` (created_by); `payments_payment_date_index` (payment_date); `payments_verified_at_index` (verified_at); `payments_verified_by_foreign` (verified_by)
+
+### online_payments
+
+Transaksi Duitku (checkout, status, callback) untuk tagihan / isi saldo.
+
+Model: `App\Models\OnlinePayment`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `billing_id` | bigint(20) unsigned | ya |  | MUL |
+| `customer_id` | bigint(20) unsigned | ya |  | MUL |
+| `customer_service_id` | bigint(20) unsigned | ya |  | MUL |
+| `customer_account_id` | bigint(20) unsigned | ya |  | MUL |
+| `gateway` | varchar(20) |  | `duitku` |  |
+| `purpose` | varchar(20) |  | `billing` |  |
+| `source` | varchar(20) |  | `admin` |  |
+| `merchant_order_id` | varchar(50) |  |  | UNI |
+| `reference` | varchar(100) | ya |  | MUL |
+| `amount` | decimal(15,2) |  |  |  |
+| `payment_url` | text | ya |  |  |
+| `status` | varchar(20) |  | `pending` | MUL |
+| `payment_code` | varchar(20) | ya |  |  |
+| `fee` | decimal(15,2) | ya |  |  |
+| `expires_at` | timestamp | ya |  |  |
+| `paid_at` | timestamp | ya |  |  |
+| `last_checked_at` | timestamp | ya |  |  |
+| `payment_id` | bigint(20) unsigned | ya |  | MUL |
+| `needs_review` | tinyint(1) |  | `0` |  |
+| `review_note` | varchar(255) | ya |  |  |
+| `callback_payload` | longtext | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `created_by` → `users.id` (on delete set null); `customer_account_id` → `customer_accounts.id` (on delete set null); `customer_id` → `customers.id` (on delete set null); `customer_service_id` → `customer_services.id` (on delete set null); `payment_id` → `payments.id` (on delete set null)
+
+**Index:** `online_payments_billing_id_status_index` (billing_id,status); `online_payments_created_by_foreign` (created_by); `online_payments_customer_account_id_foreign` (customer_account_id); `online_payments_customer_id_purpose_index` (customer_id,purpose); `online_payments_customer_service_id_foreign` (customer_service_id); UNIQUE `online_payments_merchant_order_id_unique` (merchant_order_id); `online_payments_payment_id_foreign` (payment_id); `online_payments_reference_index` (reference); `online_payments_status_expires_at_index` (status,expires_at)
+
+### customer_deposits
+
+Saldo / deposit pelanggan (manual, kelebihan bayar, online, refund layanan).
+
+Model: `App\Models\CustomerDeposit`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `deposit_number` | varchar(255) |  |  | UNI |
+| `customer_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_service_id` | bigint(20) unsigned | ya |  | MUL |
+| `amount` | decimal(12,2) |  |  |  |
+| `allocated_amount` | decimal(12,2) |  | `0.00` |  |
+| `refunded_amount` | decimal(12,2) |  | `0.00` |  |
+| `source` | varchar(20) |  |  |  |
+| `is_cash` | tinyint(1) |  | `1` |  |
+| `payment_method` | varchar(50) | ya |  |  |
+| `reference_number` | varchar(100) | ya |  |  |
+| `received_date` | date |  |  | MUL |
+| `notes` | text | ya |  |  |
+| `payment_id` | bigint(20) unsigned | ya |  | MUL |
+| `online_payment_id` | bigint(20) unsigned | ya |  | MUL |
+| `billing_id` | bigint(20) unsigned | ya |  | MUL |
+| `idempotency_key` | varchar(100) | ya |  | UNI |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_id` → `billings.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete restrict); `online_payment_id` → `online_payments.id` (on delete set null); `payment_id` → `payments.id` (on delete set null)
+
+**Index:** `customer_deposits_billing_id_foreign` (billing_id); `customer_deposits_created_by_foreign` (created_by); `customer_deposits_customer_id_received_date_index` (customer_id,received_date); `customer_deposits_customer_service_id_foreign` (customer_service_id); UNIQUE `customer_deposits_deposit_number_unique` (deposit_number); UNIQUE `customer_deposits_idempotency_key_unique` (idempotency_key); `customer_deposits_online_payment_id_foreign` (online_payment_id); `customer_deposits_payment_id_foreign` (payment_id); `customer_deposits_received_date_index` (received_date)
+
+### deposit_allocations
+
+Pemakaian saldo deposit untuk membayar tagihan.
+
+Model: `App\Models\DepositAllocation`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_deposit_id` | bigint(20) unsigned |  |  | MUL |
+| `billing_id` | bigint(20) unsigned |  |  | MUL |
+| `payment_id` | bigint(20) unsigned |  |  | UNI |
+| `amount` | decimal(12,2) |  |  |  |
+| `automatic` | tinyint(1) |  | `0` |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_id` → `billings.id` (on delete restrict); `created_by` → `users.id` (on delete set null); `customer_deposit_id` → `customer_deposits.id` (on delete restrict); `payment_id` → `payments.id` (on delete restrict)
+
+**Index:** `deposit_allocations_billing_id_index` (billing_id); `deposit_allocations_created_by_foreign` (created_by); `deposit_allocations_customer_deposit_id_foreign` (customer_deposit_id); UNIQUE `deposit_allocations_payment_id_unique` (payment_id)
+
+### deposit_refunds
+
+Refund saldo deposit ke pelanggan.
+
+Model: `App\Models\DepositRefund`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_deposit_id` | bigint(20) unsigned |  |  | MUL |
+| `amount` | decimal(12,2) |  |  |  |
+| `refund_date` | date |  |  | MUL |
+| `payment_method` | varchar(50) | ya |  |  |
+| `reference_number` | varchar(100) | ya |  |  |
+| `reason` | text |  |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `customer_deposit_id` → `customer_deposits.id` (on delete restrict)
+
+**Index:** `deposit_refunds_created_by_foreign` (created_by); `deposit_refunds_customer_deposit_id_foreign` (customer_deposit_id); `deposit_refunds_refund_date_index` (refund_date)
+
+### service_refunds
+
+Antrian refund saat layanan diputus (sisa hari prabayar).
+
+Model: `App\Models\ServiceRefund`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `refund_number` | varchar(30) |  |  | UNI |
+| `customer_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_service_id` | bigint(20) unsigned | ya |  | MUL |
+| `amount` | decimal(15,2) |  |  |  |
+| `reason` | varchar(255) |  |  |  |
+| `status` | varchar(20) |  | `pending` | MUL |
+| `details` | longtext | ya |  |  |
+| `paid_date` | date | ya |  |  |
+| `payment_method` | varchar(30) | ya |  |  |
+| `reference_number` | varchar(100) | ya |  |  |
+| `paid_by` | bigint(20) unsigned | ya |  | MUL |
+| `paid_at` | timestamp | ya |  |  |
+| `cancel_reason` | varchar(255) | ya |  |  |
+| `cancelled_by` | bigint(20) unsigned | ya |  | MUL |
+| `cancelled_at` | timestamp | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `cancelled_by` → `users.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete set null); `paid_by` → `users.id` (on delete set null)
+
+**Index:** `service_refunds_cancelled_by_foreign` (cancelled_by); `service_refunds_created_by_foreign` (created_by); `service_refunds_customer_id_status_index` (customer_id,status); `service_refunds_customer_service_id_foreign` (customer_service_id); `service_refunds_paid_by_foreign` (paid_by); UNIQUE `service_refunds_refund_number_unique` (refund_number); `service_refunds_status_created_at_index` (status,created_at)
+
+## Penagihan kolektif
+
+### collection_collectors
+
+User yang ditunjuk sebagai petugas kolektif (aktif/nonaktif, tim).
+
+Model: `App\Models\Collector`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `user_id` | bigint(20) unsigned |  |  | UNI |
+| `team_id` | bigint(20) unsigned | ya |  | MUL |
+| `is_active` | tinyint(1) |  | `1` |  |
+| `notes` | varchar(255) | ya |  |  |
+| `activated_at` | datetime | ya |  |  |
+| `deactivated_at` | datetime | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `team_id` → `collection_teams.id` (on delete set null); `updated_by` → `users.id` (on delete set null); `user_id` → `users.id` (on delete cascade)
+
+**Index:** `collection_collectors_created_by_foreign` (created_by); `collection_collectors_team_id_foreign` (team_id); `collection_collectors_updated_by_foreign` (updated_by); UNIQUE `collection_collectors_user_id_unique` (user_id)
+
+### collection_teams
+
+Tim / kelompok penagihan.
+
+Model: `App\Models\CollectionTeam`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `name` | varchar(100) |  |  | UNI |
+| `description` | varchar(255) | ya |  |  |
+| `is_active` | tinyint(1) |  | `1` |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `collection_teams_created_by_foreign` (created_by); UNIQUE `collection_teams_name_unique` (name); `collection_teams_updated_by_foreign` (updated_by)
+
+### collection_village_pics
+
+PIC penagihan per desa (riwayat: baris lama ditutup ended_at).
+
+Model: `App\Models\CollectionVillagePic`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `village_key` | varchar(150) |  |  | MUL |
+| `village_name` | varchar(150) |  |  |  |
+| `collector_user_id` | bigint(20) unsigned |  |  | MUL |
+| `started_at` | datetime |  |  |  |
+| `ended_at` | datetime | ya |  |  |
+| `notes` | varchar(255) | ya |  |  |
+| `assigned_by` | bigint(20) unsigned | ya |  | MUL |
+| `ended_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `assigned_by` → `users.id` (on delete set null); `collector_user_id` → `users.id` (on delete restrict); `ended_by` → `users.id` (on delete set null)
+
+**Index:** `collection_village_pics_assigned_by_foreign` (assigned_by); `collection_village_pics_collector_user_id_foreign` (collector_user_id); `collection_village_pics_ended_by_foreign` (ended_by); `collection_village_pics_village_key_ended_at_index` (village_key,ended_at)
+
+### collection_assignments
+
+Penugasan pelanggan ke petugas per periode (snapshot nominal tanggung jawab).
+
+Model: `App\Models\CollectionAssignment`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `billing_period_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_service_id` | bigint(20) unsigned | ya |  | MUL |
+| `collector_user_id` | bigint(20) unsigned | ya |  | MUL |
+| `team_id` | bigint(20) unsigned | ya |  | MUL |
+| `source` | varchar(20) |  |  |  |
+| `village_key` | varchar(150) | ya |  |  |
+| `village_name` | varchar(150) | ya |  |  |
+| `responsibility_amount` | decimal(15,2) |  | `0.00` |  |
+| `last_visit_status` | varchar(30) |  | `not_visited` |  |
+| `last_visit_at` | datetime | ya |  |  |
+| `assigned_at` | datetime |  |  |  |
+| `ended_at` | datetime | ya |  |  |
+| `end_reason` | varchar(30) | ya |  |  |
+| `notes` | varchar(500) | ya |  |  |
+| `assigned_by` | bigint(20) unsigned | ya |  | MUL |
+| `ended_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `assigned_by` → `users.id` (on delete set null); `billing_period_id` → `billing_periods.id` (on delete restrict); `collector_user_id` → `users.id` (on delete restrict); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete set null); `ended_by` → `users.id` (on delete set null); `team_id` → `collection_teams.id` (on delete set null)
+
+**Index:** `collection_assignments_assigned_by_foreign` (assigned_by); `collection_assignments_billing_period_id_village_key_index` (billing_period_id,village_key); `collection_assignments_collector_user_id_ended_at_index` (collector_user_id,ended_at); `collection_assignments_customer_id_foreign` (customer_id); `collection_assignments_customer_service_id_foreign` (customer_service_id); `collection_assignments_ended_by_foreign` (ended_by); `collection_assignments_team_id_foreign` (team_id); `coll_assign_period_customer_idx` (billing_period_id,customer_id,ended_at)
+
+### collection_assignment_billings
+
+Tagihan yang tercakup dalam penugasan + outstanding saat ditugaskan.
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `assignment_id` | bigint(20) unsigned |  |  | MUL |
+| `billing_id` | bigint(20) unsigned |  |  | MUL |
+| `outstanding_snapshot` | decimal(15,2) |  |  |  |
+
+**Foreign key:** `assignment_id` → `collection_assignments.id` (on delete cascade); `billing_id` → `billings.id` (on delete restrict)
+
+**Index:** UNIQUE `collection_assignment_billings_assignment_id_billing_id_unique` (assignment_id,billing_id); `collection_assignment_billings_billing_id_foreign` (billing_id)
+
+### collection_visits
+
+Hasil kunjungan petugas (status tindak lanjut, janji bayar, nomor kwitansi).
+
+Model: `App\Models\CollectionVisit`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `assignment_id` | bigint(20) unsigned |  |  | MUL |
+| `collector_user_id` | bigint(20) unsigned | ya |  | MUL |
+| `status` | varchar(30) |  |  |  |
+| `visited_at` | datetime |  |  |  |
+| `notes` | varchar(1000) | ya |  |  |
+| `reason` | varchar(500) | ya |  |  |
+| `promised_date` | date | ya |  |  |
+| `receipt_number` | varchar(40) | ya |  | UNI |
+| `client_receipt_code` | varchar(40) | ya |  | UNI |
+| `client_uuid` | char(36) | ya |  | UNI |
+| `device_recorded_at` | datetime | ya |  |  |
+| `server_received_at` | datetime | ya |  |  |
+| `channel` | varchar(10) |  | `web` |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `assignment_id` → `collection_assignments.id` (on delete restrict); `collector_user_id` → `users.id` (on delete set null)
+
+**Index:** `collection_visits_assignment_id_visited_at_index` (assignment_id,visited_at); UNIQUE `collection_visits_client_receipt_code_unique` (client_receipt_code); UNIQUE `collection_visits_client_uuid_unique` (client_uuid); `collection_visits_collector_user_id_foreign` (collector_user_id); UNIQUE `collection_visits_receipt_number_unique` (receipt_number)
+
+### collection_receipts
+
+Setoran petugas (pending → disahkan menjadi payment / ditolak).
+
+Model: `App\Models\CollectionReceipt`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `assignment_id` | bigint(20) unsigned |  |  | MUL |
+| `visit_id` | bigint(20) unsigned | ya |  | MUL |
+| `billing_id` | bigint(20) unsigned |  |  | MUL |
+| `collector_user_id` | bigint(20) unsigned |  |  | MUL |
+| `amount` | decimal(15,2) |  |  |  |
+| `received_at` | date |  |  |  |
+| `device_recorded_at` | datetime | ya |  |  |
+| `payment_method` | varchar(30) |  | `cash` |  |
+| `sender_bank` | varchar(20) | ya |  |  |
+| `sender_bank_name` | varchar(100) | ya |  |  |
+| `sender_account_number` | varchar(50) | ya |  |  |
+| `sender_account_name` | varchar(150) | ya |  |  |
+| `reference_number` | varchar(100) | ya |  |  |
+| `notes` | varchar(500) | ya |  |  |
+| `proof_path` | varchar(255) | ya |  |  |
+| `status` | varchar(20) |  | `pending` | MUL |
+| `reviewed_by` | bigint(20) unsigned | ya |  | MUL |
+| `reviewed_at` | datetime | ya |  |  |
+| `review_note` | varchar(500) | ya |  |  |
+| `payment_id` | bigint(20) unsigned | ya |  | UNI |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `assignment_id` → `collection_assignments.id` (on delete restrict); `billing_id` → `billings.id` (on delete restrict); `collector_user_id` → `users.id` (on delete restrict); `payment_id` → `payments.id` (on delete set null); `reviewed_by` → `users.id` (on delete set null); `visit_id` → `collection_visits.id` (on delete set null)
+
+**Index:** `collection_receipts_assignment_id_foreign` (assignment_id); `collection_receipts_billing_id_status_index` (billing_id,status); `collection_receipts_collector_user_id_foreign` (collector_user_id); UNIQUE `collection_receipts_payment_id_unique` (payment_id); `collection_receipts_reviewed_by_foreign` (reviewed_by); `collection_receipts_status_created_at_index` (status,created_at); `collection_receipts_visit_id_foreign` (visit_id)
+
+### collection_collector_targets
+
+Target khusus / snapshot target petugas & tim per periode.
+
+Model: `App\Models\CollectorTarget`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `billing_period_id` | bigint(20) unsigned |  |  | MUL |
+| `user_id` | bigint(20) unsigned | ya |  | MUL |
+| `team_id` | bigint(20) unsigned | ya |  | MUL |
+| `target_1` | decimal(5,2) |  |  |  |
+| `target_2` | decimal(5,2) |  |  |  |
+| `is_custom` | tinyint(1) |  | `0` |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_period_id` → `billing_periods.id` (on delete restrict); `created_by` → `users.id` (on delete set null); `team_id` → `collection_teams.id` (on delete restrict); `updated_by` → `users.id` (on delete set null); `user_id` → `users.id` (on delete restrict)
+
+**Index:** `collection_collector_targets_created_by_foreign` (created_by); `collection_collector_targets_team_id_foreign` (team_id); `collection_collector_targets_updated_by_foreign` (updated_by); `collection_collector_targets_user_id_foreign` (user_id); UNIQUE `collection_targets_scope_unique` (billing_period_id,user_id,team_id)
+
+### collection_sync_items
+
+Transaksi offline dari aplikasi petugas (idempotensi UUID, hasil & konflik).
+
+Model: `App\Models\CollectionSyncItem`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `client_uuid` | char(36) |  |  | UNI |
+| `user_id` | bigint(20) unsigned |  |  | MUL |
+| `assignment_id` | bigint(20) unsigned | ya |  |  |
+| `outcome` | varchar(20) |  |  |  |
+| `amount` | decimal(15,2) | ya |  |  |
+| `payload` | longtext |  |  |  |
+| `proof_path` | varchar(255) | ya |  |  |
+| `device_recorded_at` | datetime |  |  |  |
+| `received_at` | datetime |  |  |  |
+| `status` | varchar(20) |  |  | MUL |
+| `conflict_code` | varchar(40) | ya |  |  |
+| `message` | varchar(500) | ya |  |  |
+| `visit_id` | bigint(20) unsigned | ya |  | MUL |
+| `app_version` | varchar(30) | ya |  |  |
+| `resolution` | varchar(20) | ya |  |  |
+| `resolution_note` | varchar(500) | ya |  |  |
+| `resolved_by` | bigint(20) unsigned | ya |  | MUL |
+| `resolved_at` | datetime | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `resolved_by` → `users.id` (on delete set null); `user_id` → `users.id` (on delete restrict); `visit_id` → `collection_visits.id` (on delete set null)
+
+**Index:** UNIQUE `collection_sync_items_client_uuid_unique` (client_uuid); `collection_sync_items_resolved_by_foreign` (resolved_by); `collection_sync_items_status_resolved_at_index` (status,resolved_at); `collection_sync_items_user_id_created_at_index` (user_id,created_at); `collection_sync_items_visit_id_foreign` (visit_id)
+
+### collection_sync_states
+
+Status sinkronisasi terakhir per petugas / perangkat.
+
+Model: `App\Models\CollectionSyncState`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `user_id` | bigint(20) unsigned |  |  | UNI |
+| `last_snapshot_at` | datetime | ya |  |  |
+| `last_sync_at` | datetime | ya |  |  |
+| `last_success_at` | datetime | ya |  |  |
+| `last_heartbeat_at` | datetime | ya |  |  |
+| `pending_count` | int(10) unsigned |  | `0` |  |
+| `failed_count` | int(10) unsigned |  | `0` |  |
+| `display_mode` | varchar(20) | ya |  |  |
+| `storage_persisted` | tinyint(1) | ya |  |  |
+| `app_version` | varchar(30) | ya |  |  |
+| `user_agent` | varchar(250) | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `user_id` → `users.id` (on delete cascade)
+
+**Index:** UNIQUE `collection_sync_states_user_id_unique` (user_id)
+
+## Portal pelanggan
+
+### customer_accounts
+
+Akun login portal pelanggan (guard customer).
+
+Model: `App\Models\CustomerAccount`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_id` | bigint(20) unsigned |  |  | UNI |
+| `password` | varchar(255) | ya |  |  |
+| `status` | varchar(20) |  | `invited` | MUL |
+| `request_phone` | varchar(30) | ya |  |  |
+| `requested_at` | timestamp | ya |  |  |
+| `approved_by` | bigint(20) unsigned | ya |  | MUL |
+| `approved_at` | timestamp | ya |  |  |
+| `invited_by` | bigint(20) unsigned | ya |  | MUL |
+| `invited_at` | timestamp | ya |  |  |
+| `activated_at` | timestamp | ya |  |  |
+| `password_changed_at` | timestamp | ya |  |  |
+| `last_login_at` | timestamp | ya |  |  |
+| `last_login_ip` | varchar(45) | ya |  |  |
+| `disabled_reason` | varchar(255) | ya |  |  |
+| `disabled_by` | bigint(20) unsigned | ya |  | MUL |
+| `disabled_at` | timestamp | ya |  |  |
+| `remember_token` | varchar(100) | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `approved_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete cascade); `disabled_by` → `users.id` (on delete set null); `invited_by` → `users.id` (on delete set null)
+
+**Index:** `customer_accounts_approved_by_foreign` (approved_by); UNIQUE `customer_accounts_customer_id_unique` (customer_id); `customer_accounts_disabled_by_foreign` (disabled_by); `customer_accounts_invited_by_foreign` (invited_by); `customer_accounts_status_index` (status)
+
+### customer_account_tokens
+
+Token API portal pelanggan.
+
+Model: `App\Models\CustomerAccountToken`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_account_id` | bigint(20) unsigned |  |  | MUL |
+| `type` | varchar(20) |  |  |  |
+| `token_hash` | varchar(64) |  |  | UNI |
+| `name` | varchar(100) | ya |  |  |
+| `expires_at` | timestamp |  | `current_timestamp()` | on update current_timestamp() |
+| `used_at` | timestamp | ya |  |  |
+| `last_used_at` | timestamp | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `customer_account_id` → `customer_accounts.id` (on delete cascade)
+
+**Index:** `customer_account_tokens_customer_account_id_type_index` (customer_account_id,type); UNIQUE `customer_account_tokens_token_hash_unique` (token_hash)
+
+### customer_change_requests
+
+Permintaan ubah data pelanggan dari portal (disetujui admin).
+
+Model: `App\Models\CustomerChangeRequest`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_account_id` | bigint(20) unsigned | ya |  | MUL |
+| `old_values` | longtext |  |  |  |
+| `new_values` | longtext |  |  |  |
+| `reason` | varchar(255) | ya |  |  |
+| `status` | varchar(20) |  | `pending` | MUL |
+| `review_note` | varchar(255) | ya |  |  |
+| `reviewed_by` | bigint(20) unsigned | ya |  | MUL |
+| `reviewed_at` | timestamp | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `customer_account_id` → `customer_accounts.id` (on delete set null); `customer_id` → `customers.id` (on delete cascade); `reviewed_by` → `users.id` (on delete set null)
+
+**Index:** `customer_change_requests_customer_account_id_foreign` (customer_account_id); `customer_change_requests_customer_id_status_index` (customer_id,status); `customer_change_requests_reviewed_by_foreign` (reviewed_by); `customer_change_requests_status_created_at_index` (status,created_at)
+
+## Jaringan MikroTik
+
+### network_routers
+
+Router MikroTik (kredensial terenkripsi).
+
+Model: `App\Models\NetworkRouter` · Soft delete (`deleted_at`)
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `name` | varchar(100) |  |  |  |
+| `host` | varchar(255) |  |  |  |
+| `port` | int(10) unsigned |  | `8728` |  |
+| `use_ssl` | tinyint(1) |  | `0` |  |
+| `username` | varchar(100) |  |  |  |
+| `password` | text |  |  |  |
+| `timeout` | smallint(5) unsigned |  | `10` |  |
+| `isolation_profile` | varchar(100) | ya |  |  |
+| `location` | varchar(255) | ya |  |  |
+| `notes` | text | ya |  |  |
+| `is_active` | tinyint(1) |  | `1` |  |
+| `identity` | varchar(255) | ya |  |  |
+| `routeros_version` | varchar(50) | ya |  |  |
+| `last_status` | varchar(20) |  | `unknown` |  |
+| `last_seen_at` | timestamp | ya |  |  |
+| `last_checked_at` | timestamp | ya |  |  |
+| `last_error` | varchar(500) | ya |  |  |
+| `health` | longtext | ya |  |  |
+| `active_sessions` | int(10) unsigned | ya |  |  |
+| `last_synced_at` | timestamp | ya |  |  |
+| `offline_alerted_at` | timestamp | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+| `deleted_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `network_routers_created_by_foreign` (created_by); `network_routers_updated_by_foreign` (updated_by)
+
+### network_actions
+
+Tindakan suspend / restore (persetujuan, antrian, verifikasi router).
+
+Model: `App\Models\NetworkAction`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `uuid` | char(36) |  |  | UNI |
+| `customer_service_id` | bigint(20) unsigned |  |  | MUL |
+| `network_router_id` | bigint(20) unsigned | ya |  | MUL |
+| `pppoe_username` | varchar(100) | ya |  |  |
+| `type` | varchar(20) |  |  |  |
+| `method` | varchar(20) | ya |  |  |
+| `status` | varchar(20) |  |  | MUL |
+| `source` | varchar(30) |  | `manual` |  |
+| `reason` | text | ya |  |  |
+| `billing_snapshot` | longtext | ya |  |  |
+| `requested_by` | bigint(20) unsigned | ya |  | MUL |
+| `approved_by` | bigint(20) unsigned | ya |  | MUL |
+| `approved_at` | timestamp | ya |  |  |
+| `cancelled_by` | bigint(20) unsigned | ya |  | MUL |
+| `retry_of_id` | bigint(20) unsigned | ya |  | MUL |
+| `attempts` | tinyint(3) unsigned |  | `0` |  |
+| `next_attempt_at` | timestamp | ya |  |  |
+| `started_at` | timestamp | ya |  |  |
+| `finished_at` | timestamp | ya |  |  |
+| `verified_at` | timestamp | ya |  |  |
+| `before_state` | longtext | ya |  |  |
+| `after_state` | longtext | ya |  |  |
+| `error` | varchar(1000) | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `approved_by` → `users.id` (on delete set null); `cancelled_by` → `users.id` (on delete set null); `customer_service_id` → `customer_services.id` (on delete cascade); `network_router_id` → `network_routers.id` (on delete set null); `requested_by` → `users.id` (on delete set null); `retry_of_id` → `network_actions.id` (on delete set null)
+
+**Index:** `network_actions_approved_by_foreign` (approved_by); `network_actions_cancelled_by_foreign` (cancelled_by); `network_actions_customer_service_id_status_index` (customer_service_id,status); `network_actions_network_router_id_foreign` (network_router_id); `network_actions_requested_by_foreign` (requested_by); `network_actions_retry_of_id_foreign` (retry_of_id); `network_actions_status_updated_at_index` (status,updated_at); UNIQUE `network_actions_uuid_unique` (uuid)
+
+### network_action_logs
+
+Log langkah eksekusi tindakan jaringan.
+
+Model: `App\Models\NetworkActionLog`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `network_action_id` | bigint(20) unsigned |  |  | MUL |
+| `step` | varchar(30) |  |  |  |
+| `level` | varchar(10) |  | `info` |  |
+| `message` | varchar(1000) |  |  |  |
+| `context` | longtext | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+
+**Foreign key:** `network_action_id` → `network_actions.id` (on delete cascade)
+
+**Index:** `network_action_logs_network_action_id_foreign` (network_action_id)
+
+### network_sync_logs
+
+Log sinkronisasi PPPoE secret (dipangkas model:prune).
+
+Model: `App\Models\NetworkSyncLog`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `network_router_id` | bigint(20) unsigned |  |  | MUL |
+| `type` | varchar(20) |  |  |  |
+| `status` | varchar(20) |  |  |  |
+| `started_at` | timestamp | ya |  |  |
+| `finished_at` | timestamp | ya |  |  |
+| `secrets_count` | int(10) unsigned | ya |  |  |
+| `active_count` | int(10) unsigned | ya |  |  |
+| `matched_count` | int(10) unsigned | ya |  |  |
+| `unmatched_secrets_count` | int(10) unsigned | ya |  |  |
+| `missing_secrets_count` | int(10) unsigned | ya |  |  |
+| `details` | longtext | ya |  |  |
+| `error` | varchar(1000) | ya |  |  |
+| `triggered_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+
+**Foreign key:** `network_router_id` → `network_routers.id` (on delete cascade); `triggered_by` → `users.id` (on delete set null)
+
+**Index:** `network_sync_logs_network_router_id_type_id_index` (network_router_id,type,id); `network_sync_logs_triggered_by_foreign` (triggered_by)
+
+## Notifikasi, konfigurasi & audit
+
+### notification_logs
+
+Antrian & riwayat WhatsApp / Telegram (pending/sending/sent/failed).
+
+Model: `App\Models\NotificationLog`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `channel` | varchar(20) |  |  | MUL |
+| `type` | varchar(50) |  |  |  |
+| `recipient` | varchar(100) |  |  |  |
+| `recipient_name` | varchar(255) | ya |  |  |
+| `message` | text |  |  |  |
+| `status` | varchar(20) |  | `pending` | MUL |
+| `attempts` | tinyint(3) unsigned |  | `0` |  |
+| `last_error` | text | ya |  |  |
+| `driver` | varchar(30) | ya |  |  |
+| `provider_message_id` | varchar(255) | ya |  |  |
+| `sent_at` | timestamp | ya |  |  |
+| `dedupe_key` | varchar(150) | ya |  | UNI |
+| `customer_id` | bigint(20) unsigned | ya |  | MUL |
+| `billing_id` | bigint(20) unsigned | ya |  | MUL |
+| `payment_id` | bigint(20) unsigned | ya |  | MUL |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_id` → `billings.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete set null); `payment_id` → `payments.id` (on delete set null)
+
+**Index:** `notification_logs_billing_id_foreign` (billing_id); `notification_logs_channel_type_index` (channel,type); `notification_logs_created_by_foreign` (created_by); `notification_logs_customer_id_foreign` (customer_id); UNIQUE `notification_logs_dedupe_key_unique` (dedupe_key); `notification_logs_payment_id_foreign` (payment_id); `notification_logs_status_created_at_index` (status,created_at)
+
+### configurations
+
+Konfigurasi aplikasi key-value (perusahaan, billing, notifikasi, target, prorata).
+
+Model: `App\Models\Configuration`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `key` | varchar(255) |  |  | UNI |
+| `value` | text | ya |  |  |
+| `type` | varchar(255) |  | `string` |  |
+| `group` | varchar(255) |  | `general` |  |
+| `description` | varchar(255) | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Index:** UNIQUE `configurations_key_unique` (key)
+
+### audit_logs
+
+Audit trail (hanya tambah; trigger DB menolak update/delete).
+
+Model: `App\Models\AuditLog` · Trigger: `audit_logs_no_update` (BEFORE UPDATE), `audit_logs_no_delete` (BEFORE DELETE)
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `user_id` | bigint(20) unsigned | ya |  | MUL |
+| `user_name` | varchar(255) | ya |  |  |
+| `actor_type` | varchar(20) |  | `user` |  |
+| `event` | varchar(60) |  |  | MUL |
+| `module` | varchar(40) |  |  | MUL |
+| `description` | varchar(255) | ya |  |  |
+| `auditable_type` | varchar(255) | ya |  | MUL |
+| `auditable_id` | bigint(20) unsigned | ya |  |  |
+| `old_values` | longtext | ya |  |  |
+| `new_values` | longtext | ya |  |  |
+| `meta` | longtext | ya |  |  |
+| `ip_address` | varchar(45) | ya |  |  |
+| `user_agent` | varchar(255) | ya |  |  |
+| `method` | varchar(10) | ya |  |  |
+| `url` | text | ya |  |  |
+| `created_at` | timestamp |  | `current_timestamp()` | MUL |
+
+**Index:** `audit_logs_auditable_type_auditable_id_index` (auditable_type,auditable_id); `audit_logs_created_at_index` (created_at); `audit_logs_event_index` (event); `audit_logs_module_created_at_index` (module,created_at); `audit_logs_user_id_created_at_index` (user_id,created_at)
+
+## Landing page
+
+### landing_settings
+
+Pengaturan landing (WA admin/sales, hero, profil, SEO).
+
+Model: `Landing\Models\Setting`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `key` | varchar(100) |  |  | UNI |
+| `value` | text | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Index:** UNIQUE `landing_settings_key_unique` (key)
+
+### landing_banners
+
+Slider / banner.
+
+Model: `Landing\Models\Banner`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `title` | varchar(150) |  |  |  |
+| `subtitle` | varchar(300) | ya |  |  |
+| `image` | varchar(255) |  |  |  |
+| `button_label` | varchar(50) | ya |  |  |
+| `button_url` | varchar(500) | ya |  |  |
+| `sort_order` | int(10) unsigned |  | `0` |  |
+| `is_active` | tinyint(1) |  | `1` | MUL |
+| `starts_at` | datetime | ya |  |  |
+| `ends_at` | datetime | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `landing_banners_created_by_foreign` (created_by); `landing_banners_is_active_sort_order_index` (is_active,sort_order); `landing_banners_updated_by_foreign` (updated_by)
+
+### landing_addon_services
+
+Katalog layanan tambahan (CCTV, hosting, dll.).
+
+Model: `Landing\Models\AddonService`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `name` | varchar(150) |  |  |  |
+| `slug` | varchar(170) |  |  | UNI |
+| `category` | varchar(100) |  |  |  |
+| `summary` | varchar(300) | ya |  |  |
+| `description` | text | ya |  |  |
+| `image` | varchar(255) | ya |  |  |
+| `contact_target` | varchar(10) |  | `admin` |  |
+| `button_label` | varchar(50) | ya |  |  |
+| `contact_message` | varchar(500) | ya |  |  |
+| `sort_order` | int(10) unsigned |  | `0` |  |
+| `is_active` | tinyint(1) |  | `1` | MUL |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `landing_addon_services_created_by_foreign` (created_by); `landing_addon_services_is_active_sort_order_index` (is_active,sort_order); UNIQUE `landing_addon_services_slug_unique` (slug); `landing_addon_services_updated_by_foreign` (updated_by)
+
+### landing_posts
+
+Berita / acara / karir.
+
+Model: `Landing\Models\Post`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `title` | varchar(200) |  |  |  |
+| `slug` | varchar(220) |  |  | UNI |
+| `category` | varchar(20) |  |  |  |
+| `excerpt` | varchar(400) | ya |  |  |
+| `body` | longtext |  |  |  |
+| `image` | varchar(255) | ya |  |  |
+| `status` | varchar(20) |  | `draft` | MUL |
+| `published_at` | datetime | ya |  |  |
+| `event_date` | date | ya |  |  |
+| `event_location` | varchar(200) | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `landing_posts_created_by_foreign` (created_by); UNIQUE `landing_posts_slug_unique` (slug); `landing_posts_status_published_at_index` (status,published_at); `landing_posts_updated_by_foreign` (updated_by)
+
+### landing_gallery_items
+
+Galeri foto (soft delete = arsip).
+
+Model: `Landing\Models\GalleryItem` · Soft delete (`deleted_at`)
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `title` | varchar(150) | ya |  |  |
+| `description` | varchar(500) | ya |  |  |
+| `category` | varchar(100) |  |  |  |
+| `image` | varchar(255) |  |  |  |
+| `sort_order` | int(10) unsigned |  | `0` |  |
+| `is_active` | tinyint(1) |  | `1` | MUL |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+| `deleted_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `landing_gallery_items_created_by_foreign` (created_by); `landing_gallery_items_is_active_category_sort_order_index` (is_active,category,sort_order); `landing_gallery_items_updated_by_foreign` (updated_by)
+
+### landing_package_displays
+
+Info pemasaran & status publikasi paket (harga tetap dari service_packages).
+
+Model: `Landing\Models\PackageDisplay`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `service_package_id` | bigint(20) unsigned |  |  | UNI |
+| `status` | varchar(20) |  | `hidden` |  |
+| `slug` | varchar(170) |  |  | UNI |
+| `tagline` | varchar(150) | ya |  |  |
+| `badge` | varchar(40) | ya |  |  |
+| `highlights` | longtext | ya |  |  |
+| `facilities` | longtext | ya |  |  |
+| `usage_note` | text | ya |  |  |
+| `extra_info` | text | ya |  |  |
+| `sort_order` | int(10) unsigned |  | `0` |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `service_package_id` → `service_packages.id` (on delete cascade); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `landing_package_displays_created_by_foreign` (created_by); UNIQUE `landing_package_displays_service_package_id_unique` (service_package_id); UNIQUE `landing_package_displays_slug_unique` (slug); `landing_package_displays_updated_by_foreign` (updated_by)
+
+### landing_promos
+
+Promo paket.
+
+Model: `Landing\Models\Promo`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `title` | varchar(150) |  |  |  |
+| `slug` | varchar(170) |  |  | UNI |
+| `description` | text | ya |  |  |
+| `image` | varchar(255) | ya |  |  |
+| `starts_at` | datetime |  |  |  |
+| `ends_at` | datetime | ya |  |  |
+| `status` | varchar(20) |  | `draft` | MUL |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** `landing_promos_created_by_foreign` (created_by); UNIQUE `landing_promos_slug_unique` (slug); `landing_promos_status_starts_at_index` (status,starts_at); `landing_promos_updated_by_foreign` (updated_by)
+
+### landing_promo_package
+
+Pivot promo ↔ paket.
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `landing_promo_id` | bigint(20) unsigned |  |  | PRI |
+| `service_package_id` | bigint(20) unsigned |  |  | PRI |
+
+**Foreign key:** `landing_promo_id` → `landing_promos.id` (on delete cascade); `service_package_id` → `service_packages.id` (on delete cascade)
+
+**Index:** `landing_promo_package_service_package_id_foreign` (service_package_id)
+
+## User & hak akses
+
+### users
+
+User Billing (salinan user Gudang: master_user_id, role Gudang, status).
+
+Model: `App\Models\User`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `name` | varchar(255) |  |  |  |
+| `email` | varchar(255) |  |  | UNI |
+| `email_verified_at` | timestamp | ya |  |  |
+| `password` | varchar(255) | ya |  |  |
+| `nohp` | varchar(255) | ya |  |  |
+| `id_telegram` | varchar(255) | ya |  |  |
+| `remember_token` | varchar(100) | ya |  |  |
+| `last_login_at` | timestamp | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+| `master_user_id` | bigint(20) unsigned |  |  | UNI |
+| `role` | varchar(255) |  | `staff` |  |
+| `status` | varchar(255) |  | `aktif` |  |
+| `photo` | varchar(255) | ya |  |  |
+| `alamat` | varchar(255) | ya |  |  |
+| `tanggal_lahir` | date | ya |  |  |
+| `last_sync_at` | timestamp | ya |  |  |
+
+**Index:** UNIQUE `users_email_unique` (email); UNIQUE `users_master_user_id_unique` (master_user_id)
+
+### roles
+
+Role spatie (superadmin, admin, operator, kolektif + role kustom).
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `name` | varchar(255) |  |  | MUL |
+| `guard_name` | varchar(255) |  |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Index:** UNIQUE `roles_name_guard_name_unique` (name,guard_name)
+
+### permissions
+
+Permission spatie (daftar resmi di App\Support\Permissions).
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `name` | varchar(255) |  |  | MUL |
+| `guard_name` | varchar(255) |  |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Index:** UNIQUE `permissions_name_guard_name_unique` (name,guard_name)
+
+### role_has_permissions
+
+Pivot role ↔ permission.
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `permission_id` | bigint(20) unsigned |  |  | PRI |
+| `role_id` | bigint(20) unsigned |  |  | PRI |
+
+**Foreign key:** `permission_id` → `permissions.id` (on delete cascade); `role_id` → `roles.id` (on delete cascade)
+
+**Index:** `role_has_permissions_role_id_foreign` (role_id)
+
+### model_has_roles
+
+Pivot user ↔ role.
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `role_id` | bigint(20) unsigned |  |  | PRI |
+| `model_type` | varchar(255) |  |  | PRI |
+| `model_id` | bigint(20) unsigned |  |  | PRI |
+
+**Foreign key:** `role_id` → `roles.id` (on delete cascade)
+
+**Index:** `model_has_roles_model_id_model_type_index` (model_id,model_type)
+
+### model_has_permissions
+
+Pivot user ↔ permission langsung (tidak dipakai aplikasi; permission diberikan lewat role).
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `permission_id` | bigint(20) unsigned |  |  | PRI |
+| `model_type` | varchar(255) |  |  | PRI |
+| `model_id` | bigint(20) unsigned |  |  | PRI |
+
+**Foreign key:** `permission_id` → `permissions.id` (on delete cascade)
+
+**Index:** `model_has_permissions_model_id_model_type_index` (model_id,model_type)
+
+### password_reset_tokens
+
+Bawaan Laravel (fitur reset password lokal dinonaktifkan; login via Gudang).
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `email` | varchar(255) |  |  | PRI |
+| `token` | varchar(255) |  |  |  |
+| `created_at` | timestamp | ya |  |  |
+
+## Infrastruktur Laravel
+
+### sessions
+
+Session web (SESSION_DRIVER=database).
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | varchar(255) |  |  | PRI |
+| `user_id` | bigint(20) unsigned | ya |  | MUL |
+| `ip_address` | varchar(45) | ya |  |  |
+| `user_agent` | text | ya |  |  |
+| `payload` | longtext |  |  |  |
+| `last_activity` | int(11) |  |  | MUL |
+
+**Index:** `sessions_last_activity_index` (last_activity); `sessions_user_id_index` (user_id)
+
+### cache
+
+Cache database (CACHE_STORE=database).
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `key` | varchar(255) |  |  | PRI |
+| `value` | mediumtext |  |  |  |
+| `expiration` | int(11) |  |  | MUL |
+
+**Index:** `cache_expiration_index` (expiration)
+
+### cache_locks
+
+Lock cache.
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `key` | varchar(255) |  |  | PRI |
+| `owner` | varchar(255) |  |  |  |
+| `expiration` | int(11) |  |  | MUL |
+
+**Index:** `cache_locks_expiration_index` (expiration)
+
+### jobs
+
+Antrian job (QUEUE_CONNECTION=database), mis. ExecuteNetworkAction.
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `queue` | varchar(255) |  |  | MUL |
+| `payload` | longtext |  |  |  |
+| `attempts` | tinyint(3) unsigned |  |  |  |
+| `reserved_at` | int(10) unsigned | ya |  |  |
+| `available_at` | int(10) unsigned |  |  |  |
+| `created_at` | int(10) unsigned |  |  |  |
+
+**Index:** `jobs_queue_index` (queue)
+
+### job_batches
+
+Batch job bawaan Laravel.
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | varchar(255) |  |  | PRI |
+| `name` | varchar(255) |  |  |  |
+| `total_jobs` | int(11) |  |  |  |
+| `pending_jobs` | int(11) |  |  |  |
+| `failed_jobs` | int(11) |  |  |  |
+| `failed_job_ids` | longtext |  |  |  |
+| `options` | mediumtext | ya |  |  |
+| `cancelled_at` | int(11) | ya |  |  |
+| `created_at` | int(11) |  |  |  |
+| `finished_at` | int(11) | ya |  |  |
+
+### failed_jobs
+
+Job gagal.
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `uuid` | varchar(255) |  |  | UNI |
+| `connection` | text |  |  |  |
+| `queue` | text |  |  |  |
+| `payload` | longtext |  |  |  |
+| `exception` | longtext |  |  |  |
+| `failed_at` | timestamp |  | `current_timestamp()` |  |
+
+**Index:** UNIQUE `failed_jobs_uuid_unique` (uuid)
+
+### migrations
+
+Riwayat migration.
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | int(10) unsigned |  |  | PRI auto_increment |
+| `migration` | varchar(255) |  |  |  |
+| `batch` | int(11) |  |  |  |

@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\OnlinePayment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\OnlinePayment */
+/** @mixin OnlinePayment */
 class OnlinePaymentResource extends JsonResource
 {
     public function toArray(Request $request): array
@@ -25,9 +26,14 @@ class OnlinePaymentResource extends JsonResource
             'paid_at' => $this->paid_at?->toIso8601String(),
             'needs_review' => $this->needs_review,
             'review_note' => $this->review_note,
+            // billing = bayar tagihan; deposit = isi saldo (billing_id null).
+            'purpose' => $this->purpose,
             'billing_id' => $this->billing_id,
             'invoice_number' => $this->billing?->invoice_number,
-            'customer_name' => $this->billing?->customer_name,
+            'customer_id' => $this->customer_id,
+            'customer_service_id' => $this->customer_service_id,
+            'customer_name' => $this->billing?->customer_name ?? $this->customer?->name,
+            'deposit_number' => $this->whenLoaded('deposit', fn () => $this->deposit?->deposit_number),
             'payment_id' => $this->payment_id,
             'created_at' => $this->created_at?->toIso8601String(),
         ];

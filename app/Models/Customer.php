@@ -25,6 +25,7 @@ class Customer extends Model
         'customer_code',
 
         'name',
+        'alias',
         'company',
         'pic',
 
@@ -55,6 +56,11 @@ class Customer extends Model
         'updated_by',
     ];
 
+    /** Format API tetap 'Y-m-d' seperti sebelum cast ditambahkan. */
+    protected $casts = [
+        'installation_date' => 'date:Y-m-d',
+    ];
+
     public function files()
     {
         return $this->hasMany(CustomerFile::class);
@@ -65,9 +71,31 @@ class Customer extends Model
         return $this->hasMany(CustomerService::class, 'customer_id', 'id');
     }
 
+    /** Aturan ISP: satu customer satu layanan. */
+    public function service()
+    {
+        return $this->hasOne(CustomerService::class, 'customer_id', 'id');
+    }
+
     public function billings()
     {
         return $this->hasMany(Billing::class);
+    }
+
+    public function deposits()
+    {
+        return $this->hasMany(CustomerDeposit::class);
+    }
+
+    public function compensations()
+    {
+        return $this->hasMany(CustomerCompensation::class);
+    }
+
+    /** Akun login portal pelanggan (Phase 12). */
+    public function portalAccount()
+    {
+        return $this->hasOne(CustomerAccount::class);
     }
 
     public function scopeSearch($query, $search)
@@ -76,9 +104,10 @@ class Customer extends Model
 
             $q->where(function ($q) use ($search) {
 
-                $q->where('customer_code','like',"%$search%")
-                ->orWhere('name','like',"%$search%")
-                ->orWhere('phone','like',"%$search%");
+                $q->where('customer_code', 'like', "%$search%")
+                    ->orWhere('name', 'like', "%$search%")
+                    ->orWhere('alias', 'like', "%$search%")
+                    ->orWhere('phone', 'like', "%$search%");
 
             });
 
@@ -86,11 +115,32 @@ class Customer extends Model
 
     }
 
-    public function scopeStatus($query,$status)
+    /**
+     * Nama KTP atau nama alias mengandung $term. Selalu dibungkus satu grup
+     * (aman digabung dengan orWhere lain di dalam whereHas).
+     */
+    public function scopeNameLike($query, string $term)
     {
-        return $query->when($status,function($q) use($status){
+        return $query->where(fn ($q) => $q->where('name', 'like', "%{$term}%")->orWhere('alias', 'like', "%{$term}%"));
+    }
 
-            $q->where('status',$status);
+    /** "Siti Aisyah (Ica)" bila ada alias; untuk dokumen resmi & daftar admin. */
+    public function displayName(): string
+    {
+        return $this->alias ? "{$this->name} ({$this->alias})" : (string) $this->name;
+    }
+
+    /** Nama yang dikenal di lapangan: alias bila ada, selain itu nama KTP. */
+    public function fieldName(): string
+    {
+        return $this->alias ?: (string) $this->name;
+    }
+
+    public function scopeStatus($query, $status)
+    {
+        return $query->when($status, function ($q) use ($status) {
+
+            $q->where('status', $status);
 
         });
     }

@@ -4,9 +4,7 @@ namespace App\Services\Billing;
 
 use App\Models\Billing;
 use App\Models\CustomerService;
-use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -92,6 +90,53 @@ class BillingStatsService
      *
      * @return array<string, array{label: string, count: int, amount: float}>
      */
+    /**
+     * Uang masuk per hari (pembayaran tagihan selain dari saldo deposit), $days hari terakhir
+     * termasuk hari ini. Untuk grafik dashboard.
+     *
+     * @return list<array{date: string, amount: float, count: int}>
+     */
+    public function dailyCollections(int $days = 14): array
+    {
+        $start = today()->subDays($days - 1);
+        $rows = DB::table('payments')
+            ->selectRaw('payment_date as day, SUM(amount) as amount, COUNT(*) as n')
+            ->whereDate('payment_date', '>=', $start->toDateString())
+            ->whereDate('payment_date', '<=', today()->toDateString())
+            ->where('amount', '>', 0)
+            ->where(fn ($q) => $q->whereNull('payment_method')->orWhere('payment_method', '!=', 'deposit'))
+            ->groupBy('payment_date')
+            ->get()
+            ->keyBy(fn ($r) => substr((string) $r->day, 0, 10));
+
+        $result = [];
+        for ($date = $start->copy(); $date->lte(today()); $date->addDay()) {
+            $row = $rows[$date->toDateString()] ?? null;
+            $result[] = ['date' => $date->toDateString(), 'amount' => round((float) ($row->amount ?? 0), 2), 'count' => (int) ($row->n ?? 0)];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Ringkasan hari ini untuk dashboard.
+     *
+     * @return array{collected: float, collected_count: int, due_today: int, due_today_amount: float, new_billings: int}
+     */
+    public function today(): array
+    {
+        $collections = $this->dailyCollections(1)[0];
+        $due = Billing::query()->unpaid()->whereDate('due_date', today())->withSum('payments', 'amount')->get();
+
+        return [
+            'collected' => $collections['amount'],
+            'collected_count' => $collections['count'],
+            'due_today' => $due->count(),
+            'due_today_amount' => round($due->sum(fn (Billing $b) => $b->outstandingAmount()), 2),
+            'new_billings' => Billing::query()->whereDate('created_at', today())->count(),
+        ];
+    }
+
     public function aging(Builder $query): array
     {
         $outstanding = self::OUTSTANDING;
@@ -177,7 +222,7 @@ class BillingStatsService
         }
 
         $services = CustomerService::query()
-            ->with('customer')
+            ->with(['customer', 'connection.router'])
             ->whereIn('id', $billings->pluck('customer_service_id'))
             ->orderBy('id')
             ->get();
@@ -201,6 +246,70 @@ class BillingStatsService
             ->reorder()
             ->distinct()
             ->count('billings.customer_service_id');
+    }
+
+    /**
+     * Sisa tagihan per layanan (Phase 11, snapshot & Review Restore).
+     *
+     * @param  list<int>  $serviceIds
+     * @return array<int, array{outstanding: float, unpaid_count: int, overdue_count: int, oldest_due: string|null}>
+     */
+    public function serviceOutstanding(array $serviceIds, int $suspendAfterDays): array
+    {
+        if ($serviceIds === []) {
+            return [];
+        }
+
+        $before = today()->subDays(max($suspendAfterDays, 1) - 1);
+        $result = array_fill_keys($serviceIds, ['outstanding' => 0.0, 'unpaid_count' => 0, 'overdue_count' => 0, 'oldest_due' => null]);
+
+        $this->outstandingList(Billing::query())
+            ->where('billings.status', Billing::STATUS_UNPAID)
+            ->whereIn('billings.customer_service_id', $serviceIds)
+            ->orderBy('billings.due_date')
+            ->get()
+            ->each(function (Billing $billing) use (&$result, $before) {
+                $row = &$result[$billing->customer_service_id];
+                $row['outstanding'] = round($row['outstanding'] + $billing->outstandingAmount(), 2);
+                $row['unpaid_count']++;
+                $row['oldest_due'] ??= $billing->due_date?->toDateString();
+
+                if ($billing->due_date !== null && $billing->due_date->lt($before)) {
+                    $row['overdue_count']++;
+                }
+            });
+
+        return $result;
+    }
+
+    /**
+     * Kandidat Review Restore: layanan suspend milik customer yang tidak diarsipkan.
+     * restore_eligible = tidak ada lagi tagihan bersisa yang lewat batas suspend
+     * (pembayaran sebagian belum cukup). Restore tetap harus disetujui admin.
+     *
+     * @return Collection<int, CustomerService>
+     */
+    public function restoreCandidates(int $suspendAfterDays): Collection
+    {
+        $services = CustomerService::query()
+            ->with(['customer', 'connection.router'])
+            ->where('status', CustomerService::STATUS_SUSPENDED)
+            ->whereHas('customer')
+            ->orderBy('id')
+            ->get();
+
+        $outstanding = $this->serviceOutstanding($services->pluck('id')->all(), $suspendAfterDays);
+
+        return $services->map(function (CustomerService $service) use ($outstanding) {
+            $row = $outstanding[$service->id];
+            $service->restore_outstanding = $row['outstanding'];
+            $service->restore_overdue_count = $row['overdue_count'];
+            $service->restore_eligible = $row['overdue_count'] === 0;
+            // Nilai hitungan, bukan kolom: jangan sampai ikut tersimpan saat layanan di-update.
+            $service->syncOriginalAttributes(['restore_outstanding', 'restore_overdue_count', 'restore_eligible']);
+
+            return $service;
+        })->values();
     }
 
     /** Tagihan yang membuat layanannya layak disuspend. */

@@ -12,6 +12,10 @@
             '0' => 'Nonaktif — generate manual dari menu Periode',
             '1' => 'Aktif — periode & billing dibuat otomatis setiap bulan',
         ],
+        'prorate_enabled' => [
+            '0' => 'Nonaktif — tagihan selalu penuh per bulan',
+            '1' => 'Aktif — tagih sesuai hari layanan saat aktivasi, suspend & restore',
+        ],
         'notification_whatsapp_enabled' => ['0' => 'Nonaktif', '1' => 'Aktif'],
         'notification_telegram_enabled' => ['0' => 'Nonaktif', '1' => 'Aktif'],
         'notify_invoice_issued' => ['0' => 'Tidak', '1' => 'Ya'],
@@ -85,6 +89,13 @@
                                          alt="Logo perusahaan saat ini" class="mt-2 border rounded p-1" style="max-height: 70px; max-width: 220px;">
                                 @endif
                             </div>
+
+                        @elseif($key === 'prorate_enabled')
+                            {{-- Hanya pemegang billing.prorate yang dapat mengubah (select disabled tidak ikut terkirim). --}}
+                            <x-form.select :name="$field" :label="$label" :options="$selectOptions[$key]"
+                                           :selected="$configuration->value" :placeholder="null" id="cfg-{{ $key }}"
+                                           :disabled="! auth()->user()->can('billing.prorate')"
+                                           help="Perubahan hanya berlaku untuk tagihan baru; tagihan lama menyimpan rincian perhitungannya." />
 
                         @elseif(isset($selectOptions[$key]))
                             <x-form.select :name="$field" :label="$label" :options="$selectOptions[$key]"

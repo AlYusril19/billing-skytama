@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\Configuration;
+use App\Services\Notification\NotificationSettings;
+use Illuminate\Database\Seeder;
 
 class ConfigurationSeeder extends Seeder
 {
@@ -121,6 +121,31 @@ class ConfigurationSeeder extends Seeder
                 'description' => 'Suspend setelah lewat jatuh tempo',
             ],
 
+            [
+                'key' => 'prorate_enabled',
+                'value' => '0',
+                'type' => 'boolean',
+                'group' => 'billing',
+                'description' => 'Prorata: tagih sesuai hari layanan saat aktivasi, suspend & restore',
+            ],
+
+            // Target penagihan (diatur di menu Target Penagihan)
+            [
+                'key' => 'collection_target_1',
+                'value' => '95',
+                'type' => 'integer',
+                'group' => 'collection',
+                'description' => 'Target penagihan 1 (%)',
+            ],
+
+            [
+                'key' => 'collection_target_2',
+                'value' => '100',
+                'type' => 'integer',
+                'group' => 'collection',
+                'description' => 'Target penagihan 2 (%)',
+            ],
+
             // General
             [
                 'key' => 'timezone',
@@ -133,7 +158,7 @@ class ConfigurationSeeder extends Seeder
         ];
 
         // Notifikasi WhatsApp / Telegram (Phase 8)
-        foreach (\App\Services\Notification\NotificationSettings::defaults() as $notification) {
+        foreach (NotificationSettings::defaults() as $notification) {
             $configurations[] = $notification + ['group' => 'notification'];
         }
 

@@ -7,6 +7,7 @@ use App\Services\Audit\AuditLogger;
 use App\Support\Permissions;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -122,6 +123,17 @@ class AccessControlService
             throw new DomainException('Hanya superadmin yang dapat memberi atau mencabut role superadmin.');
         }
 
+        // Gabungan role satu user juga tidak boleh melanggar larangan kombinasi
+        // (mis. role kolektif + role yang bisa mengesahkan pembayaran).
+        $combined = Role::whereIn('name', $roleNames)->where('guard_name', 'web')->with('permissions')->get()
+            ->flatMap(fn (Role $r) => $r->name === Permissions::SUPERADMIN ? Permissions::all() : $r->permissions->pluck('name'))
+            ->unique()->values()->all();
+        $field = array_intersect(Permissions::FIELD_COLLECTOR, $combined);
+        $authority = array_intersect(Permissions::PAYMENT_AUTHORITY, $combined);
+        if ($field !== [] && $authority !== []) {
+            throw ValidationException::withMessages(['roles' => 'Role petugas kolektif tidak boleh digabung dengan role yang bisa mencatat / mengesahkan pembayaran. Petugas kolektif setorannya wajib disahkan orang lain.']);
+        }
+
         return DB::transaction(function () use ($user, $roleNames, $old) {
             $user->syncRoles($roleNames);
             $new = $user->getRoleNames()->sort()->values()->all();
@@ -145,7 +157,14 @@ class AccessControlService
      */
     private function validPermissions(array $permissions): array
     {
-        return array_values(array_intersect(Permissions::all(), $permissions));
+        $permissions = array_values(array_intersect(Permissions::all(), $permissions));
+
+        // Aturan relasi (ketergantungan & larangan kombinasi): role yang tidak konsisten ditolak.
+        if ($errors = Permissions::violations($permissions)) {
+            throw ValidationException::withMessages(['permissions' => $errors]);
+        }
+
+        return $permissions;
     }
 
     private function normalizeName(string $name): string

@@ -3,10 +3,13 @@
 namespace App\Services\PaymentGateway;
 
 use App\Models\Billing;
+use App\Models\Customer;
 use App\Models\OnlinePayment;
 use App\Services\Audit\AuditLogger;
+use App\Services\Deposit\DepositService;
 use App\Services\Notification\BillingNotifier;
 use App\Services\Notification\NotificationSettings;
+use App\Services\Notification\PortalNotifier;
 use App\Services\Payment\PaymentService;
 use Carbon\Carbon;
 use DomainException;
@@ -31,7 +34,7 @@ use Illuminate\Validation\ValidationException;
 class OnlinePaymentService
 {
     public function __construct(
-        private DuitkuClient $duitku,
+        private PaymentGatewayClient $gateway,
         private PaymentService $payments,
         private AuditLogger $audit,
         private NotificationSettings $settings,
@@ -39,7 +42,7 @@ class OnlinePaymentService
 
     public function enabled(): bool
     {
-        return $this->duitku->enabled();
+        return $this->gateway->enabled();
     }
 
     /** Link halaman bayar untuk pelanggan (aman dibagikan; tidak bisa ditebak). */
@@ -71,7 +74,10 @@ class OnlinePaymentService
      * @throws DomainException tagihan tidak bisa dibayar / gateway nonaktif
      * @throws DuitkuException Duitku menolak / tidak dapat dihubungi
      */
-    public function checkoutUrl(Billing $billing, ?int $userId = null): OnlinePayment
+    /**
+     * @param  array{source?: string, customer_account_id?: ?int, return_url?: string}  $options
+     */
+    public function checkoutUrl(Billing $billing, ?int $userId = null, array $options = []): OnlinePayment
     {
         if (! $this->enabled()) {
             throw new DomainException('Pembayaran online belum diaktifkan.');
@@ -107,7 +113,7 @@ class OnlinePaymentService
         $expiry = max(5, (int) config('services.duitku.expiry_minutes', 1440));
         $customer = $billing->customer;
 
-        $result = $this->duitku->createInvoice([
+        $result = $this->gateway->createInvoice([
             'amount' => $amount,
             'merchant_order_id' => $orderId,
             'product_details' => $this->productDetails($billing),
@@ -115,14 +121,16 @@ class OnlinePaymentService
             'customer_name' => $customer?->name ?? $billing->customer_name,
             'phone' => $customer?->phone,
             'callback_url' => route('payments.duitku.callback'),
-            'return_url' => URL::signedRoute('pay.return', ['billing' => $billing->invoice_number]),
+            'return_url' => $options['return_url'] ?? URL::signedRoute('pay.return', ['billing' => $billing->invoice_number]),
             'expiry_minutes' => $expiry,
         ]);
 
         $online = OnlinePayment::create([
             'billing_id' => $billing->id,
             'customer_id' => $billing->customer_id,
-            'gateway' => 'duitku',
+            'gateway' => $this->gateway->name(),
+            'source' => $options['source'] ?? OnlinePayment::SOURCE_ADMIN,
+            'customer_account_id' => $options['customer_account_id'] ?? null,
             'merchant_order_id' => $orderId,
             'reference' => $result['reference'],
             'amount' => $amount,
@@ -135,8 +143,81 @@ class OnlinePaymentService
         $this->audit->record('payment.link_created', 'payments', $online, null, [
             'merchant_order_id' => $orderId,
             'amount' => $amount,
+            'source' => $online->source,
             'expires_at' => $online->expires_at,
         ], $billing->invoice_number);
+
+        return $online;
+    }
+
+    /**
+     * Buat invoice Duitku untuk isi saldo deposit (tanpa tagihan). Link Duitku
+     * dikirim ke pelanggan; saldo baru bertambah setelah callback / cek status sukses.
+     *
+     * @throws DomainException gateway nonaktif / layanan bukan milik customer
+     * @throws DuitkuException Duitku menolak / tidak dapat dihubungi
+     */
+    /**
+     * @param  array{source?: string, customer_account_id?: ?int, return_url?: string}  $options
+     */
+    public function depositCheckout(Customer $customer, int $amount, ?int $serviceId = null, ?int $userId = null, array $options = []): OnlinePayment
+    {
+        if (! $this->enabled()) {
+            throw new DomainException('Pembayaran online belum diaktifkan.');
+        }
+
+        if ($serviceId && ! $customer->services()->whereKey($serviceId)->exists()) {
+            throw new DomainException('Layanan tidak milik customer ini.');
+        }
+
+        if ($blocker = app(DepositService::class)->arrearsBlocker($customer->id)) {
+            throw new DomainException($blocker);
+        }
+
+        $attempt = OnlinePayment::where('customer_id', $customer->id)->where('purpose', OnlinePayment::PURPOSE_DEPOSIT)->count() + 1;
+        do {
+            $orderId = 'DEP-'.mb_substr($customer->customer_code, 0, 30).'-'.$attempt++;
+        } while (OnlinePayment::where('merchant_order_id', $orderId)->exists());
+
+        $expiry = max(5, (int) config('services.duitku.expiry_minutes', 1440));
+        $company = $this->settings->company('company_short_name') ?: $this->settings->company('company_name', config('app.name'));
+
+        $result = $this->gateway->createInvoice([
+            'amount' => $amount,
+            'merchant_order_id' => $orderId,
+            'product_details' => trim("Isi saldo internet {$customer->customer_code} - {$company}"),
+            'email' => $customer->email ?: $this->fallbackEmail(),
+            'customer_name' => $customer->name,
+            'phone' => $customer->phone,
+            'callback_url' => route('payments.duitku.callback'),
+            'return_url' => $options['return_url'] ?? URL::signedRoute('pay.topup.return', ['order' => $orderId]),
+            'expiry_minutes' => $expiry,
+        ]);
+
+        $online = OnlinePayment::create([
+            'billing_id' => null,
+            'customer_id' => $customer->id,
+            'customer_service_id' => $serviceId,
+            'customer_account_id' => $options['customer_account_id'] ?? null,
+            'gateway' => $this->gateway->name(),
+            'purpose' => OnlinePayment::PURPOSE_DEPOSIT,
+            'source' => $options['source'] ?? OnlinePayment::SOURCE_ADMIN,
+            'merchant_order_id' => $orderId,
+            'reference' => $result['reference'],
+            'amount' => $amount,
+            'payment_url' => $result['payment_url'],
+            'status' => OnlinePayment::STATUS_PENDING,
+            'expires_at' => now()->addMinutes($expiry),
+            'created_by' => $userId,
+        ]);
+
+        $this->audit->record('payment.link_created', 'payments', $online, null, [
+            'purpose' => 'deposit',
+            'merchant_order_id' => $orderId,
+            'amount' => $amount,
+            'customer_service_id' => $serviceId,
+            'expires_at' => $online->expires_at,
+        ], 'Isi saldo '.$customer->name);
 
         return $online;
     }
@@ -148,44 +229,66 @@ class OnlinePaymentService
      */
     public function handleCallback(array $payload, ?string $ip): array
     {
-        if (! $this->duitku->allowedCallbackIp($ip)) {
-            Log::warning('Callback Duitku dari IP tidak dikenal', ['ip' => $ip]);
+        $gateway = $this->gateway->name();
+
+        if (! $this->gateway->allowedCallbackIp($ip)) {
+            Log::warning("Callback {$gateway} dari IP tidak dikenal", ['ip' => $ip]);
+            $this->auditCallbackRejected('ip_not_allowed', $payload);
 
             return [403, 'IP tidak diizinkan'];
         }
 
-        if (! $this->duitku->validCallbackSignature($payload)) {
-            Log::warning('Callback Duitku dengan signature tidak valid', [
+        if (! $this->gateway->validCallbackSignature($payload)) {
+            Log::warning("Callback {$gateway} dengan signature tidak valid", [
                 'ip' => $ip,
                 'merchantOrderId' => $payload['merchantOrderId'] ?? null,
             ]);
+            $this->auditCallbackRejected('invalid_signature', $payload);
 
             return [403, 'Signature tidak valid'];
         }
 
-        $online = OnlinePayment::where('merchant_order_id', (string) ($payload['merchantOrderId'] ?? ''))->first();
+        // Hanya payload yang sudah terverifikasi yang dinormalisasi & dipercaya.
+        $callback = $this->gateway->parseCallback($payload);
+        $online = $callback['order_id'] !== ''
+            ? OnlinePayment::where('merchant_order_id', $callback['order_id'])->first()
+            : null;
 
         if (! $online) {
+            $this->auditCallbackRejected('unknown_order', $payload);
+
             return [404, 'Transaksi tidak ditemukan'];
         }
 
-        if ((int) round((float) ($payload['amount'] ?? 0)) !== (int) $online->amount) {
-            Log::warning('Callback Duitku dengan nominal berbeda', [
+        if ((int) round($callback['amount']) !== (int) round((float) $online->amount)) {
+            Log::warning("Callback {$gateway} dengan nominal berbeda", [
                 'merchantOrderId' => $online->merchant_order_id,
-                'amount' => $payload['amount'] ?? null,
+                'amount' => $callback['amount'],
                 'expected' => $online->amount,
             ]);
+            $this->auditCallbackRejected('amount_mismatch', $payload, $online);
 
             return [400, 'Nominal tidak sesuai'];
         }
 
+        $this->audit->record('payment.callback_received', 'payments', $online, null, null, $online->merchant_order_id, [
+            'gateway' => $gateway,
+            'result' => $callback['paid'] ? 'paid' : 'failed',
+            'status_before' => $online->status,
+            'reference' => $callback['reference'],
+            'payment_code' => $callback['payment_code'],
+            'late' => $online->status !== OnlinePayment::STATUS_PENDING,
+        ]);
+
         $info = [
-            'reference' => $payload['reference'] ?? null,
-            'payment_code' => $payload['paymentCode'] ?? null,
-            'payload' => $this->safePayload($payload),
+            'reference' => $callback['reference'],
+            'payment_code' => $callback['payment_code'],
+            'payload' => $callback['payload'],
         ];
 
-        if (($payload['resultCode'] ?? null) === '00') {
+        if ($callback['paid']) {
+            // Callback terlambat (transaksi sudah ditandai expired/failed) tetap dicatat:
+            // uangnya benar-benar sudah diterima gateway.
             $this->settle($online, $info);
         } else {
             $this->markFailed($online, $info);
@@ -204,7 +307,7 @@ class OnlinePaymentService
             return $online;
         }
 
-        $result = $this->duitku->checkStatus($online->merchant_order_id);
+        $result = $this->gateway->checkStatus($online->merchant_order_id);
         $online->update(['last_checked_at' => now()]);
 
         $info = [
@@ -293,13 +396,21 @@ class OnlinePaymentService
             return $online; // sudah diproses sebelumnya (callback ulang)
         }
 
+        if ($online->isDepositTopup()) {
+            return $this->settleDepositTopup($online);
+        }
+
         $billing = $online->billing;
         $remaining = $billing ? $billing->outstandingAmount() : 0.0;
         $amount = (float) $online->amount;
         $review = null;
 
-        if (! $billing || $billing->status !== Billing::STATUS_UNPAID || $remaining <= 0) {
-            $review = 'Pembayaran online diterima tetapi tagihan sudah lunas/dibatalkan. Perlu refund atau dialihkan.';
+        if (! $billing) {
+            $review = 'Pembayaran online diterima tetapi tagihan tidak ditemukan. Perlu refund atau dialihkan.';
+        } elseif ($billing->status !== Billing::STATUS_UNPAID || $remaining <= 0) {
+            // Tagihan sudah lunas / dibatalkan: melunasi tagihan lain dulu, sisanya saldo deposit.
+            $review = 'Tagihan sudah lunas/dibatalkan; Rp '.number_format($amount, 0, ',', '.').' '
+                .$this->routeExcess($online, $billing->customer_id, $billing, $amount, null, $billing->customer_service_id);
         } else {
             $record = min($amount, $remaining);
 
@@ -315,7 +426,8 @@ class OnlinePaymentService
                 $online->update(['payment_id' => $payment->id]);
 
                 if ($amount - $record >= 1) {
-                    $review = 'Kelebihan bayar Rp '.number_format($amount - $record, 0, ',', '.').' (tagihan sudah dibayar sebagian sebelumnya).';
+                    $review = 'Kelebihan bayar Rp '.number_format($amount - $record, 0, ',', '.').' '
+                        .$this->routeExcess($online, $billing->customer_id, $billing, round($amount - $record, 2), $payment->id, $billing->customer_service_id);
                 }
             } catch (ValidationException $e) {
                 $review = 'Pembayaran online diterima tetapi gagal dicatat: '.collect($e->errors())->flatten()->first();
@@ -338,9 +450,95 @@ class OnlinePaymentService
         return $online->fresh();
     }
 
+    /** Top-up saldo sukses → deposit (sekali saja: kunci idempotensi per transaksi). */
+    private function settleDepositTopup(OnlinePayment $online): OnlinePayment
+    {
+        $customer = $online->customer;
+        $review = null;
+
+        if (! $customer) {
+            $review = 'Isi saldo online diterima tetapi customer tidak ditemukan. Perlu refund manual.';
+        } elseif (app(DepositService::class)->arrearsBlocker($customer->id)) {
+            // Tagihan baru muncul setelah link dibuat: uangnya melunasi tagihan itu dulu
+            // (pembayaran biasa + bukti bayar), sisanya baru menjadi saldo.
+            $review = 'Isi saldo diterima saat ada tunggakan; Rp '.number_format((float) $online->amount, 0, ',', '.').' '
+                .$this->routeExcess($online, $customer->id, null, (float) $online->amount, null, $online->customer_service_id);
+        } else {
+            $deposit = app(DepositService::class)->record($customer, [
+                'amount' => (float) $online->amount,
+                'received_date' => today()->toDateString(),
+                'payment_method' => 'duitku',
+                'reference_number' => $online->reference ?: $online->merchant_order_id,
+                'customer_service_id' => $online->customer_service_id,
+                'source' => 'online',
+                'online_payment_id' => $online->id,
+                'notes' => 'Isi saldo Duitku '.$online->paymentCodeLabel().' · '.$online->merchant_order_id,
+                'idempotency_key' => 'online:'.$online->id,
+            ], $online->created_by);
+        }
+
+        if ($review) {
+            $online->update(['needs_review' => true, 'review_note' => $review]);
+            rescue(fn () => app(BillingNotifier::class)->onlinePaymentNeedsReview($online));
+        }
+
+        $this->audit->record('payment.online_paid', 'payments', $online, ['status' => 'pending'], [
+            'status' => 'paid',
+            'purpose' => 'deposit',
+            'amount' => (float) $online->amount,
+            'payment_code' => $online->payment_code,
+            'reference' => $online->reference,
+            'deposit_number' => isset($deposit) ? $deposit->deposit_number : null,
+        ], 'Isi saldo '.($customer?->name ?? ''));
+
+        return $online->fresh();
+    }
+
+    /**
+     * Uang online yang tidak (seluruhnya) masuk ke tagihannya: melunasi tagihan lain
+     * customer dulu (jatuh tempo terlama, bukti bayar per tagihan), sisanya saldo deposit.
+     *
+     * @return string keterangan untuk review_note
+     */
+    private function routeExcess(OnlinePayment $online, int $customerId, ?Billing $billing, float $amount, ?int $paymentId, ?int $serviceId): string
+    {
+        return DB::transaction(function () use ($online, $customerId, $billing, $amount, $paymentId, $serviceId) {
+            [$others, $left] = $this->payments->payOtherBillings($customerId, $billing?->id, $amount, [
+                'payment_date' => today()->toDateString(),
+                'payment_method' => 'duitku',
+                'reference_number' => $online->reference ?: $online->merchant_order_id,
+            ], $online->created_by, 'Duitku '.$online->merchant_order_id.' (kelebihan)');
+
+            $parts = array_map(fn ($o) => $o['invoice_number'].' Rp '.number_format($o['amount'], 0, ',', '.'), $others);
+
+            if ($left > 0) {
+                $deposit = app(DepositService::class)->record(Customer::withTrashed()->findOrFail($customerId), [
+                    'amount' => $left,
+                    'received_date' => today()->toDateString(),
+                    'payment_method' => 'duitku',
+                    'reference_number' => $online->reference ?: $online->merchant_order_id,
+                    'customer_service_id' => $serviceId,
+                    'source' => 'online',
+                    'online_payment_id' => $online->id,
+                    'payment_id' => $paymentId,
+                    'billing_id' => $billing?->id,
+                    'notes' => 'Duitku '.$online->merchant_order_id,
+                    'idempotency_key' => 'online:'.$online->id,
+                ], $online->created_by);
+                $parts[] = 'saldo '.$deposit->deposit_number.' Rp '.number_format($left, 0, ',', '.');
+            }
+
+            return 'dipakai untuk: '.implode(', ', $parts).'.';
+        });
+    }
+
+    /**
+     * Pending → gagal/kedaluwarsa. Tidak pernah membuat Payment; transaksi yang sudah
+     * dibayar tidak bisa turun status (callback gagal yang terlambat diabaikan).
+     */
     private function markFailed(OnlinePayment $online, array $info, string $status = OnlinePayment::STATUS_FAILED): OnlinePayment
     {
-        OnlinePayment::query()
+        $changed = OnlinePayment::query()
             ->whereKey($online->getKey())
             ->where('status', OnlinePayment::STATUS_PENDING)
             ->update(array_filter([
@@ -351,7 +549,88 @@ class OnlinePaymentService
                 'updated_at' => now(),
             ], fn ($value) => $value !== null));
 
-        return $online->fresh();
+        $online = $online->fresh();
+
+        if ($changed > 0) {
+            $this->audit->record('payment.online_failed', 'payments', $online, ['status' => 'pending'], ['status' => $status],
+                $online->merchant_order_id, ['reference' => $online->reference]);
+            rescue(fn () => app(PortalNotifier::class)->paymentUnsuccessful($online), report: false);
+        }
+
+        return $online;
+    }
+
+    /**
+     * Rekonsiliasi status gateway vs Billing (perintah `payments:reconcile-online`).
+     *
+     * 1. Transaksi failed/expired 3 hari terakhir dicek ulang ke API status gateway:
+     *    bila ternyata dibayar (callback hilang), dicatat lewat settle().
+     * 2. Transaksi paid tanpa Payment/deposit tercatat & belum ditandai review → ditandai
+     *    needs_review agar admin menindaklanjuti (tidak ada Payment yang dibuat otomatis
+     *    tanpa bukti dari gateway).
+     *
+     * @return array{rechecked: int, recovered: int, flagged: int}
+     */
+    public function reconcile(int $limit = 20): array
+    {
+        $result = ['rechecked' => 0, 'recovered' => 0, 'flagged' => 0];
+
+        if ($this->enabled()) {
+            $candidates = OnlinePayment::query()
+                ->whereIn('status', [OnlinePayment::STATUS_FAILED, OnlinePayment::STATUS_EXPIRED])
+                ->where('updated_at', '>=', now()->subDays(3))
+                ->where(fn ($q) => $q->whereNull('last_checked_at')->orWhere('last_checked_at', '<=', now()->subHours(6)))
+                ->orderBy('id')
+                ->limit($limit)
+                ->get();
+
+            foreach ($candidates as $online) {
+                try {
+                    $status = $this->gateway->checkStatus($online->merchant_order_id);
+                } catch (GatewayException $e) {
+                    Log::warning('Rekonsiliasi online gagal', ['merchantOrderId' => $online->merchant_order_id, 'error' => $e->getMessage()]);
+                    break;
+                }
+
+                $result['rechecked']++;
+                $online->update(['last_checked_at' => now()]);
+
+                if ($status['status'] === 'paid'
+                    && ($status['amount'] === null || (int) round((float) $status['amount']) === (int) round((float) $online->amount))) {
+                    $this->settle($online, [
+                        'reference' => $status['reference'],
+                        'fee' => $status['fee'],
+                        'payload' => ['source' => 'reconcile', 'statusMessage' => $status['message']],
+                    ]);
+                    $result['recovered']++;
+                }
+            }
+        }
+
+        OnlinePayment::query()
+            ->where('status', OnlinePayment::STATUS_PAID)
+            ->where('needs_review', false)
+            ->whereNull('payment_id')
+            ->whereDoesntHave('deposit')
+            ->where('paid_at', '<=', now()->subMinutes(10))
+            ->each(function (OnlinePayment $online) use (&$result) {
+                $online->update(['needs_review' => true, 'review_note' => 'Rekonsiliasi: dibayar di gateway tetapi tidak ada pembayaran/saldo tercatat.']);
+                $this->audit->record('payment.reconcile_flagged', 'payments', $online, null, null, $online->merchant_order_id);
+                $result['flagged']++;
+            });
+
+        return $result;
+    }
+
+    /** Callback ditolak: dicatat tanpa signature / data sensitif. */
+    private function auditCallbackRejected(string $reason, array $payload, ?OnlinePayment $online = null): void
+    {
+        $this->audit->record('payment.callback_rejected', 'payments', $online, null, null,
+            mb_substr((string) ($payload['merchantOrderId'] ?? '-'), 0, 60), [
+                'gateway' => $this->gateway->name(),
+                'reason' => $reason,
+                'amount' => $payload['amount'] ?? null,
+            ]);
     }
 
     private function nextOrderId(Billing $billing): string
@@ -382,14 +661,5 @@ class OnlinePaymentService
         return filter_var($email, FILTER_VALIDATE_EMAIL)
             ? $email
             : 'pelanggan@'.(parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'example.com');
-    }
-
-    /** Simpan payload callback tanpa signature. */
-    private function safePayload(array $payload): array
-    {
-        return array_intersect_key($payload, array_flip([
-            'merchantCode', 'amount', 'merchantOrderId', 'paymentCode', 'resultCode', 'reference',
-            'publisherOrderId', 'settlementDate', 'issuerCode',
-        ]));
     }
 }

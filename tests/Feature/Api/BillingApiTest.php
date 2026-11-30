@@ -138,7 +138,7 @@ class BillingApiTest extends TestCase
         ], $this->headers)->assertUnprocessable()->assertJsonValidationErrors('amount');
 
         $this->postJson($url, [
-            'amount' => 100000, 'payment_date' => today()->toDateString(), 'payment_method' => 'transfer',
+            'amount' => 100000, 'payment_date' => today()->toDateString(), 'payment_method' => 'transfer', 'sender_bank' => 'BCA',
         ], $this->headers)
             ->assertCreated()
             ->assertJsonPath('data.payment.amount', '100000.00')

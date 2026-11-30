@@ -2,6 +2,12 @@
 
 @section('title', 'Laporan Pembayaran')
 
+@php($q = fn (array $override = []) => route('payments.report', array_filter(array_merge(request()->except('page'), $override), fn ($v) => $v !== null && $v !== '')))
+@php($canVerify = auth()->user()->can('payments.verify'))
+@php($canReconcile = auth()->user()->can('payments.reconcile'))
+@php($canManage = auth()->user()->can('payments.manage'))
+@php($activeBank = $filters['bank'] ?? null)
+
 @section('content')
 
 <x-page-header title="Laporan Pembayaran"
@@ -18,32 +24,122 @@
 </x-page-header>
 
 <x-filter :action="route('payments.report')">
-    <div class="col-md-3">
+    @if($activeBank)<input type="hidden" name="bank" value="{{ $activeBank }}">@endif
+    <div class="col-sm-6 col-lg-3">
         <label for="filter-start" class="form-label">Dari tanggal</label>
         <input id="filter-start" type="date" name="start_date" class="form-control" value="{{ request('start_date') }}">
     </div>
-    <div class="col-md-3">
+    <div class="col-sm-6 col-lg-3">
         <label for="filter-end" class="form-label">Sampai tanggal</label>
         <input id="filter-end" type="date" name="end_date" class="form-control" value="{{ request('end_date') }}">
     </div>
-    <div class="col-md-3">
+    <div class="col-sm-6 col-lg-3">
         <label for="filter-method" class="form-label">Metode</label>
-        <select id="filter-method" name="payment_method" class="form-select">
-            <option value="">Semua metode</option>
+        <select id="filter-method" name="payment_method" class="form-select js-select2" data-placeholder="Semua metode">
+            <option value=""></option>
             @foreach($methods as $value => $label)
                 <option value="{{ $value }}" @selected(request('payment_method') === $value)>{{ $label }}</option>
             @endforeach
         </select>
     </div>
-    <div class="col-md-3">
+    <div class="col-sm-6 col-lg-3">
+        <label for="filter-verification" class="form-label">Status verifikasi</label>
+        <select id="filter-verification" name="verification" class="form-select js-select2" data-placeholder="Semua status">
+            <option value=""></option>
+            <option value="unverified" @selected(request('verification') === 'unverified')>Belum diverifikasi</option>
+            <option value="verified" @selected(request('verification') === 'verified')>Sudah diverifikasi</option>
+        </select>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <label for="filter-reference" class="form-label">No. referensi</label>
+        <input id="filter-reference" type="search" name="reference" class="form-control" value="{{ request('reference') }}" placeholder="mis. TRX123456">
+    </div>
+    <div class="col-sm-6 col-lg-3">
         @include('billings._period-options')
     </div>
-    <x-form.search label="Cari" placeholder="Invoice, pelanggan, atau no. layanan" col="col-md-6" />
+    <x-form.search label="Cari" placeholder="Invoice, pelanggan, no. layanan, atau referensi" col="col-lg-6" />
 </x-filter>
+
+{{-- Deretan bank (abjad) — hanya transfer; bisa digabung dengan filter lain. --}}
+<div class="card mb-4 d-print-none">
+    <div class="card-body py-3">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="small fw-semibold"><i class="bx bx-building-house me-1" aria-hidden="true"></i>Bank asal (transfer)</span>
+            @if($activeBank)<a href="{{ $q(['bank' => null]) }}" class="small">Hapus filter bank</a>@endif
+        </div>
+        <nav class="bank-chips d-flex gap-2 pb-1" aria-label="Filter bank asal">
+            <a href="{{ $q(['bank' => null]) }}" class="btn btn-sm text-nowrap {{ $activeBank ? 'btn-outline-primary' : 'btn-primary' }}" @if(! $activeBank) aria-current="true" @endif>
+                Semua <span class="badge bg-white text-primary ms-1">{{ $bankChips->sum('count') }}</span>
+            </a>
+            @foreach($bankChips as $chip)
+                <a href="{{ $q(['bank' => $chip['code']]) }}" class="btn btn-sm text-nowrap {{ $activeBank === $chip['code'] ? 'btn-primary' : 'btn-outline-primary' }}" @if($activeBank === $chip['code']) aria-current="true" @endif>
+                    {{ $chip['label'] }} <span class="badge {{ $activeBank === $chip['code'] ? 'bg-white text-primary' : 'bg-label-primary' }} ms-1">{{ $chip['count'] }}</span>
+                </a>
+            @endforeach
+        </nav>
+    </div>
+</div>
+
+{{-- Rekap transfer bank (mengikuti filter aktif). --}}
+<x-card title="Rekap Transfer Bank" subtitle="Untuk dicocokkan dengan mutasi rekening. Mengikuti filter yang aktif." class="mb-4">
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3"><x-stat label="Transaksi transfer" :value="$transfer['count']" icon="bx-transfer" color="info" /></div>
+        <div class="col-6 col-md-3"><x-stat label="Nominal transfer" :value="$transfer['total']" money icon="bx-wallet" color="info" /></div>
+        <div class="col-6 col-md-3"><x-stat label="Sudah diverifikasi" :value="$transfer['verified']['total']" money icon="bx-check-shield" color="success" :hint="$transfer['verified']['count'].' transaksi'" /></div>
+        <div class="col-6 col-md-3"><x-stat label="Belum diverifikasi" :value="$transfer['unverified']['total']" money icon="bx-time" color="warning" :hint="$transfer['unverified']['count'].' transaksi'"
+                    :href="$transfer['unverified']['count'] ? $q(['verification' => 'unverified', 'payment_method' => 'transfer']) : null" /></div>
+    </div>
+    @if($transfer['per_bank']->isNotEmpty())
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <caption class="visually-hidden">Rekap per bank</caption>
+                <thead><tr><th>Bank</th><th class="text-end">Transaksi</th><th class="text-end">Nominal</th></tr></thead>
+                <tbody>
+                    @foreach($transfer['per_bank'] as $row)
+                        <tr>
+                            <td>@if($row['code'])<a href="{{ $q(['bank' => $row['code']]) }}">{{ $row['label'] }}</a>@else <span class="text-muted">{{ $row['label'] }}</span>@endif</td>
+                            <td class="text-end">{{ $row['count'] }}</td>
+                            <td class="text-end text-nowrap">@rupiah($row['total'])</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        @if($transfer['without_reference'] > 0)
+            <p class="small text-muted mt-2 mb-0"><i class="bx bx-info-circle" aria-hidden="true"></i> {{ $transfer['without_reference'] }} transfer tanpa nomor referensi.</p>
+        @endif
+    @endif
+</x-card>
+
+{{-- Uang masuk basis kas: deposit dihitung saat diterima; pembayaran dari saldo tidak dihitung lagi. --}}
+<x-card title="Uang Masuk (Kas)" subtitle="Mengikuti filter tanggal. Pembayaran dari saldo deposit tidak dihitung lagi karena uangnya sudah masuk saat deposit diterima." class="mb-4">
+    <div class="row g-3 small">
+        <div class="col-6 col-lg">
+            <span class="text-muted d-block">Pembayaran tagihan</span>
+            <strong class="fs-6">@rupiah($cash['billing_payments'])</strong>
+        </div>
+        <div class="col-6 col-lg">
+            <span class="text-muted d-block">+ Deposit diterima ({{ $cash['deposit_count'] }})</span>
+            <strong class="fs-6">@rupiah($cash['deposit_received'])</strong>
+        </div>
+        <div class="col-6 col-lg">
+            <span class="text-muted d-block">− Refund ({{ $cash['refund_count'] }})</span>
+            <strong class="fs-6">@rupiah($cash['refunded'])</strong>
+        </div>
+        <div class="col-6 col-lg">
+            <span class="text-muted d-block">= Uang masuk bersih</span>
+            <strong class="fs-5 text-success">@rupiah($cash['net'])</strong>
+        </div>
+        <div class="col-12 col-lg border-start">
+            <span class="text-muted d-block">Info: tagihan dibayar dari saldo</span>
+            <strong class="fs-6">@rupiah($cash['deposit_allocated'])</strong>
+        </div>
+    </div>
+</x-card>
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <x-stat label="Total Diterima" :value="$totalAmount" money icon="bx-wallet" color="success"
+        <x-stat label="Total Pembayaran (filter)" :value="$totalAmount" money icon="bx-wallet" color="success"
                 hint="{{ number_format($totalTransactions, 0, ',', '.') }} transaksi" />
     </div>
     @foreach($byMethod as $row)
@@ -54,57 +150,118 @@
     @endforeach
 </div>
 
-<x-table>
-    <caption class="visually-hidden">Daftar pembayaran</caption>
-    <thead>
-        <tr>
-            <th scope="col">Tanggal</th>
-            <th scope="col">Pelanggan</th>
-            <th scope="col">Invoice</th>
-            <th scope="col">Metode</th>
-            <th scope="col">Referensi</th>
-            <th scope="col">Dicatat oleh</th>
-            <th scope="col" class="text-end">Nominal</th>
-        </tr>
-    </thead>
-    <tbody>
-        @forelse($payments as $payment)
-            <tr>
-                <td class="text-nowrap">{{ $payment->payment_date->format('d/m/Y') }}</td>
-                <td>
-                    {{ $payment->billing?->customer_name ?? '-' }}
-                    <small class="text-muted d-block">{{ $payment->billing?->service_number }}</small>
-                </td>
-                <td>
-                    @if($payment->billing)
-                        <a href="{{ route('billings.show', $payment->billing) }}">{{ $payment->billing->invoice_number }}</a>
-                    @endif
-                </td>
-                <td>{{ $payment->methodLabel() }}</td>
-                <td>{{ $payment->reference_number ?: '-' }}</td>
-                <td>{{ $payment->creator?->name ?? '-' }}</td>
-                <td class="text-end text-nowrap fw-semibold">@rupiah($payment->amount)</td>
-            </tr>
-        @empty
-            <tr>
-                <td colspan="7">
-                    <x-empty text="Tidak ada pembayaran pada filter ini." />
-                </td>
-            </tr>
-        @endforelse
-    </tbody>
-    @if($payments->isNotEmpty())
-        <tfoot>
-            <tr>
-                <th scope="row" colspan="6" class="text-end">Total (semua halaman)</th>
-                <th class="text-end text-nowrap">@rupiah($totalAmount)</th>
-            </tr>
-        </tfoot>
+<form action="{{ route('payments.verify-bulk') }}" method="POST" id="bulk-verify">
+    @csrf
+    @if($canReconcile)
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2 d-print-none">
+            <input name="verification_note" class="form-control form-control-sm" style="max-width: 280px;" placeholder="Catatan (mis. mutasi BCA 28/11)" aria-label="Catatan rekonsiliasi">
+            <button class="btn btn-sm btn-success" onclick="return confirm('Tandai pembayaran terpilih sudah cocok dengan mutasi bank?')">
+                <i class="bx bx-check-double me-1" aria-hidden="true"></i>Verifikasi terpilih
+            </button>
+            <small class="text-muted">Verifikasi tidak mengubah nominal atau status tagihan.</small>
+        </div>
     @endif
-</x-table>
+
+    <x-table>
+        <caption class="visually-hidden">Daftar pembayaran</caption>
+        <thead>
+            <tr>
+                @if($canReconcile)<th scope="col" class="d-print-none" style="width:32px"><input type="checkbox" class="form-check-input" aria-label="Pilih semua yang belum diverifikasi" onclick="document.querySelectorAll('.pick-payment').forEach(c => c.checked = this.checked)"></th>@endif
+                <th scope="col">Tanggal</th>
+                <th scope="col">Invoice</th>
+                <th scope="col">Pelanggan / Layanan</th>
+                <th scope="col">Metode / Bank</th>
+                <th scope="col">Referensi</th>
+                <th scope="col" class="text-end">Nominal</th>
+                <th scope="col">Verifikasi</th>
+                <th scope="col">Dicatat oleh</th>
+                @if($canVerify || $canManage)<th scope="col" class="text-end d-print-none">Aksi</th>@endif
+            </tr>
+        </thead>
+        <tbody>
+            @forelse($payments as $payment)
+                <tr>
+                    @if($canReconcile)
+                        <td class="d-print-none">@unless($payment->isVerified())<input type="checkbox" name="payment_ids[]" value="{{ $payment->id }}" class="form-check-input pick-payment" aria-label="Pilih pembayaran {{ $payment->id }}">@endunless</td>
+                    @endif
+                    <td class="text-nowrap">
+                        {{ $payment->payment_date->format('d/m/Y') }}
+                        @if($payment->transfer_date && ! $payment->transfer_date->isSameDay($payment->payment_date))
+                            <small class="text-muted d-block">transfer {{ $payment->transfer_date->format('d/m/Y') }}</small>
+                        @endif
+                    </td>
+                    <td>@if($payment->billing)<a href="{{ route('billings.show', $payment->billing) }}">{{ $payment->billing->invoice_number }}</a>@endif</td>
+                    <td>
+                        <x-customer-name :customer="$payment->billing?->customer" :name="$payment->billing?->customer_name ?? '-'" />
+                        <small class="text-muted d-block">{{ $payment->billing?->service_number }}</small>
+                    </td>
+                    <td>
+                        {{ $payment->methodLabel() }}
+                        @if($payment->bankLabel())
+                            <small class="d-block fw-semibold">{{ $payment->bankLabel() }}</small>
+                            @if($payment->sender_account_name || $payment->sender_account_number)
+                                <small class="text-muted d-block">{{ trim($payment->sender_account_name.' '.$payment->sender_account_number) }}</small>
+                            @endif
+                        @elseif($payment->payment_method === 'transfer')
+                            <small class="text-muted d-block">bank tidak tercatat</small>
+                        @endif
+                    </td>
+                    <td class="small">{{ $payment->reference_number ?: '-' }}</td>
+                    <td class="text-end text-nowrap fw-semibold">@rupiah($payment->amount)</td>
+                    <td class="small">
+                        @if($payment->isVerified())
+                            <span class="badge bg-label-success">Terverifikasi</span>
+                            <small class="text-muted d-block">{{ $payment->verifier?->name }} · {{ $payment->verified_at->format('d/m H:i') }}</small>
+                        @else
+                            <span class="badge bg-label-warning">Belum</span>
+                        @endif
+                    </td>
+                    <td class="small">{{ $payment->creator?->name ?? 'Sistem' }}</td>
+                    @if($canVerify || $canManage)
+                        <td class="text-end text-nowrap d-print-none">
+                            @if($canVerify && ! $payment->isVerified())
+                                <button type="submit" form="verify-{{ $payment->id }}" class="btn btn-sm btn-icon btn-outline-success" title="Tandai terverifikasi" aria-label="Verifikasi pembayaran {{ $payment->id }}"><i class="bx bx-check" aria-hidden="true"></i></button>
+                            @endif
+                            @if($canManage && ! in_array($payment->payment_method, ['deposit', 'duitku'], true))
+                                <a href="{{ route('payments.edit', $payment) }}" class="btn btn-sm btn-icon btn-outline-warning" title="Ubah info" aria-label="Ubah info pembayaran {{ $payment->id }}"><i class="bx bx-edit" aria-hidden="true"></i></a>
+                            @endif
+                        </td>
+                    @endif
+                </tr>
+            @empty
+                <tr><td colspan="10"><x-empty text="Tidak ada pembayaran pada filter ini." /></td></tr>
+            @endforelse
+        </tbody>
+        @if($payments->isNotEmpty())
+            <tfoot>
+                <tr>
+                    <th scope="row" colspan="{{ $canReconcile ? 6 : 5 }}" class="text-end">Total (semua halaman)</th>
+                    <th class="text-end text-nowrap">@rupiah($totalAmount)</th>
+                    <th colspan="3"></th>
+                </tr>
+            </tfoot>
+        @endif
+    </x-table>
+</form>
+
+@if($canVerify)
+    @foreach($payments as $payment)
+        @unless($payment->isVerified())
+            <form id="verify-{{ $payment->id }}" action="{{ route('payments.verify', $payment) }}" method="POST" class="d-none">@csrf</form>
+        @endunless
+    @endforeach
+@endif
 
 <div class="mt-3 d-print-none">
     {{ $payments->links() }}
 </div>
+
+@include('collection.partials.select2')
+
+@push('styles')
+<style>
+    .bank-chips { overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+</style>
+@endpush
 
 @endsection

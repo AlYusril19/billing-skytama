@@ -5,6 +5,7 @@ Dokumentasi untuk frontend developer dan aplikasi integrasi.
 - **Base URL:** `{APP_URL}/api/v1`
 - **Format:** JSON. Semua response (termasuk error) selalu JSON.
 - **Versi:** v1. Perubahan yang tidak kompatibel akan dibuat di `/api/v2`.
+- **Daftar semua endpoint** beserta permission dan controller-nya: [ROUTES.md](ROUTES.md), bagian "API". Untuk struktur kode di balik API, lihat [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -206,13 +207,14 @@ Hapus/arsip customer **tidak tersedia** lewat API.
 |---|---|---|
 | `id` | int | |
 | `customer_code` | string | Otomatis, contoh `CUS000001` |
-| `name` | string | |
+| `name` | string | Nama sesuai KTP |
+| `alias` | string\|null | Nama alias: nama yang dikenal di lapangan (maks. 150). Kirim kosong atau sama dengan `name` untuk mengosongkan. Juga ada di `customer` pada objek billing dan di data tugas kolektif. |
 | `company`, `pic` | string\|null | |
 | `email` | string\|null | |
 | `phone` | string | |
 | `village`, `address` | string | |
 | `latitude`, `longitude` | string\|null | |
-| `google_maps_url` | string\|null | |
+| `google_maps_url` | string | |
 | `installation_location` | string\|null | |
 | `installation_date` | date\|null | |
 | `status` | string | `prospect` \| `active` \| `inactive` |
@@ -238,7 +240,7 @@ Objek layanan (`services[]`):
 
 | Query | Keterangan |
 |---|---|
-| `search` | Cari di kode, nama, no. HP |
+| `search` | Cari di kode, nama KTP, nama alias, no. HP |
 | `status` | `prospect` \| `active` \| `inactive` |
 | `include_archived` | `1` = ikut tampilkan customer yang diarsipkan |
 | `per_page`, `page` | Pagination |
@@ -256,23 +258,61 @@ Body (validasi sama dengan form web; field wajib harus selalu dikirim, juga pada
 | Field | Aturan |
 |---|---|
 | `name` | **wajib**, maks 255 |
-| `phone` | **wajib**, maks 20 |
+| `phone` | **wajib**, maks 20, unik ternormalisasi (0857… = +62 857…), termasuk arsip |
 | `address` | **wajib** |
 | `status` | **wajib**: `prospect` \| `active` \| `inactive` |
 | `company`, `pic` | opsional, maks 255 |
-| `nik` | opsional, 16 digit |
-| `npwp` | opsional, maks 30 |
-| `email` | opsional, email valid |
+| `nik` | **wajib**, 16 digit, unik (termasuk customer arsip) |
+| `npwp` | opsional, maks 25, unik (angkanya saja), termasuk arsip; "-" = kosong |
+| `email` | opsional, email valid, maks 255 |
 | `village` | opsional, maks 100 |
-| `latitude`, `longitude` | opsional, angka |
-| `google_maps_url` | opsional, URL valid |
-| `installation_location` | opsional |
+| `latitude`, `longitude` | opsional, angka (latitude -90..90, longitude -180..180) |
+| `google_maps_url` | **wajib**, URL valid, maks 2000 |
+| `installation_location` | opsional, maks 255 |
 | `installation_date` | opsional, tanggal |
-| `notes` | opsional |
+| `notes` | opsional, maks 5000 |
 
 Customer yang diarsipkan tidak dapat diubah (`404`).
 
 Customer yang dibuat/diubah lewat **Bearer token** mencatat user tersebut sebagai `created_by` / `updated_by`. Lewat API key, kolom tersebut kosong.
+
+### Import customer dari Excel (`customers.create`)
+
+Hanya data customer (tanpa layanan). Alur 3 langkah, **semua atau tidak sama sekali**: bila satu baris
+tidak valid, tidak ada yang disimpan. Aturan validasi sama dengan `POST /customers` (NIK, No. HP, NPWP unik,
+juga terhadap customer arsip dan baris lain di file).
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET /customers/import/template` | Unduh template `.xlsx` (lembar "Data Customer" + "Petunjuk"). Kolom NIK / No. HP / NPWP sudah berformat teks. |
+| `GET /customers/import/columns` | Daftar kolom: `key`, `label`, `required`, `description`, `example` (untuk tampilan petunjuk di frontend). |
+| `POST /customers/import/preview` | `multipart/form-data`, field `file` (.xlsx, maks 5 MB, maks 1000 baris). Hanya lembar pertama dibaca; baris 1 = judul kolom (huruf besar / `*` diabaikan). |
+| `POST /customers/import` → `201` | `{ "token": "…" }` dari pratinjau. Token sekali pakai, berlaku 30 menit, hanya untuk pengunggahnya. |
+
+Respons pratinjau (`200`):
+
+```json
+{
+  "data": {
+    "token": "40 karakter",
+    "file": "pelanggan.xlsx",
+    "total": 3,
+    "valid": false,
+    "expires_in_minutes": 30,
+    "errors": [ { "row": 4, "messages": ["NIK sama dengan baris 2."] } ],
+    "rows": [ { "row": 2, "name": "Andi", "phone": "0812…", "village": "Kalikatir", "status": "active", "valid": true } ]
+  }
+}
+```
+
+`row` = nomor baris di Excel. NIK / NPWP tidak dikembalikan. Respons simpan:
+`{ "message": "3 customer berhasil diimpor.", "data": { "created": 3, "customers": [ { "id", "customer_code", "name" } ] } }`.
+Error file (bukan .xlsx, kolom wajib tidak ada, lebih dari 1000 baris) dan token kedaluwarsa / ada baris
+tidak valid saat disimpan → `422` dengan `message`.
+
+Catatan nilai: Status boleh `Prospek` / `Aktif` / `Nonaktif` (atau `prospect` / `active` / `inactive`);
+Tanggal Pemasangan `2026-11-01`, `01/11/2026`, atau sel tanggal Excel; NIK yang tersimpan sebagai **angka**
+di Excel ditolak (Excel membulatkan angka > 15 digit); No. HP angka diberi nol depan kembali (`8123…` → `08123…`).
 
 ---
 
@@ -366,6 +406,7 @@ Jatuh tempo mengikuti konfigurasi `billing_mode`:
 | `status` | `unpaid` \| `paid` \| `cancelled` \| `overdue` |
 | `billing_period_id` | Filter periode |
 | `customer_id` | Filter customer (riwayat tagihan customer) |
+| `billing_type` | `regular` \| `prorate` \| `restore` \| `final` \| `opening` |
 | `due_from`, `due_to` | Rentang jatuh tempo (`YYYY-MM-DD`) |
 | `per_page`, `page` | Pagination |
 
@@ -487,10 +528,13 @@ Daftar tetap (ditentukan di kode). Role bawaan: `superadmin` (semua, tidak dapat
 | Modul | Permission |
 |---|---|
 | Customer | `customers.view`, `customers.create`, `customers.update`, `customers.archive` |
-| Layanan | `services.view`, `services.create`, `services.update`, `services.delete` |
+| Layanan | `services.view`, `services.create`, `services.update`, `services.delete`, `services.first-billing` |
 | Paket & katalog | `catalog.view`, `catalog.manage` |
-| Billing | `billings.view`, `billing-periods.view`, `billing-periods.manage`, `billings.suspension` |
+| Billing | `billings.view`, `billing-periods.view`, `billing-periods.manage`, `billings.suspension`, `billing.prorate` |
 | Pembayaran | `payments.create`, `payments.online` |
+| Deposit | `deposits.view`, `deposits.create`, `deposits.allocate`, `deposits.refund` |
+| Kompensasi | `compensations.view`, `compensations.create`, `compensations.approve` |
+| Target penagihan | `collection-target.view`, `collection-target.manage` |
 | Laporan | `reports.view` |
 | Notifikasi | `notifications.view`, `notifications.remind`, `notifications.manage` |
 | Konfigurasi | `configurations.manage` |
@@ -557,10 +601,10 @@ Membutuhkan Bearer (API key → `403`).
 ```
 
 Modul: `auth`, `access`, `customers`, `services`, `catalog`, `billing`, `payments`, `notifications`,
-`configurations`. Event utama: `auth.login`, `auth.failed`, `auth.logout`, `auth.forced_logout`,
+`network`, `configurations`. Event utama: `auth.login`, `auth.failed`, `auth.logout`, `auth.forced_logout`, `auth.idle_logout`,
 `auth.password_changed`, `created`, `updated`, `deleted`, `restored`, `billing.generated`,
 `billing.suspension`, `payment.recorded`, `notification.*`, `configuration.updated`, `role.*`,
-`user.roles_updated`. Password/token tidak pernah disimpan; NIK/NPWP disamarkan.
+`user.roles_updated`, `network.*` (pemetaan & tindakan jaringan). Password/token tidak pernah disimpan; NIK/NPWP disamarkan.
 Catatan audit tidak dapat diubah atau dihapus (tidak ada endpoint, ditolak juga oleh database).
 
 ---
@@ -588,6 +632,9 @@ sebagai pembayaran billing (`payment_method: "duitku"`).
 `url` = `null` bila Duitku nonaktif atau tagihan sudah lunas. Kirim `url` ke pelanggan (WhatsApp, dsb.).
 
 ### Objek transaksi online
+
+Field `purpose`: `billing` (bayar tagihan) | `deposit` (isi saldo, `billing_id` null,
+`customer_id` / `customer_service_id` / `deposit_number` terisi). Filter daftar: `purpose`, `customer_id`.
 
 ```json
 {
@@ -635,7 +682,400 @@ HMAC-SHA256 `merchantCode + amount + merchantOrderId` dengan API key, nominal ha
 
 ---
 
-## 10. Contoh
+## 10. Jaringan MikroTik / PPPoE (Phase 11)
+
+Billing mengakses router lewat **API RouterOS** (port 8728 / API-SSL 8729, RouterOS v6 & v7).
+Satu layanan = satu PPPoE secret di satu router. Billing hanya membaca `/ppp/secret`,
+`/ppp/active`, `/ppp/profile`, `/system/*`, dan hanya mengubah profile/disabled secret serta
+memutus sesi aktif. Secret tidak pernah dibuat atau dihapus dari Billing.
+
+Permission: `network.view` (lihat), `network.routers.manage` (router), `network.mapping`
+(pemetaan & sinkronisasi), `network.actions.request` (ajukan), `network.actions.approve` (setujui).
+Password router tidak pernah dikirim di respons.
+
+**Status bisnis vs status jaringan.** `service_status` (`active`/`suspended`/…) adalah status Billing.
+`network_state` adalah kondisi di router: `unmapped`, `unknown` (belum sync), `missing` (secret hilang),
+`isolated` (profile isolir / disabled), `online`, `offline`. Status Billing hanya berubah setelah
+tindakan jaringan **terverifikasi** di router.
+
+### Router
+
+| Method | Endpoint | Permission |
+|---|---|---|
+| GET | `/network/dashboard` | `network.view` — ringkasan + daftar router |
+| GET | `/network/routers` | `network.view` |
+| GET | `/network/routers/{id}` | `network.view` — `meta.unmatched_secrets`, `meta.sync_logs` |
+| POST | `/network/routers` → `201` | `network.routers.manage` |
+| PUT | `/network/routers/{id}` | `network.routers.manage` (password kosong = tidak diganti) |
+| DELETE | `/network/routers/{id}` → `204` / `409` (masih dipetakan) | `network.routers.manage` |
+| POST | `/network/routers/{id}/test` → `200` / `502` | `network.routers.manage` |
+| POST | `/network/routers/{id}/sync` → `200` / `502` | `network.mapping` (hanya baca dari router) |
+
+Body router: `name`, `host` (IP/hostname tanpa http), `port`, `use_ssl`, `username`, `password`,
+`timeout` (2–60 detik), `isolation_profile` (mis. `expired`; kosong = suspend dengan disable secret),
+`location`, `notes`, `is_active`.
+
+### Pemetaan PPPoE
+
+| Method | Endpoint | Permission |
+|---|---|---|
+| GET | `/network/mappings?state=&router_id=&status=&search=` | `network.view` |
+| PUT | `/services/{id}/network-mapping` | `network.mapping` — body `network_router_id`, `pppoe_username`, `notes`; secret dicek langsung ke router (422 bila tidak ada / sudah dipakai) |
+| DELETE | `/services/{id}/network-mapping` | `network.mapping` (secret di router tidak diubah) |
+
+`state`: `mapped`, `unmapped`, `missing`, `online`, `offline`, `isolated`.
+
+### Tindakan suspend / restore
+
+Alur: `pending_approval` → `approved` (antri) → `running` → `succeeded` | `failed`, atau `cancelled`.
+Satu layanan hanya punya satu tindakan terbuka; permintaan ganda mengembalikan tindakan yang sama (`200`).
+
+| Method | Endpoint | Permission |
+|---|---|---|
+| GET | `/network/actions?status=&type=&router_id=&search=` | `network.view` |
+| GET | `/network/actions/{id}` | `network.view` — termasuk `logs`, `before_state`, `after_state` |
+| POST | `/network/actions` → `201` (baru) / `200` (sudah ada) / `422` | `network.actions.request` — body `customer_service_id`, `type` (`suspend`/`restore`), `reason`, `auto_approve` (hanya berlaku bila user punya `network.actions.approve`) |
+| POST | `/network/actions/{id}/approve` → `200` / `409` | `network.actions.approve` |
+| POST | `/network/actions/{id}/cancel` → `200` / `409` | `network.actions.approve` — body `reason` |
+| POST | `/network/actions/{id}/retry` → `200` / `409` | `network.actions.approve` — hanya tindakan `failed`, membuat tindakan baru |
+| GET | `/network/restore-candidates` | `network.actions.request` — layanan suspend + `eligible`, `outstanding` |
+| POST | `/network/restore-review` | `network.actions.request` — body `service_ids[]`, `reason` (wajib untuk yang belum `eligible`) |
+
+Eksekusi berjalan di antrian (`network`): setelah `approve`, status `approved` lalu berubah sendiri.
+Frontend cukup polling `GET /network/actions/{id}` (mis. tiap 5 detik) sampai `succeeded`/`failed`/`cancelled`.
+Suspend dari **Review Suspend** web & arsip customer juga membuat tindakan ini (`source`:
+`suspension_review`, `restore_review`, `archive`, `manual`, `retry`).
+
+---
+
+## 11. Keuangan: Prorata, Deposit, Kompensasi, Target Penagihan
+
+### Aturan nominal (berlaku di web & API)
+
+- **Siklus layanan** mengikuti tanggal tagihan, bukan bulan kalender: tagihan periode November
+  (jatuh tempo 5 Nov) dibayar **di muka** untuk 5 Nov – 4 Des. Pembagi prorata = jumlah hari
+  aktual siklus (Februari & kabisat otomatis).
+- **Prorata** (konfigurasi `prorate_enabled`, default nonaktif): hari dihitung inklusif dan
+  dibulatkan ke rupiah penuh. Contoh aktif 29 Okt, tanggal tagihan 5, harga 150.000 →
+  29 Okt – 4 Nov = 7 dari 31 hari = **Rp33.871**.
+- **Aturan bayar layanan** (`billing_term`, jatuh tempo sama di tanggal tagih):
+  `prepaid` = bayar di awal (**default**): tagihan 5 Nov untuk 5 Nov – 4 Des.
+  `postpaid` = bayar di akhir (aturan lama): tagihan 5 Des untuk pemakaian 5 Nov – 4 Des; pemakaian
+  pertama (aktif 29 Okt) ditagih 5 Nov untuk 29 Okt – 4 Nov. Bayar di akhir selalu dihitung per hari
+  pemakaian (tidak tergantung `prorate_enabled`), tanpa tagihan awal. Aturan bayar tidak bisa diubah
+  setelah layanan punya tagihan.
+- **Suspend** tanggal S — bayar di awal (bila prorata aktif): tagihan siklus berjalan dipotong menjadi
+  hari aktif s/d S−1, kelebihan bayar menjadi saldo dan dipakai saat restore. Bayar di akhir:
+  **tagihan akhir** (`billing_type: final`) pemakaian awal siklus s/d S−1 langsung terbit, jatuh tempo
+  hari itu. **Restore** tanggal R menagih R s/d akhir siklus (bayar di akhir: di tagihan tanggal tagih
+  berikutnya / ditambahkan ke tagihan akhir siklus itu).
+- **Putus** tanggal T (selalu): bayar di awal → tagihan dipotong s/d T−1 dan hari yang sudah dibayar
+  tetapi tidak terpakai menjadi saldo; bayar di akhir → tagihan akhir pemakaian s/d T−1. Lalu saldo
+  melunasi tagihan yang belum lunas, dan **sisa saldo masuk antrian refund** (`pending`) yang dibayar
+  admin (tercatat sebagai refund deposit = kas keluar). Mengaktifkan kembali layanan membatalkan
+  refund yang belum dibayar.
+- **Deposit** yang dialokasikan ke tagihan dicatat sebagai pembayaran bermetode `deposit`
+  (`is_from_deposit: true`). Bukan uang masuk baru dan **tidak dihitung target penagihan**.
+- **Kompensasi** hanya memotong tagihan setelah disetujui. Potongan masuk ke `discount`.
+- Rincian perhitungan tersimpan di tagihan (`prorate`) dan di layanan (`first_billing_snapshot`),
+  sehingga perubahan konfigurasi tidak mengubah tagihan lama.
+
+### Field baru di Objek Billing & Pembayaran
+
+| Field | Keterangan |
+|---|---|
+| `billing_type` | `regular` \| `prorate` (aktivasi) \| `restore` (setelah suspend) \| `final` (tagihan akhir bayar di akhir) \| `opening` (saldo awal migrasi, lihat 11e) |
+| `billing_term` | `prepaid` (bayar di awal) \| `postpaid` (bayar di akhir: `period_start`–`period_end` = masa pemakaian) |
+| `period_start`, `period_end` | Masa layanan yang ditagih (null pada tagihan lama) |
+| `period_days`, `billed_days` | Hari siklus & hari yang ditagih |
+| `is_prorated` | `true` bila `billed_days < period_days` |
+| `prorate` | Snapshot: `segments` [[mulai, akhir]], `amount`, `reason`, `rule`, `history` |
+| `subscription_amount` | Harga langganan setelah prorata (= `monthly_price` untuk tagihan lama) |
+| `compensations` | (detail) potongan kompensasi: `compensation_number`, `method`, `amount` |
+| `payments[].is_from_deposit` | `true` = dibayar dari saldo deposit |
+
+`total_amount = subscription_amount + installation_fee + tax − discount`.
+Payment bermetode `deposit` dengan nominal **negatif** = kelebihan bayar yang dipindah ke saldo.
+
+`POST /billings/{id}/payments` menerima `excess_to_deposit: true` (tidak untuk API key): nominal boleh
+melebihi sisa tagihan. Kelebihannya **melunasi tagihan lain customer yang belum lunas dulu** (jatuh
+tempo terlama; tiap tagihan mendapat baris pembayaran & bukti bayar sendiri dengan metode/referensi
+yang sama), baru sisanya menjadi deposit. Sisa untuk deposit butuh `deposits.create` (tanpa izin →
+`422`, tidak ada yang tersimpan). Respons berisi `data.excess`: `other_billings`
+[`invoice_number`, `amount`, `paid_off`], `deposit_number`, `deposit_amount`. Kelebihan dari Duitku
+mengikuti aturan yang sama.
+
+### Deposit / saldo pelanggan
+
+| Endpoint | Permission | Keterangan |
+|---|---|---|
+| `GET /deposits` | `deposits.view` | Filter: `search`, `customer_id`, `source`, `available_only`, `start_date`, `end_date`, `per_page` |
+| `POST /deposits` | `deposits.create` | `201`; `200` bila `idempotency_key` sudah dipakai |
+| `GET /deposits/{id}` | `deposits.view` | Beserta `allocations` & `refunds` |
+| `POST /deposits/{id}/refund` | `deposits.refund` | Hanya dari sisa saldo deposit itu |
+| `POST /billings/{id}/allocate-deposit` | `deposits.allocate` | `amount` opsional (kosong = sebanyak mungkin); `422` bila saldo kosong |
+| `GET /customers/{id}/balance` | `deposits.view` | Saldo total, umum, per layanan + riwayat |
+| `POST /customers/{id}/deposit-topup` | `deposits.create` + `payments.online` | Link Duitku isi saldo → `201` objek transaksi online (`purpose: deposit`, `payment_url`) |
+
+**Isi saldo lewat Duitku**: body `amount` (bilangan bulat, 10.000 – 100.000.000) dan
+`customer_service_id` opsional. Kirim `payment_url` ke pelanggan. Setelah callback / cek status
+sukses, saldo bertambah sebagai deposit `source: online` (sekali saja walau callback diulang),
+uang masuk dihitung di tanggal bayar, dan dipakai otomatis untuk tagihan berikutnya.
+Duitku tidak aktif → `422`; Duitku menolak / tidak terhubung → `502`.
+
+`POST /deposits`:
+
+| Field | Aturan |
+|---|---|
+| `customer_id` | **wajib** |
+| `amount` | **wajib**, ≥ 1 |
+| `received_date` | **wajib**, tidak di masa depan |
+| `payment_method` | **wajib**: `cash` \| `transfer` \| `qris` \| `other` |
+| `customer_service_id` | opsional: saldo hanya untuk layanan ini |
+| `reference_number`, `notes` | opsional |
+
+| `idempotency_key` | opsional, maks 64: kirim ulang dengan kunci sama tidak membuat deposit ganda |
+
+`POST /deposits/{id}/refund`: `amount` (wajib), `refund_date` (wajib), `reason` (wajib),
+`payment_method`, `reference_number`.
+
+Objek deposit: `deposit_number` (`DEPyymm000001`), `amount`, `allocated_amount`, `refunded_amount`,
+`remaining_amount`, `source` (`manual` \| `first_billing` \| `online` \| `overpayment` \| `adjustment`),
+`is_cash` (`false` = kelebihan dari penyesuaian tagihan, bukan uang masuk), `received_date`, dll.
+
+**Syarat tanpa tunggakan**: deposit baru (`POST /deposits`, isi saldo Duitku, pembayaran di muka
+saat layanan dibuat) ditolak `422` selama customer masih punya tagihan belum lunas. Uang pelanggan
+bertunggakan dicatat sebagai pembayaran tagihan dengan `excess_to_deposit: true`; kelebihannya
+melunasi tagihan lain, baru sisanya deposit. Bila tunggakan baru muncul setelah link isi saldo dibuat,
+uang yang masuk tetap dicatat sebagai pembayaran tagihan itu, sisanya deposit (`needs_review`).
+
+Saldo dialokasikan **otomatis** saat tagihan dibuat (generate, prorata, restore): deposit khusus
+layanan itu dulu, lalu deposit umum, dari yang paling lama diterima.
+
+### Kompensasi
+
+| Endpoint | Permission |
+|---|---|
+| `GET /compensations` (`meta.summary` = total untuk filter yang sama) | `compensations.view` |
+| `POST /compensations/preview` (hitung tanpa menyimpan) | `compensations.create` |
+| `POST /compensations` → `201`, array | `compensations.create` |
+| `GET /compensations/{id}` | `compensations.view` |
+| `POST /compensations/{id}/approve` (harus user, bukan API key) | `compensations.approve` |
+| `POST /compensations/{id}/cancel` (`reason` wajib) | `compensations.approve` |
+
+Body pengajuan: `customer_service_id`, `method` (`downtime` \| `percentage`), `reason`, lalu
+- downtime: `downtime_start`, `downtime_end` (tidak di masa depan). Nominal = harga × menit
+  gangguan ÷ menit siklus. Gangguan lintas siklus **dipecah** menjadi beberapa kompensasi.
+- percentage: `percentage` (0–100), `billing_period_id`. Nominal = harga × persen.
+
+Ditolak (`422`): downtime tumpang tindih dengan kompensasi aktif layanan yang sama; kompensasi
+persentase kedua di periode yang sama. Status: `pending` → `approved` → `applied` | `cancelled`.
+Disetujui → memotong tagihan periode itu bila belum lunas; sisanya / bila sudah lunas → tagihan
+berikutnya. Pembatalan `409` bila potongannya sudah dipakai di tagihan lunas.
+
+### Target penagihan
+
+| Endpoint | Permission |
+|---|---|
+| `GET /collection-targets?billing_period_id=` | `collection-target.view` |
+| `PUT /collection-targets/defaults` (`target_1`, `target_2`) | `collection-target.manage` |
+| `PUT /collection-targets/periods/{billingPeriodId}` | `collection-target.manage` |
+
+Seperti target pendapatan, untuk bulan kalender periode (`month_start` – `month_end`):
+
+- **Target** `target_base` = `total_amount` (tagihan semua layanan di periode itu, `service_count`)
+  − `deposit_paid` (bagian yang sudah dibayar dari deposit). Tunggakan lama tidak menambah target.
+- **Pencapaian** `collected` = `settled_current` (tagihan periode ini yang **lunas** di bulan ini)
+  + `settled_arrears` (tagihan periode lain/tunggakan yang lunas di bulan ini) + `deposits_received`
+  − `refunds`. Tagihan dihitung sebesar pembayaran non-deposit-nya, pada bulan pembayaran terakhirnya;
+  yang baru dibayar sebagian belum dihitung.
+- `percentage` bisa > 100. `outstanding` = kekurangan terhadap target (min. 0).
+- `target_1` / `target_2`: `percentage`, `required_amount`, `achieved`, `shortfall`;
+  `targets_source` (`period` = snapshot saat generate, `default` = nilai global).
+Aturan: `0 < target_1 ≤ target_2 ≤ 100`.
+
+### Pratinjau tagihan awal
+
+`POST /first-billing/preview` (`services.create`): `activation_date`, `monthly_price`,
+`billing_day` (opsional), `first_billing_policy` (`prorate_only` \| `prorate_next` \| `full_next`).
+Respons `components.prorata` dan `components.next_month` beserta `total`. Saat layanan disimpan,
+setiap komponen langsung menjadi tagihan di periode siklusnya (prorata + bulan berikutnya =
+2 invoice). Tagihan bulan berikutnya memakai jatuh tempo normal dan tidak dibuat ulang saat
+periodenya digenerate. Pembayaran awal melunasi semua tagihan tersebut.
+
+### Refund pelanggan
+
+| Endpoint | Permission | Keterangan |
+|---|---|---|
+| `GET /refunds` | `deposits.view` | filter `status` (`pending` \| `paid` \| `cancelled`), `search`; `meta.summary` (`pending_count`, `pending_amount`) |
+| `POST /refunds/{id}/pay` | `deposits.refund` | `paid_date`, `payment_method` (`cash` \| `transfer` \| `qris` \| `other`), `reference_number`; diambil dari saldo customer (deposit terlama dulu) |
+| `POST /refunds/{id}/cancel` | `deposits.refund` | `cancel_reason`; saldo tetap di akun customer |
+
+Objek: `id`, `refund_number`, `customer_id`, `customer_service_id`, `amount`, `reason`, `status`,
+`details` (`service_number`, `billing_term`, `terminated_date`, `paid_from[]`), `paid_date`,
+`payment_method`, `reference_number`, `cancel_reason`. Bayar ditolak (`422`) bila saldo customer sudah
+berkurang di bawah nominal refund.
+
+### Layanan: 1 customer = 1 layanan & ubah paket
+
+Satu customer hanya boleh punya **satu layanan**. Membuat layanan kedua ditolak (`422` pada
+`customer_id`); kecepatan diganti lewat ubah paket, dan layanan yang diputus (`terminated`)
+diaktifkan kembali (status → `active`, ditagih prorata sejak tanggal aktif kembali, nomor layanan &
+riwayat tetap). Paket & harga layanan yang sudah berjalan tidak bisa diubah lewat form edit layanan.
+
+| Arah | Syarat | Berlaku | Tagihan |
+|---|---|---|---|
+| `upgrade` (harga naik) | prorata aktif | tanggal efektif: hari ini atau mundur s/d awal siklus berjalan | siklus berjalan dihitung ulang: hari sebelum tanggal efektif harga lama, sesudahnya harga baru (`prorate_snapshot.pieces`); tagihan lunas → selisih jadi sisa tagihan; siklus berikutnya yang sudah terbit penuh harga baru |
+| `upgrade` | prorata nonaktif | awal siklus berikutnya (dijadwalkan) | seperti downgrade |
+| `downgrade` (harga turun) | – | awal siklus berikutnya (dijadwalkan) | siklus berjalan tetap harga lama (tanpa refund); tagihan siklus baru memakai harga baru walau digenerate sebelum tanggal efektif |
+| `change` (harga sama) | – | hari ini | nominal tetap |
+
+Syarat: layanan `active`, tidak ada jadwal lain yang menunggu, tagihan terdampak tidak di periode yang
+sudah ditutup. Jadwal diterapkan ke layanan oleh `services:apply-package-changes` (harian 00:30 WIB).
+Profile PPPoE di router tidak diubah otomatis.
+
+| Endpoint | Permission | Keterangan |
+|---|---|---|
+| `GET /services/{id}/package-changes` | `services.view` | riwayat; `meta.scheduled_id` |
+| `POST /services/{id}/package-changes/preview` | `services.change-package` | rencana tanpa menyimpan |
+| `POST /services/{id}/package-changes` | `services.change-package` | `201` |
+| `POST /package-changes/{id}/cancel` | `services.change-package` | batalkan jadwal; tagihan terbit dikembalikan ke harga lama |
+
+Body: `service_package_id` (wajib, paket aktif), `monthly_price` (opsional, kosong = harga paket),
+`effective_date` (opsional, hanya upgrade; default hari ini), `notes`. Pratinjau mengembalikan
+`direction`, `immediate`, `effective_date`, `to_package`, `to_price`, dan `billings[]`
+(`invoice_number`, `subscription_before`, `subscription_after`, `difference`, `pieces`).
+Respons simpan: `id`, `direction`, `status` (`scheduled` \| `applied` \| `cancelled`),
+`from_package`, `to_package`, `from_price`, `to_price`, `effective_date`, `billing_adjustments`.
+
+---
+## 11b. Portal Pelanggan (Phase 12)
+
+API untuk aplikasi/portal **pelanggan**. Terpisah total dari API admin:
+
+- Login pelanggan memakai **No. Pelanggan atau No. HP + password** dan menghasilkan **token portal**
+  (`Authorization: Bearer <token>`, berlaku 30 hari). Token Gudang admin **tidak** berlaku di
+  `/portal/*`, dan token portal **tidak** berlaku di API admin (`401`).
+- Semua data dibatasi ke customer pemilik token. Tagihan/transaksi customer lain → `404`.
+- Respons hanya berisi field yang aman untuk pelanggan (tanpa catatan internal, payload gateway,
+  pembuat data, dsb.). Tagihan berstatus `cancelled` tidak ditampilkan.
+- Nominal & status tagihan **tidak pernah** diterima dari request pelanggan.
+
+### Akun: undangan admin & aktivasi mandiri
+
+Akun portal tidak dibuat otomatis. Dua jalur:
+1. Admin mengundang (`POST /customers/{id}/portal-invite`) → link aktivasi sekali pakai (24 jam)
+   dikirim ke WhatsApp customer. Bila WhatsApp nonaktif, respons admin berisi `activation_url`
+   untuk dikirim manual.
+2. Pelanggan mengajukan aktivasi (`POST /portal/auth/activation-request`, No. Pelanggan + NIK + No. HP
+   harus cocok) → status `requested` → admin menyetujui dengan endpoint undangan yang sama.
+
+Link aktivasi / reset berbentuk `{APP_URL}/portal/aktivasi/{token}` dan
+`{APP_URL}/portal/reset-password/{token}`. Frontend boleh mengambil `{token}` dari URL dan mengirimnya
+ke `POST /portal/auth/activate` atau `/portal/auth/reset-password`.
+
+Status akun: `requested` | `invited` | `active` | `disabled`. Password: min. 8 karakter, huruf + angka.
+
+### Endpoint tanpa token
+
+| Endpoint | Body | Keterangan |
+|---|---|---|
+| `POST /portal/auth/login` | `identifier`, `password`, `device_name?` | → `data.token`, `data.customer`. Salah → `422` pesan generik; 5x salah → dikunci 60 detik |
+| `POST /portal/auth/activation-request` | `customer_code`, `nik` (16 digit), `phone` | selalu `202` dengan pesan sama (tidak membocorkan kecocokan data) |
+| `POST /portal/auth/activate` | `token`, `password`, `password_confirmation` | link tidak berlaku → `422` |
+| `POST /portal/auth/forgot-password` | `identifier` | selalu `202`; link reset (60 menit) ke WhatsApp terdaftar; maks. 3x / 15 menit / akun |
+| `POST /portal/auth/reset-password` | `token`, `password`, `password_confirmation` | semua token & sesi lain dicabut |
+
+### Endpoint dengan token portal
+
+| Endpoint | Keterangan |
+|---|---|
+| `POST /portal/auth/logout` | cabut token ini |
+| `GET /portal/dashboard` | `customer`, `service`, `unpaid_total`, `unpaid_count`, `overdue_count`, `next_due`, `latest_billings[]`, `balance`, `pending_refund`, `online_payment_enabled` |
+| `GET /portal/service` | `service_number`, `package_name`, `monthly_price`, `status`, `billing_term`, `activation_date`, `billing_day` |
+| `GET /portal/billings?status=&period=` | `status`: `all` \| `unpaid` \| `paid` \| `overdue`; `period`: `YYYY-MM`. Item: `invoice_number`, `period`, `created_at`, `due_date`, `total_amount`, `paid_amount`, `outstanding_amount`, `status`, `is_overdue` |
+| `GET /portal/billings/{invoice_number}` | + rincian: `package_name`, `period_start/end`, `subscription_amount`, `prorate`, `price_changes[]`, `installation_fee`, `discount` (kompensasi/diskon), `tax`, `payments[]`, `invoice_url` (halaman cetak web portal), `payable_online` |
+| `POST /portal/billings/{invoice_number}/pay` | buat / pakai ulang transaksi sebesar **sisa tagihan penuh** → objek transaksi (`201` baru, `200` dipakai ulang). Maks. 10/menit |
+| `POST /portal/deposit/topup` | `amount` 10.000 – 10.000.000 → transaksi isi saldo (`422` bila masih ada tagihan belum lunas) |
+| `GET /portal/transactions` | 50 transaksi online terakhir |
+| `GET /portal/transactions/{merchant_order_id}` | status terkini; bila pending, backend cek ke API status gateway (maks. tiap 30 detik) |
+| `GET /portal/payments` | riwayat pembayaran: `payment_date`, `amount`, `payment_method_label`, `reference_number`, `status`, `invoice_number`, `billing_outstanding` |
+| `GET /portal/deposits` | `balance`, `topup_blocked_reason`, `deposits[]` (+ `allocations[]`, `refunds[]`), `refunds[]` (refund layanan) |
+| `GET /portal/profile` | data kontak + `change_requests[]` |
+| `PUT /portal/profile/email` | `email` (langsung tersimpan) |
+| `PUT /portal/profile/password` | `current_password`, `password`, `password_confirmation`; token lain dicabut |
+| `POST /portal/profile/change-requests` | `phone?`, `address?`, `reason?` → permintaan menunggu persetujuan admin (`201`). Satu permintaan pending per customer |
+
+### Objek transaksi (portal)
+
+```json
+{
+  "merchant_order_id": "INV-202611-0001-1",
+  "reference": "DS1234...",
+  "purpose": "billing",
+  "invoice_number": "INV-202611-0001",
+  "amount": 150000,
+  "status": "pending",
+  "payment_method": null,
+  "expires_at": "2026-11-27T10:00:00+07:00",
+  "paid_at": null,
+  "payment_url": "https://app-sandbox.duitku.com/redirect_checkout?reference=...",
+  "checkout_script": "https://app-sandbox.duitku.com/lib/js/duitku.js"
+}
+```
+
+`status`: `pending` | `paid` | `failed` | `expired`. Cara membuka halaman bayar **di dalam web**:
+muat `checkout_script`, lalu panggil `checkout.process(reference, {successEvent, pendingEvent,
+errorEvent, closeEvent})`. Pelanggan memilih QRIS / VA / Alfamart / Indomaret / e-wallet dan melihat
+instruksinya di popup Duitku. Alternatif: redirect ke `payment_url`.
+
+**Penting:** event JS popup hanya untuk umpan balik UI. Setelah event apa pun, panggil
+`GET /portal/transactions/{id}` untuk status sebenarnya. Status hanya berubah dari callback
+bertanda tangan atau API cek status server-to-server.
+
+### Admin: akun portal (`portal.view` / `portal.manage`)
+
+| Endpoint | Permission | Keterangan |
+|---|---|---|
+| `GET /portal-accounts?status=` | `portal.view` | daftar akun |
+| `GET /portal-change-requests` | `portal.view` | permintaan ubah data pending (`old_values`, `new_values`) |
+| `POST /customers/{id}/portal-invite` | `portal.manage` | undang / kirim ulang / setujui aktivasi mandiri → `sent_whatsapp`, `activation_url` (hanya bila WA tidak terkirim) |
+| `POST /portal-accounts/{id}/reject` | `portal.manage` | `reason`; tolak permintaan aktivasi |
+| `POST /portal-accounts/{id}/disable` | `portal.manage` | `reason`; semua token & sesi pelanggan berakhir |
+| `POST /portal-accounts/{id}/enable` | `portal.manage` | |
+| `POST /portal-change-requests/{id}/approve` | `portal.manage` | `review_note?`; data customer diperbarui |
+| `POST /portal-change-requests/{id}/reject` | `portal.manage` | `review_note` wajib |
+
+Aksi admin ini butuh login user (Bearer Gudang), bukan API key.
+
+---
+## 11d. Penagihan Kolektif
+
+Endpoint `/api/v1/collection/...` (tugas petugas, kunjungan, setoran, pengesahan, penugasan, PIC desa, laporan) dijelaskan di [COLLECTION.md](COLLECTION.md) bagian 9. Endpoint `my/*` hanya untuk user login (bukan API key) dan selalu dibatasi ke tugas milik user tersebut.
+
+## 11e. Saldo Awal / Migrasi Piutang (`billing.opening-balance`)
+
+Hanya untuk user login (Bearer). API key ditolak 403. Aturannya ada di [modules/OPENING-BALANCE.md](modules/OPENING-BALANCE.md).
+
+| Method & URL | Isi |
+|---|---|
+| `GET /opening-balances/template` | File `.xlsx` |
+| `POST /opening-balances/preview` → `200` | Multipart: `file`, `cutover_date` (`YYYY-MM-DD`), `control_receivable`, `control_deposit?`, `notes?`. Respons: `token`, `valid`, `blockers[]`, `summary` (nominal string, `by_month`), `errors[]`/`warnings[]` per `row`, `rows[]`. Tidak menyimpan apa pun. |
+| `POST /opening-balances` → `201` | `{token}`: posting (semua atau tidak sama sekali). `422` bila ada error atau total tidak cocok dengan total kontrol. |
+| `GET /opening-balances`, `GET /opening-balances/{id}` | Daftar batch / detail: `billings[]` (dengan `opening`), `deposits[]`, `revert_blockers[]` |
+| `POST /opening-balances/{id}/revert` | `{reason}`: `422` bila sudah ada transaksi |
+
+Objek Billing mendapat field `opening`: `{original_amount, paid_before_cutover, batch, month, note}` untuk `billing_type = opening`, dan `null` untuk tagihan lain. Filter `GET /billings?billing_type=opening`.
+
+## 11c. Landing Page (Phase 13)
+
+API publik (tanpa login) dan API pengelolaan konten website (`/api/v1/landing/...`, permission `landing.*`) dijelaskan di [LANDING.md](LANDING.md) bagian 9. Ringkasnya:
+
+- `GET /api/v1/public/company`, `GET /api/v1/public/packages`: data publik Billing (profil perusahaan, paket aktif).
+- `GET /api/v1/landing/public/home`: semua isi halaman utama website dalam satu request.
+- `POST /api/v1/landing/public/registrations`: form daftar pasang baru. Data tidak disimpan; respons memberi `channel` (`gateway` / `whatsapp_link`) dan `whatsapp_url`.
+
+## 12. Contoh
 
 ```bash
 # Login
@@ -663,10 +1103,10 @@ const { data, meta } = await res.json();
 
 ---
 
-## 11. Untuk backend / deployment
+## 13. Untuk backend / deployment
 
 - `.env`: `APP_URL_API` (alamat Gudang), `BILLING_API_KEY` (untuk server-to-server; kosong = API key ditolak),
   `BILLING_API_PERMISSIONS` (hak API key; kosong = hanya baca).
 - Setelah mengubah `.env` di production: `php artisan config:cache && php artisan route:cache`.
 - CORS: atur `config/cors.php` sesuai domain frontend sebelum frontend dipakai dari domain lain.
-- Generate otomatis, notifikasi & scheduler: lihat `docs/OPERATIONS.md`.
+- Generate otomatis, notifikasi, scheduler & worker antrian jaringan: lihat `docs/OPERATIONS.md`.
