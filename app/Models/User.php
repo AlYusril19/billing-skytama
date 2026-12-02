@@ -65,6 +65,15 @@ class User extends Authenticatable
             || $this->hasRole(\App\Support\Permissions::SUPERADMIN);
     }
 
+    /**
+     * Notifikasi in-app Notification Center (tabel user_notifications).
+     * Bukan `notifications()` bawaan trait Notifiable (tabel Laravel yang tidak dipakai).
+     */
+    public function inboxNotifications(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(UserNotification::class);
+    }
+
     /** Sudah diberi akses Billing (minimal satu role, atau superadmin Gudang). */
     public function hasBillingAccess(): bool
     {

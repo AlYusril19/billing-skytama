@@ -2,6 +2,8 @@
 
 namespace App\Services\Collection;
 
+use App\Events\NotificationCenter\ApprovalDecided;
+use App\Events\NotificationCenter\ApprovalRequested;
 use App\Http\Controllers\Collection\MyCollectionController;
 use App\Models\Billing;
 use App\Models\BillingPeriod;
@@ -227,7 +229,7 @@ class OfflineSyncService
                     }
                 }
 
-                return CollectionSyncItem::create([
+                $item = CollectionSyncItem::create([
                     'client_uuid' => $uuid,
                     'user_id' => $user->id,
                     'assignment_id' => $assignment?->id,
@@ -243,6 +245,11 @@ class OfflineSyncService
                     'visit_id' => $visit?->id,
                     'app_version' => $data['app_version'] ?? null,
                 ]);
+                if ($item->status === CollectionSyncItem::STATUS_CONFLICT) {
+                    ApprovalRequested::dispatch('sync_conflict', $item->id, $user->id);
+                }
+
+                return $item;
             });
         } catch (UniqueConstraintViolationException) {
             // Dua kiriman bersamaan dengan UUID sama: yang kalah mengembalikan hasil yang menang.
@@ -367,6 +374,7 @@ class OfflineSyncService
                 ['resolved_at' => null],
                 ['resolution' => $resolution, 'resolution_note' => $note],
                 'Konflik sinkronisasi #'.$locked->id.' diperiksa: '.CollectionSyncItem::RESOLUTIONS[$resolution]);
+            ApprovalDecided::dispatch('sync_conflict', $locked->id, 'resolved', $actor->id, CollectionSyncItem::RESOLUTIONS[$resolution].' — '.$note);
 
             return $locked;
         });

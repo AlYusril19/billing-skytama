@@ -44,16 +44,30 @@
         @media print {
             @page { margin: 4mm; size: auto; }
             body { background: #fff; }
-            .actions, .flash { display: none !important; }
+            .actions, .flash, .hint { display: none !important; }
+            body.no-print .receipt { display: none !important; }
+            body.no-print .noprint-msg { display: block !important; padding: 4mm; }
             .receipt { box-shadow: none; margin: 0 auto; border-radius: 0; padding: 0; max-width: 100%; }
         }
     </style>
 </head>
-<body>
+<body class="{{ $printMode ? '' : 'no-print' }}">
     <div class="actions">
-        <a href="{{ auth()->id() === $visit->collector_user_id ? (($reprint ?? null) ? route('collection.my.history') : route('collection.my.index')) : route('collection.receipts.index') }}">Kembali</a>
-        <button type="button" onclick="window.print()">Cetak Kwitansi</button>
+        <a href="{{ $backUrl }}">Kembali</a>
+        @if($printMode)
+            <button type="button" id="print-btn" onclick="window.print()">Cetak Kwitansi</button>
+        @else
+            <a href="{{ route('collection.kwitansi', ['visit' => $visit, 'ulang' => 1]) }}" style="background:#696cff;color:#fff">Cetak Ulang</a>
+        @endif
     </div>
+    <p class="hint" style="text-align:center;font-size:12px;color:#6b7280;margin:0 12px 8px">
+        @if($printMode)
+            Jendela cetak hanya bisa dipakai <strong>sekali</strong>.
+        @else
+            Mode lihat.@if($remaining !== PHP_INT_MAX) Sisa cetak ulang hari ini: {{ $remaining }}x; lebih dari itu perlu persetujuan admin.@endif
+        @endif
+    </p>
+    <p class="noprint-msg" style="display:none">Kwitansi ini tidak dapat dicetak dari mode lihat. Gunakan tombol Cetak Ulang.</p>
     @if(session('success'))<div class="flash">{{ session('success') }}</div>@endif
 
     <main class="receipt">
@@ -106,5 +120,21 @@
             Simpan kwitansi ini sebagai bukti pembayaran.
         </div>
     </main>
+
+    @if($printMode)
+    <script>
+        (function () {
+            var done = false;
+            window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });
+            window.addEventListener('afterprint', function () {
+                if (done) return;
+                done = true;
+                document.body.classList.add('no-print');
+                var btn = document.getElementById('print-btn');
+                if (btn) { btn.disabled = true; btn.textContent = 'Sudah dicetak'; btn.style.opacity = '.5'; }
+            });
+        })();
+    </script>
+    @endif
 </body>
 </html>

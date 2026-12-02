@@ -22,8 +22,11 @@ final class Permissions
     /** Petugas penagihan kolektif (bisa user Gudang mana pun yang ditunjuk). */
     public const COLLECTOR = 'kolektif';
 
+    /** Kasir loket kantor: hanya menerima pembayaran tunai & melihat laporan kas sendiri hari itu. */
+    public const CASHIER = 'kasir';
+
     /** Role bawaan yang tidak boleh dihapus / diganti nama. */
-    public const SYSTEM_ROLES = [self::SUPERADMIN, self::ADMIN, self::OPERATOR, self::COLLECTOR];
+    public const SYSTEM_ROLES = [self::SUPERADMIN, self::ADMIN, self::OPERATOR, self::COLLECTOR, self::CASHIER];
 
     /** @var array<string, array{label: string, permissions: array<string, string>}> */
     public const GROUPS = [
@@ -61,6 +64,13 @@ final class Permissions
             'payments.verify' => 'Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank)',
             'payments.manage' => 'Ubah info pembayaran (bank asal, referensi, catatan) — nominal tidak bisa diubah',
             'payments.reconcile' => 'Rekonsiliasi bank (rekap per bank & verifikasi massal)',
+        ]],
+        'cashier' => ['label' => 'Kasir (loket tunai kantor)', 'permissions' => [
+            'cashier.operate' => 'Layani pembayaran tunai di loket, cetak kwitansi 58mm & lihat laporan kas sendiri hari ini',
+            'cashier.report' => 'Lihat laporan kas semua kasir (semua tanggal)',
+        ]],
+        'receipts' => ['label' => 'Kwitansi', 'permissions' => [
+            'receipts.reprint' => 'Cetak ulang kwitansi tanpa batas & setujui permintaan cetak ulang (kasir, kolektif, petugas)',
         ]],
         'deposits' => ['label' => 'Deposit / Saldo Pelanggan', 'permissions' => [
             'deposits.view' => 'Lihat saldo, riwayat deposit & alokasi',
@@ -155,6 +165,11 @@ final class Permissions
             'collection.view', 'collection.assign', 'collection.reassign', 'collection.collectors',
             'collection.approve-payment', 'collection.target-manage', 'collection.report',
             'payments.view', 'payments.verify', 'payments.manage', 'payments.reconcile',
+            'cashier.operate', 'cashier.report', 'receipts.reprint',
+        ],
+        // Loket kantor: tanpa akses customer, billing, atau laporan lain.
+        self::CASHIER => [
+            'cashier.operate',
         ],
         // Hanya tugas sendiri: tidak mendapat akses customer, billing, atau modul lain.
         self::COLLECTOR => [
@@ -171,6 +186,7 @@ final class Permissions
             'portal.view', 'portal.manage',
             // Setoran petugas kolektif disahkan admin ATAU operator.
             'collection.approve-payment', 'payments.view',
+            'cashier.operate',
         ],
     ];
 
@@ -200,7 +216,7 @@ final class Permissions
      */
     public const FIELD_COLLECTOR = ['collection.tasks', 'collection.visit', 'collection.receive-payment'];
 
-    public const PAYMENT_AUTHORITY = ['payments.create', 'collection.approve-payment', 'payments.verify', 'payments.manage', 'payments.reconcile'];
+    public const PAYMENT_AUTHORITY = ['payments.create', 'collection.approve-payment', 'payments.verify', 'payments.manage', 'payments.reconcile', 'cashier.operate'];
 
     /**
      * Paket permission siap pakai di form role. Bisa digabung, lalu disesuaikan manual
@@ -220,8 +236,13 @@ final class Permissions
             'permissions' => ['collection.view', 'collection.assign', 'collection.reassign', 'collection.collectors', 'collection.report', 'collection.target-manage'],
         ],
         'cashier' => [
-            'label' => 'Kasir / Pencatat Pembayaran',
-            'description' => 'Catat pembayaran pelanggan langsung di kantor.',
+            'label' => 'Kasir Loket (tunai)',
+            'description' => 'Layani pembayaran tunai di loket, cetak kwitansi 58mm, laporan kas sendiri hari ini.',
+            'permissions' => ['cashier.operate'],
+        ],
+        'office_payment' => [
+            'label' => 'Pencatat Pembayaran (semua metode)',
+            'description' => 'Catat pembayaran pelanggan langsung dari halaman tagihan (tunai / transfer).',
             'permissions' => ['customers.view', 'billings.view', 'payments.create', 'payments.view'],
         ],
         'finance' => [

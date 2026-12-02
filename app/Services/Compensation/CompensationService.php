@@ -2,6 +2,8 @@
 
 namespace App\Services\Compensation;
 
+use App\Events\NotificationCenter\ApprovalDecided;
+use App\Events\NotificationCenter\ApprovalRequested;
 use App\Models\Billing;
 use App\Models\BillingPeriod;
 use App\Models\CompensationApplication;
@@ -167,6 +169,7 @@ class CompensationService
                     'downtime_minutes' => $compensation->downtime_minutes,
                     'percentage' => $compensation->percentage !== null ? (float) $compensation->percentage : null,
                 ], $compensation->compensation_number.' · '.$service->service_number.' — '.$data['reason']);
+                ApprovalRequested::dispatch('compensation', $compensation->id, $userId);
 
                 $created[] = $compensation;
             }
@@ -197,6 +200,7 @@ class CompensationService
                 'status' => 'approved',
                 'amount' => (float) $locked->amount,
             ], $locked->compensation_number);
+            ApprovalDecided::dispatch('compensation', $locked->id, 'approved', $userId);
         });
 
         $this->applyToOpenBillings($compensation->fresh());
@@ -242,6 +246,7 @@ class CompensationService
                 'status' => 'cancelled',
                 'applied_amount' => 0,
             ], $locked->compensation_number.' — '.$reason, ['released_billing_ids' => $billingIds]);
+            ApprovalDecided::dispatch('compensation', $locked->id, 'cancelled', $userId, $reason);
         });
 
         foreach ($billingIds as $billingId) {

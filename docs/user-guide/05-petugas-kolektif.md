@@ -40,6 +40,9 @@ Kunjungan tetap tercatat sebagai bukti bahwa Anda sudah datang.
 
 Tenang, tidak perlu mencatat ulang. Buka **Riwayat**, cari kwitansinya, lalu klik **Cetak ulang**. Kwitansi cetak ulang akan bertanda *"CETAK ULANG ke-…"*, dan setiap cetak ulang tercatat.
 
+- Cetak ulang sendiri **maksimal 3 kali** dan **hanya di hari transaksi**. Ini berlaku juga di App Offline (cetak Bluetooth).
+- Lebih dari itu, atau kwitansi hari sebelumnya: buka kwitansinya di web (Riwayat → Cetak ulang), isi alasan, lalu klik **Minta persetujuan admin**. Setelah disetujui, klik Cetak ulang lagi. Satu persetujuan = satu kali cetak.
+
 ## Bekerja tanpa sinyal: App Offline
 
 Di daerah yang sinyalnya lemah, pakai **App Offline** (menu di halaman Tugas Saya, atau aplikasi Skytama Kolektif di HP Android):

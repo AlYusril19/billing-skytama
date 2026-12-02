@@ -2,6 +2,9 @@
 
 namespace App\Services\Network;
 
+use App\Events\NotificationCenter\ActivityOccurred;
+use App\Events\NotificationCenter\ApprovalDecided;
+use App\Events\NotificationCenter\ApprovalRequested;
 use App\Jobs\ExecuteNetworkAction;
 use App\Models\CustomerService;
 use App\Models\NetworkAction;
@@ -113,6 +116,8 @@ class NetworkActionService
 
             if (! empty($options['auto_approve'])) {
                 $this->approve($action, $user);
+            } else {
+                ApprovalRequested::dispatch('network_action', $action->id, $user?->getKey());
             }
         }
 
@@ -148,6 +153,7 @@ class NetworkActionService
             'type' => $action->type,
             'pppoe_username' => $action->pppoe_username,
         ], $action->typeLabel().' · '.$action->service?->service_number, ['network_action_id' => $action->id]);
+        ApprovalDecided::dispatch('network_action', $action->id, 'approved', $user?->getKey());
 
         $this->dispatch($action);
 
@@ -180,6 +186,7 @@ class NetworkActionService
             'type' => $action->type,
             'reason' => $reason,
         ], $action->typeLabel().' · '.$action->service?->service_number, ['network_action_id' => $action->id]);
+        ApprovalDecided::dispatch('network_action', $action->id, 'cancelled', $user?->getKey(), $reason);
 
         return $action;
     }
@@ -543,6 +550,22 @@ class NetworkActionService
         ], $action->typeLabel().' · '.$action->service?->service_number, ['network_action_id' => $action->id]);
 
         rescue(fn () => $this->notifier->networkActionFailed($action), report: false);
+
+        // Notification Center: pengaju & penyetuju tindakan ini (bukan semua admin).
+        ActivityOccurred::dispatch(array_values(array_filter([$action->requested_by, $action->approved_by])), [
+            'category' => 'system',
+            'type' => 'network_action.failed',
+            'module' => 'network',
+            'priority' => 'high',
+            'title' => $action->typeLabel().' '.$action->service?->service_number.' gagal',
+            'body' => Str::limit($message, 300),
+            'reference' => $action->service?->service_number,
+            'url' => route('network.actions.show', $action),
+            'subject_type' => $action->getMorphClass(),
+            'subject_id' => $action->id,
+            'actor_name' => 'Sistem',
+            'dedupe_key' => 'network_action.failed:'.$action->id,
+        ]);
     }
 
     private function cancelBySystem(NetworkAction $action, string $reason): void
@@ -558,6 +581,7 @@ class NetworkActionService
             'type' => $action->type,
             'reason' => $reason,
         ], $action->typeLabel().' · '.$action->service?->service_number, ['network_action_id' => $action->id]);
+        ApprovalDecided::dispatch('network_action', $action->id, 'cancelled', null, $reason);
     }
 
     /** Alasan tindakan tidak boleh dijalankan untuk status layanan saat ini (null = boleh). */

@@ -118,6 +118,9 @@
                             </button>
                         </form>
                     @endif
+                    @if($online->payment_id)
+                        <x-button.icon :href="route('payments.receipt', [$online->payment_id, 'cetak' => 1])" icon="bx-printer" label="Cetak kwitansi 58mm" variant="secondary" target="_blank" rel="noopener" />
+                    @endif
                 </td>
             </tr>
         @empty

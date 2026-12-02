@@ -164,7 +164,7 @@ class FieldAndAccessTest extends CollectionTestCase
         $visit = CollectionVisit::sole();
 
         // Cetak pertama (setelah simpan) bukan cetak ulang.
-        $this->actingAs($this->budi)->get(route('collection.kwitansi', $visit))->assertOk()->assertDontSee('CETAK ULANG');
+        $this->actingAs($this->budi)->get(route('collection.kwitansi', ['visit' => $visit, 'cetak' => 1]))->assertOk()->assertDontSee('CETAK ULANG');
 
         $this->actingAs($this->budi)->get(route('collection.my.history'))->assertOk()
             ->assertSee($visit->receipt_number)->assertSee('Cetak ulang')
@@ -181,6 +181,35 @@ class FieldAndAccessTest extends CollectionTestCase
         // Petugas lain tetap tidak bisa membuka / mencetak ulang.
         $this->actingAs($this->collector('Lain'))->get(route('collection.kwitansi', ['visit' => $visit, 'ulang' => 1]))->assertForbidden();
         $this->assertSame(2, AuditLog::where('event', 'collection.kwitansi_reprinted')->count());
+
+        // Ke-3 masih boleh, ke-4 harus minta persetujuan admin.
+        $this->actingAs($this->budi)->get(route('collection.kwitansi', ['visit' => $visit, 'ulang' => 1]))->assertSee('CETAK ULANG ke-3');
+        $this->actingAs($this->budi)->get(route('collection.kwitansi', ['visit' => $visit, 'ulang' => 1]))->assertOk()
+            ->assertSee('Cetak ulang perlu persetujuan admin')->assertDontSee('CETAK ULANG ke-4');
+        $this->assertSame(3, AuditLog::where('event', 'collection.kwitansi_reprinted')->count());
+    }
+
+    public function test_collector_kwitansi_from_previous_day_needs_admin_approval(): void
+    {
+        $this->receipt(150000, null, ['reason' => '']);
+        $visit = CollectionVisit::sole();
+        $this->actingAs($this->budi)->get(route('collection.kwitansi', ['visit' => $visit, 'cetak' => 1]))->assertOk();
+
+        $this->travel(1)->days();
+        $this->actingAs($this->budi)->get(route('collection.kwitansi', ['visit' => $visit, 'ulang' => 1]))
+            ->assertSee('sebelum hari ini');
+        $this->post(route('receipts.reprint-requests.store'), ['type' => 'kolektif', 'id' => $visit->id, 'reason' => 'Pelanggan minta salinan'])
+            ->assertSessionHas('success');
+
+        $request = \App\Models\ReceiptReprintRequest::sole();
+        $this->actingAs($this->admin)->post(route('receipts.reprint-requests.approve', $request))->assertSessionHas('success');
+
+        $this->actingAs($this->budi)->get(route('collection.kwitansi', ['visit' => $visit, 'ulang' => 1]))->assertSee('CETAK ULANG ke-1');
+        $this->assertSame('used', $request->fresh()->status);
+        // Persetujuan hanya untuk satu kali cetak.
+        $this->get(route('collection.kwitansi', ['visit' => $visit, 'ulang' => 1]))->assertSee('Cetak ulang perlu persetujuan admin');
+        // Admin selalu boleh.
+        $this->actingAs($this->admin)->get(route('collection.kwitansi', ['visit' => $visit, 'ulang' => 1]))->assertSee('CETAK ULANG ke-2');
     }
 
     public function test_partial_payment_requires_reason_and_spreads_over_oldest_billings(): void

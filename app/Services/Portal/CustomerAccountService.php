@@ -2,6 +2,8 @@
 
 namespace App\Services\Portal;
 
+use App\Events\NotificationCenter\ApprovalDecided;
+use App\Events\NotificationCenter\ApprovalRequested;
 use App\Models\Customer;
 use App\Models\CustomerAccount;
 use App\Models\CustomerAccountToken;
@@ -150,6 +152,10 @@ class CustomerAccountService
             ] + ($wasRequested ? ['approved_by' => $admin?->id, 'approved_at' => now()] : []));
             $account->save();
 
+            if ($wasRequested) {
+                ApprovalDecided::dispatch('portal_activation', $account->id, 'approved', $admin?->id);
+            }
+
             return $account;
         });
 
@@ -206,6 +212,7 @@ class CustomerAccountService
 
         if ($account) {
             rescue(fn () => $this->notifier->activationRequested($account->load('customer')), report: false);
+            ApprovalRequested::dispatch('portal_activation', $account->id, null);
         }
 
         return $account !== null;
@@ -221,6 +228,7 @@ class CustomerAccountService
         $this->audit->record('portal.activation_rejected', 'portal', $account->customer, ['status' => $account->status], null,
             $account->displayName(), ['reason' => $reason]);
         $account->delete();
+        ApprovalDecided::dispatch('portal_activation', $account->id, 'rejected', $admin->id, $reason);
     }
 
     /**

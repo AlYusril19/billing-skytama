@@ -14,7 +14,8 @@
 
   <div class="navbar-nav-right d-flex align-items-center" id="navbar-collapse">
 
-    {{-- Pencarian cepat customer --}}
+    {{-- Pencarian cepat customer (hanya untuk yang boleh melihat customer; kasir & petugas tidak). --}}
+    @can('customers.view')
     <form class="navbar-nav align-items-center flex-grow-1" action="{{ route('customers.index') }}" method="GET" role="search">
       <div class="nav-item d-flex align-items-center w-100">
         <label for="navbar-search" class="visually-hidden">Cari customer</label>
@@ -25,12 +26,40 @@
           name="search"
           value="{{ request()->routeIs('customers.index') ? request('search') : '' }}"
           class="form-control border-0 shadow-none"
-          placeholder="Cari customer (kode, nama, no. HP)…"
+          placeholder="Cari customer (kode, nama, alias, no. HP)…"
         />
       </div>
     </form>
+    @else
+    <div class="flex-grow-1"></div>
+    @endcan
 
     <ul class="navbar-nav flex-row align-items-center ms-auto">
+      {{-- Notification Center: badge = notifikasi belum dibaca milik user ini (diperbarui lewat polling /live/summary). --}}
+      @if($authUser)
+      @php($inboxUnread = app(\App\Services\NotificationCenter\InboxService::class)->unreadCount($authUser))
+      <li class="nav-item dropdown me-2 me-xl-3 inbox-bell" data-inbox-bell data-url="{{ route('inbox.dropdown') }}" data-summary="{{ route('live.summary') }}">
+        <a
+          class="nav-link dropdown-toggle hide-arrow position-relative px-1"
+          href="{{ route('inbox.index') }}"
+          data-bs-toggle="dropdown"
+          data-bs-display="static"
+          data-bs-auto-close="outside"
+          aria-expanded="false"
+          aria-label="Notifikasi{{ $inboxUnread ? ", {$inboxUnread} belum dibaca" : '' }}"
+          data-inbox-toggle
+        >
+          <i class="bx bx-bell bx-sm" aria-hidden="true"></i>
+          <span class="badge rounded-pill bg-danger inbox-badge" data-inbox-count @if(! $inboxUnread) hidden @endif>{{ $inboxUnread > 99 ? '99+' : $inboxUnread }}</span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-end p-0 inbox-dropdown" data-inbox-menu>
+          <div class="text-center py-4" data-inbox-loading>
+            <span class="spinner-border spinner-border-sm text-primary" role="status"><span class="visually-hidden">Memuat notifikasi…</span></span>
+          </div>
+        </div>
+      </li>
+      @endif
+
       <li class="nav-item navbar-dropdown dropdown-user dropdown">
         <a
           class="nav-link dropdown-toggle hide-arrow d-flex align-items-center gap-2"

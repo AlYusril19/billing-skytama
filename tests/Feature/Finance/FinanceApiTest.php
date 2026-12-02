@@ -139,9 +139,9 @@ class FinanceApiTest extends FinanceTestCase
 
     public function test_admin_without_prorate_permission_cannot_toggle_prorate_but_with_it_can(): void
     {
-        $role = Role::create(['name' => 'kasir', 'guard_name' => 'web']);
+        $role = Role::create(['name' => 'pencatat', 'guard_name' => 'web']);
         $role->givePermissionTo('configurations.manage');
-        $kasir = User::factory()->withBillingRole('kasir')->create();
+        $kasir = User::factory()->withBillingRole('pencatat')->create();
 
         $this->actingAs($kasir)->put(route('configurations.update'), ['configurations' => ['prorate_enabled' => '1']])->assertForbidden();
         $this->actingAs($kasir)->put(route('configurations.update'), ['configurations' => ['billing_day' => '5']])->assertRedirect();

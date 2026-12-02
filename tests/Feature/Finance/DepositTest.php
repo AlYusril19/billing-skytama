@@ -123,9 +123,9 @@ class DepositTest extends FinanceTestCase
         $this->activeService('2026-06-01', null, $customer);
         [$billA] = $this->billingsFor([10, 11]);
 
-        $role = Role::create(['name' => 'kasir', 'guard_name' => 'web']);
+        $role = Role::create(['name' => 'pencatat', 'guard_name' => 'web']);
         $role->givePermissionTo(['billings.view', 'payments.create']);
-        $this->actingAs(User::factory()->withBillingRole('kasir')->create());
+        $this->actingAs(User::factory()->withBillingRole('pencatat')->create());
 
         // Ada sisa untuk deposit → ditolak seluruhnya, tidak ada yang tersimpan.
         $this->post(route('billings.payments.store', $billA), [

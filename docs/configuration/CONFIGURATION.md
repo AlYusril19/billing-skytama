@@ -22,7 +22,8 @@ Kolom "Wajib" menandai variabel yang harus diisi agar fitur inti berjalan.
 | `APP_KEY` | – | ya | Kunci enkripsi (session, password router). Buat dengan `php artisan key:generate`, **sekali** saja per server. |
 | `APP_URL` | – | ya | URL publik aplikasi. Dipakai untuk callback Duitku dan link bayar. |
 | `APP_TIMEZONE` | `UTC` | disarankan | Isi `Asia/Jakarta`. Mempengaruhi jatuh tempo, overdue, dan jadwal. Lihat OPERATIONS.md bagian Zona waktu. |
-| `DB_*` | – | ya | Koneksi MariaDB/MySQL. `.env.example` memakai sqlite sebagai bawaan Laravel; di server isi `DB_CONNECTION=mysql` dan seterusnya. |
+| `APP_URL_API` | – | ya | Base URL Gudang untuk login (tanpa `/api`). Lihat bagian Gudang di bawah. |
+| `DB_*` | – | ya | `.env.example` menyediakan tiga pilihan siap pakai: **A** MySQL/MariaDB XAMPP (aktif), **B** MySQL/MariaDB Debian dengan user khusus, **C** SQLite (hanya demo satu komputer). Aktifkan satu, beri `#` pada yang lain. |
 | `SESSION_ENCRYPT` | `true` di example | disarankan | Mengenkripsi isi session, termasuk token Gudang. |
 | `SESSION_SECURE_COOKIE` | – | ya di HTTPS | Cookie session hanya dikirim lewat HTTPS. |
 | `SESSION_IDLE_TIMEOUT` | `10` menit | – | Logout otomatis bila user admin tidak beraktivitas (mouse, keyboard, sentuh, buka halaman) selama N menit. `0` = nonaktif. Polling halaman live tidak dihitung aktivitas. |

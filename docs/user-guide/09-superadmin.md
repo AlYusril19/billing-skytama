@@ -56,7 +56,19 @@ Saat memindahkan pelanggan dari pembukuan lama, tunggakan lama dimasukkan lewat 
 
 Tagihan hasil migrasi bernomor `MIG…` dan nominalnya tidak pernah diubah oleh sistem.
 
-## 5. Kebiasaan aman
+## 5. Kesehatan server
+
+Menu **Sistem → Kesehatan Server** (hanya superadmin) memeriksa server tempat web ini berjalan dan menunjukkan apa yang kurang supaya semua fitur bisa dipakai maksimal:
+
+- **Ekstensi PHP** yang wajib (database, enkripsi, unggahan) dan yang dibutuhkan fitur tertentu (Excel, WhatsApp/Duitku, gambar), lengkap dengan perintah pasangnya untuk Debian dan XAMPP.
+- **php.ini**: batas memori, ukuran unggahan, waktu eksekusi, dan zona waktu.
+- **Laravel**: APP_KEY, mode production & debug, izin folder, link storage, cache.
+- **Tugas otomatis**: apakah scheduler (`schedule:run` tiap menit) benar-benar berjalan, job antrian yang menumpuk atau gagal.
+- **Integrasi**: WhatsApp, Telegram, Duitku sudah aktif atau masih mode uji. Token tidak pernah ditampilkan.
+
+Merah = fungsi utama tidak jalan, kuning = fitur tertentu tidak jalan atau kurang optimal. Setelah memasang paket atau mengubah php.ini, restart Apache/php-fpm lalu klik **Periksa ulang**.
+
+## 6. Kebiasaan aman
 
 - Jangan bagikan akun. Setiap orang memakai akunnya sendiri, supaya riwayat aktivitas bermakna.
 - Cabut role user yang sudah keluar dari perusahaan (dan nonaktifkan akunnya di Gudang).

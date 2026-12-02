@@ -561,8 +561,25 @@
         return 'KS' + state.userId + '-' + String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + x;
     }
 
+    /** Cetak ulang mandiri: maks. 3x dan hanya di hari transaksi (sama dengan aturan di server). */
+    var REPRINT_LIMIT = 3;
+    function reprintBlocked(q) {
+        var count = q.printCount || 0;
+        if (count === 0) return null;
+        var made = new Date(q.createdAt || q.recordedAt);
+        if (made.toDateString() !== new Date().toDateString()) {
+            return 'Cetak ulang mandiri hanya bisa di hari transaksi. Minta persetujuan admin lewat web: Riwayat → Kwitansi → Cetak ulang (setelah data tersinkron).';
+        }
+        if (count - 1 >= REPRINT_LIMIT) {
+            return 'Batas cetak ulang (' + REPRINT_LIMIT + 'x) sudah habis. Minta persetujuan admin lewat web: Riwayat → Kwitansi → Cetak ulang (setelah data tersinkron).';
+        }
+        return null;
+    }
+
     async function printItem(q, auto) {
         if (!A.print) return;
+        var blocked = reprintBlocked(q);
+        if (blocked) { toast(blocked, 'warning'); return; }
         var cfg = await getMeta('printer', {}) || {};
         if (!cfg.address) {
             // Cetak otomatis tidak boleh mengganggu alur simpan: cukup beri tahu.

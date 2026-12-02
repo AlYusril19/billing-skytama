@@ -4,6 +4,8 @@ Panduan ini untuk Anda yang setiap hari **melayani pelanggan di kantor**: meneri
 
 ## Menerima pembayaran (pekerjaan paling sering)
 
+> Pembayaran **tunai di loket** paling cepat lewat menu **Kasir → Layani Pembayaran** (lihat panduan *Kasir loket*). Langkah di bawah ini untuk pembayaran lewat halaman tagihan, misalnya transfer. Setelah disimpan, klik **Cetak Kwitansi 58mm** untuk mencetak bukti bayar.
+
 1. Cari pelanggan lewat **kotak cari di atas** (kode, nama, atau no. HP). Bisa juga lewat menu **Penagihan → Daftar Billing** dengan filter *Belum lunas*.
 2. Buka tagihan yang mau dibayar, lalu klik **Catat Pembayaran**.
 3. Isi formulirnya:

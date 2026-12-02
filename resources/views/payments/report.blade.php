@@ -175,7 +175,7 @@
                 <th scope="col" class="text-end">Nominal</th>
                 <th scope="col">Verifikasi</th>
                 <th scope="col">Dicatat oleh</th>
-                @if($canVerify || $canManage)<th scope="col" class="text-end d-print-none">Aksi</th>@endif
+                <th scope="col" class="text-end d-print-none">Aksi</th>
             </tr>
         </thead>
         <tbody>
@@ -217,16 +217,17 @@
                         @endif
                     </td>
                     <td class="small">{{ $payment->creator?->name ?? 'Sistem' }}</td>
-                    @if($canVerify || $canManage)
-                        <td class="text-end text-nowrap d-print-none">
+                    <td class="text-end text-nowrap d-print-none">
+                            @unless($payment->isFromDeposit())
+                                <a href="{{ route('payments.receipt', $payment) }}" target="_blank" rel="noopener" class="btn btn-sm btn-icon btn-outline-secondary" title="Cetak kwitansi 58mm" aria-label="Cetak kwitansi pembayaran {{ $payment->id }} (tab baru)"><i class="bx bx-printer" aria-hidden="true"></i></a>
+                            @endunless
                             @if($canVerify && ! $payment->isVerified())
                                 <button type="submit" form="verify-{{ $payment->id }}" class="btn btn-sm btn-icon btn-outline-success" title="Tandai terverifikasi" aria-label="Verifikasi pembayaran {{ $payment->id }}"><i class="bx bx-check" aria-hidden="true"></i></button>
                             @endif
                             @if($canManage && ! in_array($payment->payment_method, ['deposit', 'duitku'], true))
                                 <a href="{{ route('payments.edit', $payment) }}" class="btn btn-sm btn-icon btn-outline-warning" title="Ubah info" aria-label="Ubah info pembayaran {{ $payment->id }}"><i class="bx bx-edit" aria-hidden="true"></i></a>
                             @endif
-                        </td>
-                    @endif
+                    </td>
                 </tr>
             @empty
                 <tr><td colspan="10"><x-empty text="Tidak ada pembayaran pada filter ini." /></td></tr>

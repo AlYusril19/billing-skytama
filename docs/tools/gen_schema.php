@@ -40,6 +40,9 @@ $modules = [
         'collection_targets' => 'Snapshot Target 1/2 penagihan PERUSAHAAN per periode.',
         'compensation_applications' => 'Penerapan kompensasi ke tagihan (potongan).',
         'customer_compensations' => 'Pengajuan kompensasi gangguan (draft/approved/cancelled).',
+        'receipt_prints' => 'Log setiap kali kwitansi (kasir KWK, pembayaran KWP, kolektif) dibuka dalam mode cetak: original / reprint, dasar izin (first, own_limit, admin, approved).',
+        'receipt_reprint_requests' => 'Permintaan cetak ulang kwitansi di luar batas (lebih dari 3x / lewat hari transaksi): pending → approved/rejected oleh admin (receipts.reprint), approved → used setelah dicetak.',
+        'cashier_receipts' => 'Kwitansi loket kasir (KWK-yymmdd-nnnn): satu transaksi tunai di kantor; uang diterima, kembalian, titipan deposit, snapshot rincian tagihan (items). Baris payments menunjuk lewat cashier_receipt_id.',
         'opening_balance_batches' => 'Batch impor saldo awal (migrasi piutang dari pembukuan lama): total, total kontrol, ID tagihan/deposit di items, status posted/reverted.',
     ],
     'Pembayaran & saldo' => [
@@ -75,6 +78,7 @@ $modules = [
     ],
     'Notifikasi, konfigurasi & audit' => [
         'notification_logs' => 'Antrian & riwayat WhatsApp / Telegram (pending/sending/sent/failed).',
+        'user_notifications' => 'Notification Center: notifikasi in-app per user (kategori approval/comment/mention/activity/system, status baca & arsip, status approval disinkronkan dari objek sumber). Lihat NOTIFICATION_CENTER.md.',
         'configurations' => 'Konfigurasi aplikasi key-value (perusahaan, billing, notifikasi, target, prorata).',
         'audit_logs' => 'Audit trail (hanya tambah; trigger DB menolak update/delete).',
     ],
@@ -230,7 +234,7 @@ file_put_contents($root.'/docs/database/SCHEMA.md', implode("\n", $out));
 
 // ── ERD (Mermaid) per kelompok, dari foreign key aktual ──
 $erdGroups = [
-    'Inti: pelanggan, layanan, tagihan, pembayaran' => ['customers', 'customer_services', 'service_packages', 'service_catalogs', 'service_package_changes', 'billing_periods', 'billings', 'payments', 'online_payments', 'customer_deposits', 'deposit_allocations', 'deposit_refunds', 'service_refunds', 'customer_compensations', 'compensation_applications', 'collection_targets', 'opening_balance_batches'],
+    'Inti: pelanggan, layanan, tagihan, pembayaran' => ['customers', 'customer_services', 'service_packages', 'service_catalogs', 'service_package_changes', 'billing_periods', 'billings', 'payments', 'online_payments', 'customer_deposits', 'deposit_allocations', 'deposit_refunds', 'service_refunds', 'customer_compensations', 'compensation_applications', 'collection_targets', 'opening_balance_batches', 'cashier_receipts', 'receipt_prints', 'receipt_reprint_requests'],
     'Penagihan kolektif' => ['users', 'collection_collectors', 'collection_teams', 'collection_village_pics', 'collection_assignments', 'collection_assignment_billings', 'collection_visits', 'collection_receipts', 'collection_collector_targets', 'collection_sync_items', 'collection_sync_states', 'billings', 'customers', 'payments', 'billing_periods'],
     'Jaringan MikroTik' => ['customer_services', 'service_connections', 'network_routers', 'network_actions', 'network_action_logs', 'network_sync_logs'],
     'Portal pelanggan' => ['customers', 'customer_accounts', 'customer_account_tokens', 'customer_change_requests', 'online_payments'],

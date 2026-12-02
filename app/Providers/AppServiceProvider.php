@@ -30,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
         // Satu instance per proses agar driver notifikasi dipakai bersama.
         $this->app->singleton(NotificationService::class);
 
+        // Notification Center: daftar sumber approval cukup dibangun sekali per proses.
+        $this->app->singleton(\App\Services\NotificationCenter\ApprovalSources::class);
+
         // Phase 11: client RouterOS dipakai bersama dalam satu request / job
         // (scoped = di-reset antar job pada queue worker).
         $this->app->scoped(

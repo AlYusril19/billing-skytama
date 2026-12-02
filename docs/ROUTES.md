@@ -338,10 +338,20 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 |---|---|---|---|---|---|
 | GET | `/billings/payment-matrix` | billings.payment-matrix | reports.view / collection.view / collection.report / collection.tasks |  | PaymentMatrix@index |
 | GET | `/billings/payment-matrix/export` | billings.payment-matrix.export | reports.view / collection.view / collection.report / collection.tasks | action | PaymentMatrix@export |
+| GET | `/billings/{billing}/kwitansi` | billings.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@latest |
 | GET | `/customers/alias` | customers.alias | customers.update |  | CustomerAlias@create |
 | POST | `/customers/alias` | customers.alias.store | customers.update | sensitive | CustomerAlias@store |
 | POST | `/customers/alias/preview` | customers.alias.preview | customers.update | action | CustomerAlias@preview |
 | GET | `/customers/alias/template` | customers.alias.template | customers.update |  | CustomerAlias@template |
+| GET | `/kasir` | cashier.index | cashier.operate |  | Cashier@index |
+| POST | `/kasir/bayar` | cashier.store | cashier.operate | action | Cashier@store |
+| GET | `/kasir/kwitansi/{receipt}` | cashier.receipt | cashier.operate / cashier.report / payments.view / billings.view |  | Cashier@receipt |
+| GET | `/kasir/laporan` | cashier.report | cashier.operate / cashier.report |  | Cashier@report |
+| GET | `/kasir/pelanggan` | cashier.customers | cashier.operate | 120,1 | Cashier@customers |
+| GET | `/kwitansi/cetak-ulang` | receipts.reprint-requests.index | receipts.reprint |  | ReceiptReprint@index |
+| POST | `/kwitansi/cetak-ulang/minta` | receipts.reprint-requests.store | _login + role Billing_ | action | ReceiptReprint@store |
+| POST | `/kwitansi/cetak-ulang/{reprintRequest}/setujui` | receipts.reprint-requests.approve | receipts.reprint |  | ReceiptReprint@approve |
+| POST | `/kwitansi/cetak-ulang/{reprintRequest}/tolak` | receipts.reprint-requests.reject | receipts.reprint |  | ReceiptReprint@reject |
 | GET | `/live/summary` | live.summary | _login + role Billing_ |  | Live@summary |
 | GET | `/opening-balances` | opening-balances.index | billing.opening-balance |  | OpeningBalance@index |
 | POST | `/opening-balances` | opening-balances.store | billing.opening-balance | sensitive | OpeningBalance@store |
@@ -351,6 +361,16 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/opening-balances/{openingBalance}/revert` | opening-balances.revert | billing.opening-balance | sensitive | OpeningBalance@revert |
 | GET | `/panduan` | guide.index | _login + role Billing_ |  | UserGuide@index |
 | GET | `/panduan/{guide}` | guide.show | _login + role Billing_ |  | UserGuide@show |
+| GET | `/payments/{payment}/kwitansi` | payments.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@show |
+| GET | `/pusat-notifikasi` | inbox.index | _login + role Billing_ |  | NotificationCenter@index |
+| POST | `/pusat-notifikasi/baca-semua` | inbox.read-all | _login + role Billing_ | action | NotificationCenter@readAll |
+| GET | `/pusat-notifikasi/lonceng` | inbox.dropdown | _login + role Billing_ | 120,1 | NotificationCenter@dropdown |
+| POST | `/pusat-notifikasi/{notification}/arsip` | inbox.archive | _login + role Billing_ | action | NotificationCenter@archive |
+| POST | `/pusat-notifikasi/{notification}/baca` | inbox.read | _login + role Billing_ | action | NotificationCenter@read |
+| POST | `/pusat-notifikasi/{notification}/belum-dibaca` | inbox.unread | _login + role Billing_ | action | NotificationCenter@unread |
+| GET | `/pusat-notifikasi/{notification}/buka` | inbox.open | _login + role Billing_ |  | NotificationCenter@open |
+| POST | `/pusat-notifikasi/{notification}/pulihkan` | inbox.restore | _login + role Billing_ | action | NotificationCenter@restore |
+| GET | `/sistem/kesehatan-server` | system.server-health | _login + role Billing_ |  | ServerHealth |
 
 ## Web — Portal pelanggan
 

@@ -43,6 +43,7 @@ class Payment extends Model
 
     protected $fillable = [
         'billing_id',
+        'cashier_receipt_id',
         'amount',
         'payment_date',
         'payment_method',
@@ -84,9 +85,21 @@ class Payment extends Model
         return $this->belongsTo(Billing::class);
     }
 
+    /** Kwitansi loket kasir (null bila dicatat lewat jalur lain). */
+    public function cashierReceipt()
+    {
+        return $this->belongsTo(CashierReceipt::class);
+    }
+
     public function depositAllocation()
     {
         return $this->hasOne(DepositAllocation::class);
+    }
+
+    /** Nomor kwitansi 58mm untuk pembayaran yang dicatat admin/petugas. */
+    public function receiptNumber(): string
+    {
+        return 'KWP-'.$this->payment_date->format('ymd').'-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
     }
 
     public function isFromDeposit(): bool

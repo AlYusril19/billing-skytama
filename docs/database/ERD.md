@@ -18,6 +18,7 @@ erDiagram
     CUSTOMERS ||--|{ BILLINGS : "customer_id"
     CUSTOMER_SERVICES ||--|{ BILLINGS : "customer_service_id"
     BILLINGS ||--|{ PAYMENTS : "billing_id"
+    CASHIER_RECEIPTS ||--o{ PAYMENTS : "cashier_receipt_id"
     BILLINGS ||--o{ ONLINE_PAYMENTS : "billing_id"
     CUSTOMERS ||--o{ ONLINE_PAYMENTS : "customer_id"
     CUSTOMER_SERVICES ||--o{ ONLINE_PAYMENTS : "customer_service_id"
@@ -39,6 +40,9 @@ erDiagram
     BILLINGS ||--|{ COMPENSATION_APPLICATIONS : "billing_id"
     CUSTOMER_COMPENSATIONS ||--|{ COMPENSATION_APPLICATIONS : "customer_compensation_id"
     BILLING_PERIODS ||--|{ COLLECTION_TARGETS : "billing_period_id"
+    CUSTOMER_DEPOSITS ||--o{ CASHIER_RECEIPTS : "customer_deposit_id"
+    CUSTOMERS ||--|{ CASHIER_RECEIPTS : "customer_id"
+    RECEIPT_REPRINT_REQUESTS ||--o{ RECEIPT_PRINTS : "reprint_request_id"
 ```
 
 ## Penagihan kolektif

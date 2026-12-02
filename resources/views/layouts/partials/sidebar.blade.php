@@ -79,6 +79,13 @@
           ['label' => 'Arsip Customer', 'can' => 'customers.archive', 'route' => 'customers.archived', 'active' => 'customers.archived'],
         ]],
 
+        // Loket tunai kantor.
+        ['label' => 'Kasir', 'icon' => 'bx-store-alt', 'children' => [
+          ['label' => 'Layani Pembayaran', 'can' => 'cashier.operate', 'route' => 'cashier.index', 'active' => ['cashier.index', 'cashier.receipt']],
+          ['label' => 'Laporan Kas', 'can' => 'cashier.operate|cashier.report', 'route' => 'cashier.report', 'active' => 'cashier.report'],
+          ['label' => 'Izin Cetak Ulang', 'badge' => 'reprint_requests', 'can' => 'receipts.reprint', 'route' => 'receipts.reprint-requests.index', 'active' => 'receipts.reprint-requests.*'],
+        ]],
+
         // Transaksi penagihan: buat tagihan → lihat tagihan → terima pembayaran.
         ['label' => 'Penagihan', 'icon' => 'bx-receipt', 'children' => [
           ['label' => 'Periode & Generate', 'can' => 'billing-periods.view|billing-periods.manage', 'route' => 'billing-periods.index', 'active' => 'billing-periods.*'],
@@ -138,6 +145,7 @@
         ['label' => 'Sistem', 'icon' => 'bx-cog', 'children' => [
           ['label' => 'Konfigurasi', 'can' => 'configurations.manage', 'route' => 'configurations.index', 'active' => 'configurations.*'],
           ['label' => 'Notifikasi', 'can' => 'notifications.view', 'route' => 'notifications.index', 'active' => 'notifications.*'],
+          ['label' => 'Kesehatan Server', 'superadmin' => true, 'route' => 'system.server-health', 'active' => 'system.server-health'],
         ]],
 
         // Phase 13: konten website publik (modul landing/).
@@ -164,7 +172,8 @@
       $authUser = auth()->user();
       $isCollector = $authUser && \App\Models\Collector::where('user_id', $authUser->id)->where('is_active', true)->exists();
       $allowed = fn (array $item) => (! isset($item['can']) || ($authUser && $authUser->canAny(explode('|', $item['can']))))
-          && (empty($item['collector']) || $isCollector);
+          && (empty($item['collector']) || $isCollector)
+          && (empty($item['superadmin']) || ($authUser && $authUser->isSuperAdmin()));
       $isActive = fn (array $item) => request()->routeIs(...(array) $item['active']);
       $visible = [];
       foreach ($menu as $item) {

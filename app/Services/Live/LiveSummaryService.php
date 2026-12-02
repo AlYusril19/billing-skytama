@@ -6,9 +6,11 @@ use App\Models\CollectionReceipt;
 use App\Models\CollectionSyncItem;
 use App\Models\CustomerAccount;
 use App\Models\CustomerChangeRequest;
+use App\Models\CustomerCompensation;
 use App\Models\NetworkAction;
 use App\Models\NetworkRouter;
 use App\Models\OnlinePayment;
+use App\Models\ReceiptReprintRequest;
 use App\Models\User;
 
 /**
@@ -37,20 +39,49 @@ class LiveSummaryService
                 fn () => CollectionSyncItem::openConflicts()->count()],
             'online_pending' => [['payments.online'], 'pembayaran online sedang menunggu', 'online-payments.index',
                 fn () => OnlinePayment::where('status', OnlinePayment::STATUS_PENDING)->where('created_at', '>=', now()->subDay())->count()],
+            'reprint_requests' => [['receipts.reprint'], 'permintaan cetak ulang kwitansi menunggu', 'receipts.reprint-requests.index',
+                fn () => ReceiptReprintRequest::where('status', ReceiptReprintRequest::STATUS_PENDING)->count()],
             'portal_requests' => [['portal.manage'], 'permintaan portal pelanggan menunggu', 'portal-admin.index',
                 fn () => CustomerChangeRequest::where('status', CustomerChangeRequest::STATUS_PENDING)->count()
                     + CustomerAccount::where('status', CustomerAccount::STATUS_REQUESTED)->count()],
+            'compensations_pending' => [['compensations.approve'], 'kompensasi menunggu persetujuan', 'compensations.index',
+                fn () => CustomerCompensation::where('status', CustomerCompensation::STATUS_PENDING)->count()],
         ];
     }
 
     /**
+     * Antrean persetujuan yang dihitung langsung dari tabel sumber (Notification Center).
+     * Terpisah dari status baca notifikasi: approval tetap terhitung walau notifikasinya
+     * sudah dibaca / diarsipkan, dan hilang hanya setelah diputuskan di modul asal.
+     */
+    public const APPROVAL_KEYS = ['receipts_pending', 'sync_conflicts', 'reprint_requests', 'network_approval', 'compensations_pending', 'portal_requests'];
+
+    /**
      * @return array<string, array{count: int, label: string, url: string}>
      */
-    public function for(User $user): array
+    public function approvals(User $user): array
+    {
+        // Hanya yang bisa DITINDAK: konflik sinkron boleh dilihat collection.view, tapi diperiksa approver.
+        return array_filter(
+            $this->for($user, self::APPROVAL_KEYS),
+            fn (string $key) => $key !== 'sync_conflicts' || $user->can('collection.approve-payment'),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
+    /**
+     * @param  list<string>|null  $only
+     * @return array<string, array{count: int, label: string, url: string}>
+     */
+    public function for(User $user, ?array $only = null): array
     {
         $result = [];
 
         foreach ($this->definitions() as $key => [$permissions, $label, $route, $count]) {
+            if ($only !== null && ! in_array($key, $only, true)) {
+                continue;
+            }
+
             if (! $user->canAny($permissions)) {
                 continue;
             }

@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\NetworkSyncLog;
+use App\Services\System\ServerHealthService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -16,6 +18,11 @@ Artisan::command('inspire', function () {
 | Server wajib menjalankan setiap menit:  php artisan schedule:run
 | (cron Linux, atau Task Scheduler di Windows/XAMPP). Lihat docs/OPERATIONS.md.
 */
+
+// Penanda scheduler hidup (dibaca halaman Kesehatan Server superadmin).
+Schedule::call(fn () => Cache::forever(ServerHealthService::HEARTBEAT_KEY, now()->toIso8601String()))
+    ->everyMinute()
+    ->name('system:heartbeat');
 
 // Downgrade terjadwal berlaku di awal siklus berikutnya (sebelum generate).
 Schedule::command('services:apply-package-changes')

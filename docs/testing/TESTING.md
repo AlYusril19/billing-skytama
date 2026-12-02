@@ -4,6 +4,9 @@
 
 | Tanggal | Perintah | Hasil |
 |---|---|---|
+| 30 Nov 2026 (setelah Notification Center) | `php artisan test` | **482 passed, 3.485 assertions, 0 failed**. Durasi 236 detik. Setelah panduan `12-notifikasi.md` didaftarkan, `LiveUiTest`, `NotificationCenterTest`, `PageSmokeTest` dijalankan ulang: **74 passed**. Tampilan lonceng & halaman diperiksa manual di browser (desktop dan 375 px). |
+| 30 Nov 2026 (setelah batas cetak ulang kwitansi & Kesehatan Server) | `php artisan test` | **466 passed, 3.332 assertions, 0 failed**. Durasi 282 detik. Test yang terdampak perubahan terakhir (zona waktu WIB untuk batas cetak, urutan pemeriksaan) dijalankan ulang terpisah: **27 passed**. |
+| 30 Nov 2026 (setelah kasir loket & kwitansi 58mm) | `php artisan test` | **460 passed, 3.266 assertions, 0 failed**. Durasi 222 detik. |
 | 30 Nov 2026 (setelah nama alias) | `php artisan test` | **453 passed, 1 failed** pada run penuh; yang gagal adalah test baru `CustomerAliasTest` (memanggil API tanpa token). Test itu diperbaiki lalu dijalankan ulang tersendiri: **5 passed**. |
 | 30 Nov 2026 (setelah Rekap Bayar Tahunan) | `php artisan test` | **449 passed, 3.133 assertions, 0 failed**. Durasi 320 detik. |
 | 30 Nov 2026 (setelah filter otomatis & periode dashboard) | `php artisan test` | **444 passed, 3.081 assertions, 0 failed**. Durasi 201 detik. |
@@ -55,6 +58,7 @@ Jumlah dihitung dari method `test_*`.
 | Landing page | `Landing/AdminToolsTest`, `Landing/PublicSiteTest`, `Landing/RegistrationTest` | 15 + 10 + 9 |
 | Halaman | `PageSmokeTest` (±30 halaman admin dibuka tanpa error) | 2 |
 | Tampilan live & panduan | `LiveUiTest`, `Network/LiveNetworkDashboardTest` | 7 + 3 |
+| Notification Center | `NotificationCenterTest` (+ 1 pemeriksaan di `Portal/CustomerPortalTest`) | 16 |
 | Bawaan Laravel | `Feature/ExampleTest`, `Unit/ExampleTest` | 1 + 1 |
 
 Totalnya 382 method. Angka 431 di hasil run terakhir lebih besar karena sebagian test memakai *data provider*.

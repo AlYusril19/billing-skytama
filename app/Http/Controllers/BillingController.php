@@ -151,6 +151,10 @@ class BillingController extends Controller
         if (! $request->user()->can('billings.view') && $request->user()->can('collection.tasks')) {
             return redirect()->route('collection.my.index');
         }
+        // Kasir loket langsung ke layar kasir.
+        if (! $request->user()->can('billings.view') && $request->user()->can('cashier.operate')) {
+            return redirect()->route('cashier.index');
+        }
 
         // Tanpa pilihan periode di URL: tampilkan bulan ini (atau periode terdekat).
         // "Semua periode" dipilih eksplisit dengan billing_period_id kosong.

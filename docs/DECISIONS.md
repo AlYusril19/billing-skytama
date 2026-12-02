@@ -414,3 +414,54 @@ Lihat [modules/OPENING-BALANCE.md](modules/OPENING-BALANCE.md).
 - Mengganti `name` dengan nama lama, karena tidak cocok dengan KTP.
 - Memakai kolom `pic`/`notes`, karena tidak ikut dicari dan artinya jadi ganda.
 - Membuat dua data pelanggan, karena tagihan terpecah.
+
+## Kasir loket tunai (2026-11-30)
+
+**Masalah.** Kantor menerima pembayaran tunai seperti kasir, tetapi belum ada kwitansi dan pencatatannya butuh banyak klik.
+
+**Keputusan** (disetujui pemilik):
+
+- Peran bawaan baru **`kasir`** dengan satu hak, `cashier.operate`. Kasir hanya bisa membuka layar Kasir (cari pelanggan, pilih tagihan, uang diterima, kembalian, simpan dan cetak) dan **laporan kas miliknya sendiri hari ini**. `cashier.report` (admin) membuka laporan semua kasir di tanggal mana pun.
+- Metode **hanya tunai**. Pembayaran langsung sah tanpa pengesahan, karena uang langsung masuk kas kantor. Ini berbeda dengan kolektif, yang uangnya masih dipegang petugas.
+- Satu transaksi menjadi satu `cashier_receipts` (`KWK-yymmdd-nnnn`). Setiap tagihan tetap mendapat baris `payments` sendiri (`cash`, `cashier_receipt_id`, referensi nomor KWK) lewat `PaymentService::record`, sehingga notifikasi, audit, laporan, dan target berjalan seperti biasa. Pembayaran kasir tidak dihitung sebagai hasil kolektif.
+- Uang dipakai untuk tagihan terpilih, jatuh tempo terlama dulu; tagihan terakhir boleh terbayar sebagian. Kelebihan menjadi kembalian, atau deposit (sumber `manual`) bila pelanggan tidak punya tunggakan lagi.
+- `cashier.operate` termasuk `PAYMENT_AUTHORITY`, jadi tidak boleh digabung dengan hak petugas kolektif.
+- Kwitansi 58mm (`receipts/thermal`) dipakai bersama oleh kasir dan admin. Admin bisa mencetak kwitansi untuk pembayaran apa pun dari detail tagihan dan Laporan Pembayaran (`KWP-…`, satu pembayaran). Cetak ulang diberi tanda dan diaudit.
+
+**Alternatif yang ditolak:** admin memakai alur kolektif tanpa pengesahan. Laporan target petugas jadi tercampur, admin harus ditugaskan per desa, dan muncul pengecualian aturan pengesahan.
+
+## Batas cetak ulang kwitansi (2026-11-30)
+
+**Masalah.** Kwitansi bisa dicetak berkali-kali tanpa batas. Ini rawan disalahgunakan (kwitansi ganda), tetapi kasir dan petugas tetap butuh cetak ulang bila printer macet atau perangkat restart.
+
+**Keputusan** (diminta pemilik):
+
+- Berlaku untuk kwitansi kasir (`KWK`), kwitansi pembayaran admin (`KWP`), dan kwitansi kolektif (web dan App Offline).
+- Cetak pertama selalu boleh. Cetak ulang mandiri **maksimal 3 kali dan hanya di hari transaksi** (dihitung dalam WIB, apa pun zona waktu server).
+- Di luar itu perlu **persetujuan admin** (`receipt_reprint_requests`). Satu persetujuan = satu kali cetak; statusnya menjadi `used`.
+- Hak baru **`receipts.reprint`** (default admin; superadmin otomatis): cetak ulang tanpa batas dan menyetujui permintaan.
+- Setiap pembukaan dalam mode cetak dicatat di `receipt_prints` (`original`/`reprint`, dasar izin `first`/`own_limit`/`admin`/`approved`). Membuka kwitansi tanpa `?cetak`/`?ulang` hanya mode lihat: CSS print menyembunyikan kertas. Di mode cetak, dialog cetak hanya bisa dipakai sekali per pembukaan.
+- App Offline menegakkan batas yang sama secara lokal (hitungan cetak di perangkat). Permintaan persetujuan hanya bisa diajukan lewat web setelah data tersinkron.
+
+**Batasan yang disadari:** batas di browser tidak bisa mencegah tangkapan layar. Tujuannya mencegah kwitansi ganda yang tidak tercatat, bukan DRM.
+
+## Halaman Kesehatan Server (2026-11-30)
+
+Superadmin butuh tahu paket apa yang kurang di server. `ServerHealthService` memeriksa PHP yang melayani web (bukan CLI): ekstensi wajib dan per fitur, php.ini, konfigurasi Laravel, scheduler, antrian, dan integrasi. Scheduler dideteksi lewat penanda `system:scheduler_heartbeat` yang ditulis tiap menit oleh `schedule:run`. Nilai rahasia (APP_KEY, token) tidak pernah ditampilkan; hanya "terisi" atau "kosong".
+
+## Notification Center in-app (2026-11-30)
+
+**Masalah.** Approval tersebar di banyak halaman (setoran kolektif, cetak ulang kwitansi, jaringan, kompensasi, portal, konflik sinkron). Badge menu sudah menghitung antrean, tetapi user tidak punya kotak masuk pribadi, dan pengaju (mis. petugas kolektif) tidak tahu kapan pengajuannya diputuskan.
+
+**Keputusan.**
+
+- Tabel sendiri `user_notifications`, bukan `notifications` bawaan Laravel: filter server-side butuh kolom nyata (kategori, modul, pengirim, status approval, prioritas, referensi) dan arsip.
+- Notification Center **tidak** menjadi approval engine. Persetujuan tetap di modul asal; notifikasi hanya menunjuk ke sana. `approval_status` di notifikasi disinkronkan dari objek sumber (event + penyegaran saat ditampilkan).
+- Event `ApprovalRequested` / `ApprovalDecided` / `ActivityOccurred` memakai `ShouldDispatchAfterCommit`: tidak ada notifikasi bila transaksi gagal. Listener dibungkus `rescue()` agar notifikasi tidak bisa menggagalkan proses bisnis.
+- Penerima dari permission penindak (spatie) + superadmin, user aktif saja; pelaku tidak menerima notifikasi tindakannya sendiri. Kabar keputusan hanya ke pengaju (admin tidak otomatis menjadi PIC kolektor).
+- **Badge = belum dibaca milik user.** Jumlah approval menunggu dihitung terpisah dari tabel sumber (`LiveSummaryService::approvals()`), sehingga tidak hilang karena notifikasi dibaca/diarsipkan. Approval yang masih menunggu tidak bisa diarsipkan.
+- Tidak ada permission baru: kepemilikan dicek lewat `$user->inboxNotifications()`; id milik user lain → 404.
+- Tanpa WebSocket (XAMPP & Debian tanpa proses Reverb): memakai polling `/live/summary` yang sudah ada.
+- Kategori `comment` dan `mention` disiapkan strukturnya tanpa sumber data.
+
+Detail: [NOTIFICATION_CENTER.md](NOTIFICATION_CENTER.md).

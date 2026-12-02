@@ -11,6 +11,7 @@
 <!-- Main JS -->
 <script src="{{ asset('assets/js/main.js') }}"></script>
 <script src="{{ asset('assets/js/live.js') }}?v={{ @filemtime(public_path('assets/js/live.js')) }}"></script>
+<script src="{{ asset('assets/js/notifications.js') }}?v={{ @filemtime(public_path('assets/js/notifications.js')) }}"></script>
 <script src="{{ asset('assets/js/idle.js') }}?v={{ @filemtime(public_path('assets/js/idle.js')) }}"></script>
 <!-- Page JS -->
 <!-- Place this tag in your head or just before your close body tag. -->

@@ -115,3 +115,50 @@
 @media print {
   .live-indicator, .sky-toasts, .sky-idle { display: none !important; }
 }
+
+/* ── Notification Center: lonceng header & daftar ───────────────────────── */
+.inbox-bell .inbox-badge {
+  position: absolute;
+  top: .1rem;
+  right: -.35rem;
+  min-width: 1.15rem;
+  padding: .2rem .35rem;
+  font-size: .65rem;
+  line-height: 1;
+}
+.inbox-bell .inbox-dropdown {
+  position: absolute;
+  width: 380px;
+  max-width: calc(100vw - 1rem);
+  right: 0;
+  left: auto;
+}
+.inbox-dropdown-list { max-height: 360px; overflow-y: auto; overflow-x: hidden; }
+.inbox-dropdown-list .inbox-title { font-size: .875rem; line-height: 1.35; }
+.inbox-dropdown .dropdown-header { white-space: normal; }
+.inbox-item { transition: background-color .15s; }
+.inbox-item.inbox-unread { background-color: rgba(105, 108, 255, .05); }
+.inbox-item .inbox-title { word-break: break-word; }
+.inbox-dot {
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-right: .35rem;
+  border-radius: 50%;
+  background: #696cff;
+  vertical-align: middle;
+}
+.inbox-tabs { scrollbar-width: thin; overflow-y: hidden; }
+/* HP: dropdown menempel ke lebar layar di bawah navbar (bukan terpotong di kanan). */
+@media (max-width: 575.98px) {
+  .inbox-bell { position: static; }
+  .inbox-bell .inbox-dropdown {
+    position: absolute;
+    left: .5rem;
+    right: .5rem;
+    width: auto;
+    max-width: none;
+    top: 100%;
+  }
+}
+.inbox-item .min-w-0 { min-width: 0; }

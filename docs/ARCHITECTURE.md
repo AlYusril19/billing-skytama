@@ -267,6 +267,7 @@ Tabel ini dipakai untuk melacak satu fitur dari layar atau endpoint sampai ke se
 | Hak akses | `RoleController`, `UserAccessController` | `AccessController` | `Access/AccessControlService` | `roles/`, `users/` | `AccessControlTest` |
 | Penagihan kolektif | `Collection/*Controller` | `CollectionController`, `CollectionSyncController` | `Collection/*` (Assignment, Field, Performance, Collector, OfflineSync) | `collection/` | `Collection/*` — lihat [COLLECTION.md](COLLECTION.md) |
 | Landing page (modul `landing/`) | `Landing\Http\Controllers\Admin\*`, `Site\SiteController` | `Landing\...\Api\*`, `Api/V1/PublicCatalogController` | `landing/src/Services/*`, `PublicCatalog/PublicCatalogService` | `landing/resources/views/*` | `Landing/*` |
+| Notification Center (in-app) | `NotificationCenterController` | – | `NotificationCenter/NotificationCenter`, `InboxService`, `ApprovalSources` + `Sources/*`; event `Events/NotificationCenter/*`, listener `Listeners/NotificationCenter/*` | `notifications/center`, `_item`, `_dropdown` | `NotificationCenterTest` — lihat [NOTIFICATION_CENTER.md](NOTIFICATION_CENTER.md) |
 | Audit | `AuditLogController` | `AuditLogController` | `Audit/AuditLogger`, `AuditLogQueryService` | `audit-logs/` | `AuditTrailTest` |
 
 Nama file controller API dan web sering sama, tetapi berada di namespace berbeda: `App\Http\Controllers\X` untuk web dan `App\Http\Controllers\Api\V1\X` untuk API. Sebelum mengubah file, cek dulu namespace-nya.
@@ -314,6 +315,8 @@ Dalam test, router dipalsukan lewat `RouterOsClient` (lihat `tests/Feature/Netwo
 ### Notifikasi
 
 Notifikasi tidak dikirim langsung. Pesan dibuat sebagai baris `notification_logs` (status `pending`). Lalu `notifications:dispatch`, yang berjalan tiap menit antara 07:00 dan 21:00, mengirimnya lewat driver (`log`, `fonnte`, atau `telegram`). Pengingat jatuh tempo dibuat oleh `notifications:send-reminders` pukul 08:00.
+
+Notifikasi **in-app** untuk user Billing (lonceng header & Pusat Notifikasi) terpisah dari alur di atas: service modul memicu event `ApprovalRequested` / `ApprovalDecided` / `ActivityOccurred` (`ShouldDispatchAfterCommit`), listener menulis `user_notifications` untuk penerima yang dipilih dari permission. Lihat [NOTIFICATION_CENTER.md](NOTIFICATION_CENTER.md).
 
 ---
 
@@ -363,7 +366,8 @@ GET URL yang sama + header X-Live-Refresh: 1
 | `public/assets/js/live.js` | Halaman live, waktu relatif (`<x-time>`), badge menu dan toast (`GET /live/summary` tiap 60 detik), UX form (spinner submit, `data-auto-submit`, alert sukses hilang sendiri), aksi cepat `data-live-action` (POST AJAX) |
 | `public/assets/js/live-charts.js` | Grafik ApexCharts (lokal). Data JSON ada di region kecil sendiri, jadi grafik diperbarui halus tanpa berkedip. |
 | `public/assets/css/live.css` | Indikator, toast, sorotan perubahan, kartu router |
-| `App\Services\Live\LiveSummaryService` | Angka "perlu perhatian" per permission: tindakan jaringan, router offline, setoran pending, konflik sinkron, pembayaran online pending, permintaan portal |
+| `App\Services\Live\LiveSummaryService` | Angka "perlu perhatian" per permission: tindakan jaringan, router offline, setoran pending, konflik sinkron, pembayaran online pending, permintaan portal, kompensasi pending. `approvals()` = subset approval yang bisa ditindak (Notification Center) |
+| `public/assets/js/notifications.js` | Lonceng Notification Center: dropdown dimuat saat dibuka, badge dari `/live/summary` (`inbox.unread`, event `sky:live-summary`), polling cadangan, toast notifikasi baru |
 | `App\Support\UserGuides` + `UserGuideController` | Panduan pengguna `/panduan` dari `docs/user-guide/*.md`, disaring per permission |
 
 Halaman live:

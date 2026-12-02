@@ -42,7 +42,7 @@ class AccessControlTest extends TestCase
 
     public function test_default_roles_are_seeded_with_expected_permissions(): void
     {
-        $this->assertEqualsCanonicalizing(['superadmin', 'admin', 'operator', 'kolektif'], Role::pluck('name')->all());
+        $this->assertEqualsCanonicalizing(['superadmin', 'admin', 'operator', 'kolektif', 'kasir'], Role::pluck('name')->all());
         $this->assertCount(count(Permissions::all()), Role::findByName('superadmin')->permissions);
 
         $admin = Role::findByName('admin');
@@ -135,17 +135,17 @@ class AccessControlTest extends TestCase
         ])->assertSessionHasErrors('permissions.2');
 
         $this->post(route('roles.store'), [
-            'name' => 'Kasir',
+            'name' => 'Pencatat',
             'permissions' => ['billings.view', 'payments.create'],
         ])->assertRedirect(route('roles.index'));
 
-        $role = Role::findByName('kasir');
+        $role = Role::findByName('pencatat');
         $this->assertEqualsCanonicalizing(['billings.view', 'payments.create'], $role->permissions->pluck('name')->all());
 
         $cashier = User::factory()->withoutAccess()->create();
-        $this->put(route('users.roles.update', $cashier), ['roles' => ['kasir']])
+        $this->put(route('users.roles.update', $cashier), ['roles' => ['pencatat']])
             ->assertRedirect(route('users.index'));
-        $this->assertTrue($cashier->fresh()->hasRole('kasir'));
+        $this->assertTrue($cashier->fresh()->hasRole('pencatat'));
 
         $this->actingAs($cashier->fresh());
         $this->get(route('billings.index'))->assertOk();
@@ -229,20 +229,20 @@ class AccessControlTest extends TestCase
         $this->getJson('/api/v1/permissions')->assertOk()->assertJsonPath('data.0.module', 'customers');
         $this->getJson('/api/v1/roles')->assertOk()->assertJsonFragment(['name' => 'operator', 'deletable' => false]);
 
-        $this->postJson('/api/v1/roles', ['name' => 'kasir', 'permissions' => ['payments.create']])
+        $this->postJson('/api/v1/roles', ['name' => 'pencatat', 'permissions' => ['payments.create']])
             ->assertCreated()
             ->assertJsonPath('data.permissions', ['payments.create']);
 
-        $role = Role::findByName('kasir');
+        $role = Role::findByName('pencatat');
         $this->putJson("/api/v1/roles/{$role->id}", ['permissions' => ['payments.create', 'billings.view']])
             ->assertOk()
             ->assertJsonPath('data.permissions', ['billings.view', 'payments.create']);
         $this->deleteJson('/api/v1/roles/'.Role::findByName('admin')->id)->assertStatus(422);
 
         $user = User::factory()->withoutAccess()->create();
-        $this->putJson("/api/v1/users/{$user->id}/roles", ['roles' => ['kasir']])
+        $this->putJson("/api/v1/users/{$user->id}/roles", ['roles' => ['pencatat']])
             ->assertOk()
-            ->assertJsonPath('data.billing_roles', ['kasir'])
+            ->assertJsonPath('data.billing_roles', ['pencatat'])
             ->assertJsonPath('data.permissions', ['billings.view', 'payments.create']);
 
         $this->deleteJson("/api/v1/roles/{$role->id}")->assertStatus(422); // masih dipakai

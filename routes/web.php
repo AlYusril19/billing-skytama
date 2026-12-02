@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\FinanceController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillingPeriodController;
+use App\Http\Controllers\CashierController;
 use App\Http\Controllers\Collection\OfflineAppController;
 use App\Http\Controllers\CollectionTargetController;
 use App\Http\Controllers\CompensationController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\DepositController;
 use App\Http\Controllers\LiveController;
 use App\Http\Controllers\NetworkActionController;
 use App\Http\Controllers\NetworkRouterController;
+use App\Http\Controllers\NotificationCenterController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnlinePaymentController;
 use App\Http\Controllers\OpeningBalanceController;
@@ -24,6 +26,9 @@ use App\Http\Controllers\PayController;
 use App\Http\Controllers\PaymentAdminController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentMatrixController;
+use App\Http\Controllers\PaymentReceiptController;
+use App\Http\Controllers\ReceiptReprintController;
+use App\Http\Controllers\ServerHealthController;
 use App\Http\Controllers\Portal\AuthController as PortalAuthController;
 use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\PppoeMappingController;
@@ -113,8 +118,49 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
     Route::get('billings/dashboard', [BillingController::class, 'dashboard'])
         ->name('billings.dashboard');
 
+    // Kasir loket (tunai): layani pelanggan, kwitansi 58mm, laporan kas harian.
+    Route::middleware('perm:cashier.operate')->prefix('kasir')->name('cashier.')->group(function () {
+        Route::get('/', [CashierController::class, 'index'])->name('index');
+        Route::get('pelanggan', [CashierController::class, 'customers'])->middleware('throttle:120,1')->name('customers');
+        Route::post('bayar', [CashierController::class, 'store'])->middleware('throttle:action')->name('store');
+    });
+    Route::get('kasir/laporan', [CashierController::class, 'report'])->middleware('perm:cashier.operate,cashier.report')->name('cashier.report');
+    Route::get('kasir/kwitansi/{receipt}', [CashierController::class, 'receipt'])
+        ->middleware('perm:cashier.operate,cashier.report,payments.view,billings.view')->name('cashier.receipt');
+    // Kwitansi 58mm untuk pembayaran yang dicatat admin.
+    Route::get('payments/{payment}/kwitansi', [PaymentReceiptController::class, 'show'])
+        ->middleware('perm:billings.view,payments.view,cashier.report')->name('payments.receipt');
+    // Pintasan dari daftar tagihan: kwitansi pembayaran terakhir tagihan tersebut.
+    Route::get('billings/{billing}/kwitansi', [PaymentReceiptController::class, 'latest'])
+        ->middleware('perm:billings.view,payments.view,cashier.report')->name('billings.receipt');
+    // Cetak ulang di luar batas (lebih dari 3x / lewat hari transaksi) → persetujuan admin.
+    Route::post('kwitansi/cetak-ulang/minta', [ReceiptReprintController::class, 'store'])
+        ->middleware('throttle:action')->name('receipts.reprint-requests.store');
+    Route::middleware('perm:receipts.reprint')->prefix('kwitansi/cetak-ulang')->name('receipts.reprint-requests.')->group(function () {
+        Route::get('/', [ReceiptReprintController::class, 'index'])->name('index');
+        Route::post('{reprintRequest}/setujui', [ReceiptReprintController::class, 'approve'])->name('approve');
+        Route::post('{reprintRequest}/tolak', [ReceiptReprintController::class, 'reject'])->name('reject');
+    });
+
     // Pemantauan langsung: badge menu & toast (dipanggil berkala oleh assets/js/live.js).
     Route::get('live/summary', [LiveController::class, 'summary'])->name('live.summary');
+
+    // Notification Center: kotak masuk notifikasi milik user sendiri (tanpa permission khusus;
+    // kepemilikan dicek di service, id milik user lain → 404).
+    Route::prefix('pusat-notifikasi')->name('inbox.')->group(function () {
+        Route::get('/', [NotificationCenterController::class, 'index'])->name('index');
+        Route::get('lonceng', [NotificationCenterController::class, 'dropdown'])->middleware('throttle:120,1')->name('dropdown');
+        Route::post('baca-semua', [NotificationCenterController::class, 'readAll'])->middleware('throttle:action')->name('read-all');
+        Route::whereNumber('notification')->group(function () {
+            Route::get('{notification}/buka', [NotificationCenterController::class, 'open'])->name('open');
+            Route::middleware('throttle:action')->group(function () {
+                Route::post('{notification}/baca', [NotificationCenterController::class, 'read'])->name('read');
+                Route::post('{notification}/belum-dibaca', [NotificationCenterController::class, 'unread'])->name('unread');
+                Route::post('{notification}/arsip', [NotificationCenterController::class, 'archive'])->name('archive');
+                Route::post('{notification}/pulihkan', [NotificationCenterController::class, 'restore'])->name('restore');
+            });
+        });
+    });
 
     // Panduan penggunaan sesuai role / permission user.
     Route::get('panduan', [UserGuideController::class, 'index'])->name('guide.index');
@@ -398,6 +444,9 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
             Route::get('actions/{action}', [NetworkActionController::class, 'show'])->name('actions.show');
         });
     });
+
+    // ── Kesehatan server (khusus superadmin) ─────────────────────────────
+    Route::get('sistem/kesehatan-server', ServerHealthController::class)->name('system.server-health');
 
     // ── Konfigurasi ───────────────────────────────────────────────────────
     Route::middleware('perm:configurations.manage')

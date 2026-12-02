@@ -1,19 +1,19 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-11-30 05:27.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-11-30 11:12.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
-Total **61 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+Total **65 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
 
 ## Daftar isi
 
 - **Pelanggan & layanan**: [customers](#customers), [customer_files](#customer_files), [customer_services](#customer_services), [service_catalogs](#service_catalogs), [service_packages](#service_packages), [service_package_changes](#service_package_changes), [service_connections](#service_connections)
-- **Penagihan**: [billing_periods](#billing_periods), [billings](#billings), [collection_targets](#collection_targets), [compensation_applications](#compensation_applications), [customer_compensations](#customer_compensations), [opening_balance_batches](#opening_balance_batches)
+- **Penagihan**: [billing_periods](#billing_periods), [billings](#billings), [collection_targets](#collection_targets), [compensation_applications](#compensation_applications), [customer_compensations](#customer_compensations), [receipt_prints](#receipt_prints), [receipt_reprint_requests](#receipt_reprint_requests), [cashier_receipts](#cashier_receipts), [opening_balance_batches](#opening_balance_batches)
 - **Pembayaran & saldo**: [payments](#payments), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
 - **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states)
 - **Portal pelanggan**: [customer_accounts](#customer_accounts), [customer_account_tokens](#customer_account_tokens), [customer_change_requests](#customer_change_requests)
 - **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs)
-- **Notifikasi, konfigurasi & audit**: [notification_logs](#notification_logs), [configurations](#configurations), [audit_logs](#audit_logs)
+- **Notifikasi, konfigurasi & audit**: [notification_logs](#notification_logs), [user_notifications](#user_notifications), [configurations](#configurations), [audit_logs](#audit_logs)
 - **Landing page**: [landing_settings](#landing_settings), [landing_banners](#landing_banners), [landing_addon_services](#landing_addon_services), [landing_posts](#landing_posts), [landing_gallery_items](#landing_gallery_items), [landing_package_displays](#landing_package_displays), [landing_promos](#landing_promos), [landing_promo_package](#landing_promo_package)
 - **User & hak akses**: [users](#users), [roles](#roles), [permissions](#permissions), [role_has_permissions](#role_has_permissions), [model_has_roles](#model_has_roles), [model_has_permissions](#model_has_permissions), [password_reset_tokens](#password_reset_tokens)
 - **Infrastruktur Laravel**: [sessions](#sessions), [cache](#cache), [cache_locks](#cache_locks), [jobs](#jobs), [job_batches](#job_batches), [failed_jobs](#failed_jobs), [migrations](#migrations)
@@ -394,6 +394,81 @@ Model: `App\Models\CustomerCompensation`
 
 **Index:** `customer_compensations_approved_by_foreign` (approved_by); `customer_compensations_billing_period_id_status_index` (billing_period_id,status); `customer_compensations_cancelled_by_foreign` (cancelled_by); UNIQUE `customer_compensations_compensation_number_unique` (compensation_number); `customer_compensations_created_by_foreign` (created_by); `customer_compensations_customer_id_foreign` (customer_id); `customer_compensations_customer_service_id_status_index` (customer_service_id,status)
 
+### receipt_prints
+
+Log setiap kali kwitansi (kasir KWK, pembayaran KWP, kolektif) dibuka dalam mode cetak: original / reprint, dasar izin (first, own_limit, admin, approved).
+
+Model: `App\Models\ReceiptPrint`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `printable_type` | varchar(255) |  |  | MUL |
+| `printable_id` | bigint(20) unsigned |  |  |  |
+| `user_id` | bigint(20) unsigned | ya |  | MUL |
+| `kind` | varchar(20) |  |  |  |
+| `basis` | varchar(20) |  |  |  |
+| `reprint_request_id` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp |  | `current_timestamp()` |  |
+
+**Foreign key:** `reprint_request_id` → `receipt_reprint_requests.id` (on delete set null); `user_id` → `users.id` (on delete set null)
+
+**Index:** `receipt_prints_printable_type_printable_id_index` (printable_type,printable_id); `receipt_prints_reprint_request_id_foreign` (reprint_request_id); `receipt_prints_user_id_foreign` (user_id)
+
+### receipt_reprint_requests
+
+Permintaan cetak ulang kwitansi di luar batas (lebih dari 3x / lewat hari transaksi): pending → approved/rejected oleh admin (receipts.reprint), approved → used setelah dicetak.
+
+Model: `App\Models\ReceiptReprintRequest`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `printable_type` | varchar(255) |  |  | MUL |
+| `printable_id` | bigint(20) unsigned |  |  |  |
+| `receipt_number` | varchar(40) |  |  |  |
+| `customer_name` | varchar(255) | ya |  |  |
+| `requested_by` | bigint(20) unsigned |  |  | MUL |
+| `reason` | varchar(255) |  |  |  |
+| `status` | varchar(20) |  | `pending` | MUL |
+| `decided_by` | bigint(20) unsigned | ya |  | MUL |
+| `decided_at` | timestamp | ya |  |  |
+| `decision_note` | varchar(255) | ya |  |  |
+| `used_at` | timestamp | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `decided_by` → `users.id` (on delete set null); `requested_by` → `users.id` (on delete restrict)
+
+**Index:** `receipt_reprint_requests_decided_by_foreign` (decided_by); `receipt_reprint_requests_printable_type_printable_id_index` (printable_type,printable_id); `receipt_reprint_requests_requested_by_foreign` (requested_by); `receipt_reprint_requests_status_created_at_index` (status,created_at)
+
+### cashier_receipts
+
+Kwitansi loket kasir (KWK-yymmdd-nnnn): satu transaksi tunai di kantor; uang diterima, kembalian, titipan deposit, snapshot rincian tagihan (items). Baris payments menunjuk lewat cashier_receipt_id.
+
+Model: `App\Models\CashierReceipt`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `receipt_number` | varchar(30) |  |  | UNI |
+| `customer_id` | bigint(20) unsigned |  |  | MUL |
+| `cashier_user_id` | bigint(20) unsigned |  |  | MUL |
+| `received_at` | datetime |  |  | MUL |
+| `total_paid` | decimal(15,2) |  | `0.00` |  |
+| `deposit_amount` | decimal(15,2) |  | `0.00` |  |
+| `cash_received` | decimal(15,2) |  |  |  |
+| `change_amount` | decimal(15,2) |  | `0.00` |  |
+| `customer_deposit_id` | bigint(20) unsigned | ya |  | MUL |
+| `items` | longtext |  |  |  |
+| `notes` | varchar(255) | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `cashier_user_id` → `users.id` (on delete restrict); `customer_deposit_id` → `customer_deposits.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict)
+
+**Index:** `cashier_receipts_cashier_user_id_received_at_index` (cashier_user_id,received_at); `cashier_receipts_customer_deposit_id_foreign` (customer_deposit_id); `cashier_receipts_customer_id_foreign` (customer_id); UNIQUE `cashier_receipts_receipt_number_unique` (receipt_number); `cashier_receipts_received_at_index` (received_at)
+
 ### opening_balance_batches
 
 Batch impor saldo awal (migrasi piutang dari pembukuan lama): total, total kontrol, ID tagihan/deposit di items, status posted/reverted.
@@ -441,6 +516,7 @@ Model: `App\Models\Payment`
 |---|---|---|---|---|
 | `id` | bigint(20) unsigned |  |  | PRI auto_increment |
 | `billing_id` | bigint(20) unsigned |  |  | MUL |
+| `cashier_receipt_id` | bigint(20) unsigned | ya |  | MUL |
 | `amount` | decimal(12,2) |  |  |  |
 | `payment_date` | date |  |  | MUL |
 | `payment_method` | varchar(255) | ya |  | MUL |
@@ -458,9 +534,9 @@ Model: `App\Models\Payment`
 | `created_at` | timestamp | ya |  |  |
 | `updated_at` | timestamp | ya |  |  |
 
-**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `created_by` → `users.id` (on delete set null); `verified_by` → `users.id` (on delete set null)
+**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `cashier_receipt_id` → `cashier_receipts.id` (on delete set null); `created_by` → `users.id` (on delete set null); `verified_by` → `users.id` (on delete set null)
 
-**Index:** `payments_bank_filter_idx` (payment_method,sender_bank,payment_date); `payments_billing_id_foreign` (billing_id); `payments_created_by_foreign` (created_by); `payments_payment_date_index` (payment_date); `payments_verified_at_index` (verified_at); `payments_verified_by_foreign` (verified_by)
+**Index:** `payments_bank_filter_idx` (payment_method,sender_bank,payment_date); `payments_billing_id_foreign` (billing_id); `payments_cashier_receipt_id_foreign` (cashier_receipt_id); `payments_created_by_foreign` (created_by); `payments_payment_date_index` (payment_date); `payments_verified_at_index` (verified_at); `payments_verified_by_foreign` (verified_by)
 
 ### online_payments
 
@@ -1122,6 +1198,40 @@ Model: `App\Models\NotificationLog`
 **Foreign key:** `billing_id` → `billings.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete set null); `payment_id` → `payments.id` (on delete set null)
 
 **Index:** `notification_logs_billing_id_foreign` (billing_id); `notification_logs_channel_type_index` (channel,type); `notification_logs_created_by_foreign` (created_by); `notification_logs_customer_id_foreign` (customer_id); UNIQUE `notification_logs_dedupe_key_unique` (dedupe_key); `notification_logs_payment_id_foreign` (payment_id); `notification_logs_status_created_at_index` (status,created_at)
+
+### user_notifications
+
+Notification Center: notifikasi in-app per user (kategori approval/comment/mention/activity/system, status baca & arsip, status approval disinkronkan dari objek sumber). Lihat NOTIFICATION_CENTER.md.
+
+Model: `App\Models\UserNotification`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `user_id` | bigint(20) unsigned |  |  | MUL |
+| `category` | varchar(20) |  |  |  |
+| `type` | varchar(60) |  |  |  |
+| `module` | varchar(30) |  |  |  |
+| `priority` | varchar(10) |  | `normal` |  |
+| `title` | varchar(160) |  |  |  |
+| `body` | text | ya |  |  |
+| `reference` | varchar(80) | ya |  | MUL |
+| `url` | varchar(500) | ya |  |  |
+| `subject_type` | varchar(255) | ya |  | MUL |
+| `subject_id` | bigint(20) unsigned | ya |  |  |
+| `approval_status` | varchar(20) | ya |  |  |
+| `action_permission` | varchar(60) | ya |  |  |
+| `actor_id` | bigint(20) unsigned | ya |  | MUL |
+| `actor_name` | varchar(120) | ya |  |  |
+| `dedupe_key` | varchar(150) | ya |  |  |
+| `read_at` | timestamp | ya |  |  |
+| `archived_at` | timestamp | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `actor_id` → `users.id` (on delete set null); `user_id` → `users.id` (on delete cascade)
+
+**Index:** `user_notifications_actor_id_foreign` (actor_id); `user_notifications_reference_index` (reference); `user_notifications_subject_type_subject_id_index` (subject_type,subject_id); `user_notifications_user_id_archived_at_read_at_index` (user_id,archived_at,read_at); `user_notifications_user_id_category_created_at_index` (user_id,category,created_at); `user_notifications_user_id_created_at_index` (user_id,created_at); UNIQUE `user_notifications_user_id_dedupe_key_unique` (user_id,dedupe_key)
 
 ### configurations
 

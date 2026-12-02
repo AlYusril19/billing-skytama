@@ -2,6 +2,8 @@
 
 namespace App\Services\Collection;
 
+use App\Events\NotificationCenter\ApprovalDecided;
+use App\Events\NotificationCenter\ApprovalRequested;
 use App\Models\Billing;
 use App\Models\CollectionAssignment;
 use App\Models\CollectionReceipt;
@@ -112,7 +114,7 @@ class FieldService
                         break;
                     }
                     $take = min($left, $open);
-                    CollectionReceipt::create(PaymentService::bankFields($data) + [
+                    $receipt = CollectionReceipt::create(PaymentService::bankFields($data) + [
                         'assignment_id' => $assignment->id,
                         'visit_id' => $visit->id,
                         'billing_id' => $billingId,
@@ -125,6 +127,8 @@ class FieldService
                         'proof_path' => $path,
                         'status' => CollectionReceipt::STATUS_PENDING,
                     ]);
+                    // Notification Center: dikirim setelah commit (dibuang bila transaksi gagal).
+                    ApprovalRequested::dispatch('collection_receipt', $receipt->id, $user->id);
                     $left = round($left - $take, 2);
                 }
 
@@ -225,7 +229,7 @@ class FieldService
                         .number_format(max(0, $available), 0, ',', '.').').']);
                 }
 
-                return CollectionReceipt::create(PaymentService::bankFields($data) + [
+                $receipt = CollectionReceipt::create(PaymentService::bankFields($data) + [
                     'assignment_id' => $assignment->id,
                     'billing_id' => $billing->id,
                     'collector_user_id' => $user->id,
@@ -237,6 +241,9 @@ class FieldService
                     'proof_path' => $path,
                     'status' => CollectionReceipt::STATUS_PENDING,
                 ]);
+                ApprovalRequested::dispatch('collection_receipt', $receipt->id, $user->id);
+
+                return $receipt;
             });
         } catch (\Throwable $e) {
             $path && Storage::disk(self::PROOF_DISK)->delete($path);
@@ -281,6 +288,7 @@ class FieldService
                 'review_note' => $note,
                 'payment_id' => $payment->id,
             ]);
+            ApprovalDecided::dispatch('collection_receipt', $locked->id, 'approved', $actor->id, $note);
 
             return $locked;
         });
@@ -299,6 +307,7 @@ class FieldService
                 'reviewed_at' => now(),
                 'review_note' => $note,
             ]);
+            ApprovalDecided::dispatch('collection_receipt', $locked->id, 'rejected', $actor->id, $note);
 
             return $locked;
         });

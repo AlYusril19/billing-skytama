@@ -270,9 +270,12 @@
       try {
         const res = await fetch(this.url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin', cache: 'no-store' });
         if (!res.ok || res.redirected) return;
-        const { items } = await res.json();
+        const data = await res.json();
+        const items = data.items;
         this.render(items || {});
         this.notify(items || {});
+        // Lonceng Notification Center (assets/js/notifications.js) memakai data yang sama.
+        document.dispatchEvent(new CustomEvent('sky:live-summary', { detail: data }));
       } catch (e) { /* jaringan putus: coba lagi di putaran berikutnya */ }
     },
 

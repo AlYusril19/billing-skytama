@@ -2,6 +2,8 @@
 
 namespace App\Services\Portal;
 
+use App\Events\NotificationCenter\ApprovalDecided;
+use App\Events\NotificationCenter\ApprovalRequested;
 use App\Models\CustomerAccount;
 use App\Models\CustomerChangeRequest;
 use App\Models\User;
@@ -76,6 +78,7 @@ class ChangeRequestService
 
             $this->audit->record('portal.change_requested', 'portal', $request, $request->old_values, $new, $customer->customer_code);
             DB::afterCommit(fn () => rescue(fn () => $this->notifier->changeRequested($request->load('customer')), report: false));
+            ApprovalRequested::dispatch('portal_change', $request->id, null);
 
             return $request;
         });
@@ -89,6 +92,7 @@ class ChangeRequestService
 
         $request->update(['status' => CustomerChangeRequest::STATUS_CANCELLED]);
         $this->audit->record('portal.change_cancelled', 'portal', $request, null, null, $account->customer?->customer_code);
+        ApprovalDecided::dispatch('portal_change', $request->id, 'cancelled', null);
     }
 
     /** Setujui: data customer diperbarui (tercatat juga di audit customer). */
@@ -116,6 +120,7 @@ class ChangeRequestService
             ]);
 
             $this->audit->record('portal.change_approved', 'portal', $locked, $locked->old_values, $locked->new_values, $customer->customer_code);
+            ApprovalDecided::dispatch('portal_change', $locked->id, 'approved', $admin->id, $note);
             $request->setRawAttributes($locked->getAttributes(), true);
         });
 
@@ -139,6 +144,7 @@ class ChangeRequestService
         }
 
         $this->audit->record('portal.change_rejected', 'portal', $request, null, null, $request->customer?->customer_code, ['note' => $note]);
+        ApprovalDecided::dispatch('portal_change', $request->id, 'rejected', $admin->id, $note);
         rescue(fn () => $this->notifier->changeReviewed($request->fresh(['account.customer'])), report: false);
     }
 }

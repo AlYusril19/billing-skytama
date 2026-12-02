@@ -50,9 +50,10 @@ class PaymentController extends Controller
         );
 
         if (! $allowExcess) {
-            $this->paymentService->record($billing, $validated, $request->user()?->id);
+            $payment = $this->paymentService->record($billing, $validated, $request->user()?->id);
 
-            return redirect()->route('billings.show', $billing)->with('success', 'Pembayaran berhasil dicatat.');
+            return redirect()->route('billings.show', $billing)->with('success', 'Pembayaran berhasil dicatat.')
+                ->with('receipt_payment_id', $payment->id);
         }
 
         $result = $this->paymentService->recordWithExcess($billing, $validated, $request->user()?->id, (bool) $request->user()?->can('deposits.create'));
@@ -65,6 +66,7 @@ class PaymentController extends Controller
 
         return redirect()
             ->route('billings.show', $billing)
+            ->with('receipt_payment_id', $result['payment']->id)
             ->with('success', $parts
                 ? 'Pembayaran dicatat. Kelebihan dipakai untuk: '.implode(', ', $parts).'.'
                 : 'Pembayaran berhasil dicatat.');

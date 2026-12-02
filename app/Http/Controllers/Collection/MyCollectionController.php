@@ -2,18 +2,18 @@
 
 namespace App\Http\Controllers\Collection;
 
+use App\Http\Controllers\Concerns\HandlesReceiptPrinting;
 use App\Http\Controllers\Controller;
-use App\Models\AuditLog;
 use App\Models\BillingPeriod;
 use App\Models\CollectionAssignment;
 use App\Models\CollectionReceipt;
 use App\Models\CollectionVisit;
 use App\Models\Collector;
-use App\Services\Audit\AuditLogger;
 use App\Services\Collection\CollectionPerformanceService;
 use App\Services\Collection\FieldService;
 use App\Services\Payment\PaymentService;
 use App\Services\PublicCatalog\PublicCatalogService;
+use App\Services\Receipts\ReceiptPrintGuard;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +26,8 @@ use Illuminate\View\View;
  */
 class MyCollectionController extends Controller
 {
+    use HandlesReceiptPrinting;
+
     use ResolvesPeriod;
 
     public function __construct(
@@ -104,7 +106,7 @@ class MyCollectionController extends Controller
         }
 
         if ($visit->receipt_number) {
-            return redirect()->route('collection.kwitansi', $visit)
+            return redirect()->route('collection.kwitansi', ['visit' => $visit, 'cetak' => 1])
                 ->with('success', $visit->status === 'collected' ? 'Lunas — setoran dicatat, menunggu pengesahan kantor.' : 'Bayar sebagian — setoran dicatat, menunggu pengesahan kantor.');
         }
 
@@ -150,31 +152,28 @@ class MyCollectionController extends Controller
     }
 
     /** Kwitansi untuk dicetak / diperlihatkan ke pelanggan (diterima oleh petugas). */
-    public function kwitansi(Request $request, CollectionVisit $visit): View
+    public function kwitansi(Request $request, CollectionVisit $visit)
     {
         $user = $request->user();
-        abort_unless($visit->collector_user_id === $user->id || $user->canAny(['collection.view', 'collection.approve-payment']), 403);
+        abort_unless(app(ReceiptPrintGuard::class)->canView($visit, $user), 403);
         abort_if($visit->receipt_number === null, 404);
 
         $visit->load('receipts.billing', 'collector:id,name', 'assignment.customer', 'assignment.period');
 
-        // Cetak ulang (mis. printer gagal): ditandai di kwitansi & dicatat di audit trail.
-        $reprint = null;
-        if ($request->boolean('ulang')) {
-            app(AuditLogger::class)->record('collection.kwitansi_reprinted', 'collection', $visit, null,
-                ['receipt_number' => $visit->receipt_number], 'Cetak ulang kwitansi '.$visit->receipt_number);
-            $reprint = [
-                'count' => AuditLog::where('event', 'collection.kwitansi_reprinted')
-                    ->where('auditable_type', CollectionVisit::class)->where('auditable_id', $visit->id)->count(),
-                'at' => now(),
-                'by' => $user->name,
-            ];
+        // Cetak asli bebas; cetak ulang maks. 3x di hari transaksi, selebihnya persetujuan admin.
+        $backUrl = $visit->collector_user_id === $user->id ? route('collection.my.history') : route('collection.receipts.index');
+        $state = $this->receiptPrintState($request, $visit, $backUrl);
+        if ($state['blocked']) {
+            return $state['blocked'];
         }
 
         return view('collection.my.kwitansi', [
             'visit' => $visit,
             'company' => app(PublicCatalogService::class)->company(),
-            'reprint' => $reprint,
+            'reprint' => $state['reprint'],
+            'printMode' => $state['print'],
+            'remaining' => $state['remaining'],
+            'backUrl' => $backUrl,
         ]);
     }
 

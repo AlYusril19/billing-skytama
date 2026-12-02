@@ -22,6 +22,8 @@ class UserGuides
             'file' => '01-mulai.md', 'can' => null],
         'kasir' => ['title' => 'Kasir & layanan pelanggan', 'audience' => 'Operator / kasir: pelanggan, layanan, terima pembayaran', 'icon' => 'bx-money',
             'file' => '02-kasir.md', 'can' => ['payments.create', 'customers.create']],
+        'loket' => ['title' => 'Kasir loket (tunai)', 'audience' => 'Kasir: terima pembayaran tunai, cetak kwitansi 58mm, laporan kas harian', 'icon' => 'bx-store-alt',
+            'file' => '11-loket-kasir.md', 'can' => ['cashier.operate', 'cashier.report']],
         'admin' => ['title' => 'Admin penagihan', 'audience' => 'Admin: generate tagihan, suspend, kompensasi, deposit, laporan', 'icon' => 'bx-receipt',
             'file' => '03-admin.md', 'can' => ['billing-periods.manage', 'billings.suspension', 'compensations.approve']],
         'keuangan' => ['title' => 'Keuangan: verifikasi & rekonsiliasi', 'audience' => 'Finance: cocokkan pembayaran dengan mutasi bank', 'icon' => 'bx-check-shield',
@@ -36,6 +38,8 @@ class UserGuides
             'file' => '08-website.md', 'can' => ['landing.view']],
         'superadmin' => ['title' => 'Superadmin: akses & pengaturan', 'audience' => 'Mengatur role, akses user, konfigurasi, audit, migrasi saldo awal', 'icon' => 'bx-shield-quarter',
             'file' => '09-superadmin.md', 'can' => ['access.roles', 'access.users']],
+        'notifikasi' => ['title' => 'Notifikasi & approval', 'audience' => 'Semua pengguna: lonceng, Pusat Notifikasi, approval yang menunggu', 'icon' => 'bx-bell',
+            'file' => '12-notifikasi.md', 'can' => null],
         'masalah' => ['title' => 'Kalau ada kendala', 'audience' => 'Semua pengguna: pertanyaan yang sering muncul', 'icon' => 'bx-help-circle',
             'file' => '10-kendala.md', 'can' => null],
     ];

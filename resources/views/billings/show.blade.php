@@ -36,6 +36,15 @@
     </x-slot:actions>
 </x-page-header>
 
+@if(session('receipt_payment_id'))
+    <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+        <span><i class="bx bx-receipt me-1" aria-hidden="true"></i>Pembayaran tercatat. Cetak kwitansinya untuk pelanggan?</span>
+        <a href="{{ route('payments.receipt', [session('receipt_payment_id'), 'cetak' => 1]) }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">
+            <i class="bx bx-printer me-1" aria-hidden="true"></i>Cetak Kwitansi 58mm<span class="visually-hidden"> (tab baru)</span>
+        </a>
+    </div>
+@endif
+
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
         <div class="card h-100"><div class="card-body">
@@ -256,6 +265,9 @@
                                             <span class="badge bg-label-warning">Belum</span>
                                         @endif
                                         <span class="d-block mt-1">
+                                            @unless($payment->isFromDeposit())
+                                                <a href="{{ route('payments.receipt', $payment) }}" target="_blank" rel="noopener" class="btn btn-sm btn-icon btn-outline-secondary" title="Cetak kwitansi 58mm" aria-label="Cetak kwitansi pembayaran (tab baru)"><i class="bx bx-printer" aria-hidden="true"></i></a>
+                                            @endunless
                                             @can('payments.verify')
                                                 @unless($payment->isVerified())
                                                     <form action="{{ route('payments.verify', $payment) }}" method="POST" class="d-inline">@csrf

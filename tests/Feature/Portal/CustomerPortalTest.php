@@ -298,7 +298,11 @@ class CustomerPortalTest extends PortalTestCase
 
         $change = CustomerChangeRequest::sole();
         $this->app['auth']->forgetGuards();
+        // Notification Center: tugas approval untuk pemegang portal.manage, status ikut keputusan.
+        $task = \App\Models\UserNotification::where('subject_type', $change->getMorphClass())->where('user_id', $this->admin->id)->sole();
+        $this->assertSame('pending', $task->approval_status);
         $this->actingAs($this->admin)->post(route('portal-admin.changes.approve', $change))->assertSessionHas('success');
+        $this->assertSame('approved', $task->fresh()->approval_status);
 
         $this->assertSame('081299999999', $customer->fresh()->phone);
         $this->assertSame('Jl. Baru 1', $customer->fresh()->address);
