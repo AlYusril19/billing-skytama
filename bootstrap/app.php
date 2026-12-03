@@ -8,9 +8,13 @@ use App\Http\Middleware\EnsurePortalCustomer;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\LogoutIdleSession;
 use App\Http\Middleware\RequirePermission;
+use App\Http\Middleware\TrackPresence;
+use App\Support\ExpiredFormRedirect;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -25,10 +29,12 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Logout otomatis saat tidak aktif (SESSION_IDLE_TIMEOUT menit), lalu
-        // session web hanya sah selama akun Gudang aktif (Phase 10).
+        // session web hanya sah selama akun Gudang aktif (Phase 10). TrackPresence mencatat
+        // "terakhir terlihat" untuk status online di chat.
         $middleware->web(append: [
             LogoutIdleSession::class,
             EnsureGudangSessionValid::class,
+            TrackPresence::class,
         ]);
 
         $middleware->alias([
@@ -41,5 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // "Page Expired" (419) pada kiriman formulir → redirect ke login / halaman formulir,
+        // supaya Refresh tidak mengirim ulang token lama dan terjebak 419 berulang.
+        $exceptions->render(fn (HttpException $e, Request $request) => ExpiredFormRedirect::render($e, $request));
     })->create();

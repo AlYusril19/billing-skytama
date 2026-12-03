@@ -15,6 +15,28 @@
     set(key, value) { try { window.sessionStorage.setItem(key, value); } catch (e) { /* abaikan */ } },
   };
 
+  // Ikon Pesan (chat privat) di header: badge + toast pesan baru. Di halaman percakapan
+  // yang sedang dibuka, chat.js sudah menampilkan pesannya — toast tidak perlu.
+  const Chat = {
+    update(chat) {
+      const link = document.querySelector('[data-chat-link]');
+      if (!link) return;
+      const badge = link.querySelector('[data-chat-count]');
+      const count = chat.unread || 0;
+      badge.textContent = count > 99 ? '99+' : String(count);
+      badge.hidden = count === 0;
+      link.setAttribute('aria-label', count ? `Pesan, ${count} belum dibaca` : 'Pesan');
+      const seen = parseInt(storage.get('chat-latest') || '0', 10);
+      if (chat.latest_id && chat.latest_id > seen) {
+        const onThread = document.querySelector('[data-chat]') && chat.url && window.location.pathname === new URL(chat.url, window.location.href).pathname;
+        if (seen > 0 && !onThread && window.SkyToast) {
+          window.SkyToast.show(`Pesan baru dari ${chat.latest_from || 'rekan'}.`, { type: 'info', href: chat.url, linkText: 'Buka', timeout: 8000 });
+        }
+        storage.set('chat-latest', String(chat.latest_id));
+      }
+    },
+  };
+
   const Bell = {
     init() {
       this.root = document.querySelector('[data-inbox-bell]');
@@ -28,6 +50,7 @@
       document.addEventListener('sky:live-summary', (e) => {
         this.lastEvent = Date.now();
         if (e.detail && e.detail.inbox) this.update(e.detail.inbox);
+        if (e.detail && e.detail.chat) Chat.update(e.detail.chat);
       });
 
       // Fallback: polling sendiri bila live.js tidak mengirim ringkasan dalam 75 detik.
@@ -81,6 +104,7 @@
         if (!res.ok || res.redirected) return;
         const data = await res.json();
         if (data.inbox) this.update(data.inbox);
+        if (data.chat) Chat.update(data.chat);
       } catch (e) { /* coba lagi nanti */ }
     },
 

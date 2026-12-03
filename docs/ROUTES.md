@@ -348,6 +348,10 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/kasir/kwitansi/{receipt}` | cashier.receipt | cashier.operate / cashier.report / payments.view / billings.view |  | Cashier@receipt |
 | GET | `/kasir/laporan` | cashier.report | cashier.operate / cashier.report |  | Cashier@report |
 | GET | `/kasir/pelanggan` | cashier.customers | cashier.operate | 120,1 | Cashier@customers |
+| DELETE | `/komentar/hapus/{comment}` | comments.destroy | _login + role Billing_ | action | Comment@destroy |
+| GET | `/komentar/{type}/{id}` | comments.show | _login + role Billing_ |  | Comment@show |
+| POST | `/komentar/{type}/{id}` | comments.store | _login + role Billing_ | action | Comment@store |
+| GET | `/komentar/{type}/{id}/pengguna` | comments.mentionable | _login + role Billing_ | 120,1 | Comment@mentionable |
 | GET | `/kwitansi/cetak-ulang` | receipts.reprint-requests.index | receipts.reprint |  | ReceiptReprint@index |
 | POST | `/kwitansi/cetak-ulang/minta` | receipts.reprint-requests.store | _login + role Billing_ | action | ReceiptReprint@store |
 | POST | `/kwitansi/cetak-ulang/{reprintRequest}/setujui` | receipts.reprint-requests.approve | receipts.reprint |  | ReceiptReprint@approve |
@@ -362,6 +366,14 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/panduan` | guide.index | _login + role Billing_ |  | UserGuide@index |
 | GET | `/panduan/{guide}` | guide.show | _login + role Billing_ |  | UserGuide@show |
 | GET | `/payments/{payment}/kwitansi` | payments.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@show |
+| GET | `/pesan` | chat.index | _login + role Billing_ |  | Chat@index |
+| GET | `/pesan/cari-pengguna` | chat.users | _login + role Billing_ | 120,1 | Chat@users |
+| POST | `/pesan/mulai/{user}` | chat.start | _login + role Billing_ | action | Chat@start |
+| GET | `/pesan/{conversation}` | chat.show | _login + role Billing_ |  | Chat@show |
+| POST | `/pesan/{conversation}` | chat.send | _login + role Billing_ | 60,1 | Chat@send |
+| GET | `/pesan/{conversation}/baru` | chat.poll | _login + role Billing_ | 240,1 | Chat@poll |
+| GET | `/pesan/{conversation}/gambar/{message}` | chat.image | _login + role Billing_ |  | Chat@image |
+| GET | `/pesan/{conversation}/suara/{message}` | chat.voice | _login + role Billing_ |  | Chat@voice |
 | GET | `/pusat-notifikasi` | inbox.index | _login + role Billing_ |  | NotificationCenter@index |
 | POST | `/pusat-notifikasi/baca-semua` | inbox.read-all | _login + role Billing_ | action | NotificationCenter@readAll |
 | GET | `/pusat-notifikasi/lonceng` | inbox.dropdown | _login + role Billing_ | 120,1 | NotificationCenter@dropdown |

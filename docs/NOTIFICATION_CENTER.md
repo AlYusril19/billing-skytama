@@ -76,8 +76,8 @@ Index: `(user_id, dedupe_key)` unik, `(user_id, archived_at, read_at)`, `(user_i
 | `approval` | Approval | 7 proses persetujuan existing (bagian 5) |
 | `activity` | Aktivitas | Kabar keputusan approval ke pengaju |
 | `system` | Aktivitas | Tindakan jaringan gagal |
-| `comment` | Diskusi | **Belum ada sumber** (struktur siap) |
-| `mention` | Mention | **Belum ada sumber** (struktur siap) |
+| `comment` | Diskusi | Komentar baru pada objek yang pernah Anda komentari / Anda miliki (bagian 13) |
+| `mention` | Mention | Anda disebut `@nama` di komentar (bagian 13) |
 
 Tab **Semua** = semua yang belum diarsipkan; **Riwayat** = yang diarsipkan. Angka di tab = belum dibaca (Riwayat = jumlah arsip).
 
@@ -190,8 +190,94 @@ Tidak diuji otomatis: perilaku JavaScript lonceng di browser (diperiksa manual d
 
 ## 12. Belum diimplementasikan (tahap berikutnya)
 
-- Sumber **comment** dan **mention** (butuh modul diskusi/komentar; struktur kategori, tab, dan `ActivityOccurred` sudah siap).
-- Approval engine lintas modul dan Live Chat (di luar lingkup tahap ini).
+- Approval engine lintas modul.
+- Komentar pada objek lain (customer, layanan, tindakan jaringan, kompensasi): cukup tambah entri di `CommentSubjects::TYPES`.
+- Gambar di komentar, lampiran non-gambar di chat, edit komentar, chat grup, WebSocket untuk chat, pembersihan otomatis gambar chat lama.
 - Notifikasi untuk proses yang belum punya alur persetujuan: refund saldo/layanan, ubah paket terjadwal, saldo awal, router offline, pembayaran online sukses/gagal, penugasan kolektif baru.
 - Pengaturan preferensi notifikasi per user, pembersihan otomatis notifikasi lama, broadcast WebSocket (Reverb).
 - Endpoint API v1 untuk frontend terpisah (saat ini hanya web session).
+
+## 13. Diskusi (komentar + @mention)
+
+Komentar kontekstual untuk evaluasi terarah. Polymorphic: tabel `comments` (`commentable_type/id`, `user_id`, `body`, soft delete) + `comment_mentions` (komentar ↔ user yang disebut).
+
+| Kunci URL | Objek | Boleh lihat & komentar bila punya salah satu | Pemilik (selalu boleh) | Tempat panel/tombol |
+|---|---|---|---|---|
+| `tagihan` | `Billing` | `billings.view` | petugas kolektif yang sedang ditugasi tagihan itu | panel di detail tagihan |
+| `pembayaran` | `Payment` | `payments.view`, `billings.view`, `cashier.report` | pencatat pembayaran + petugas setoran asalnya | ikon diskusi di baris pembayaran (detail tagihan, laporan pembayaran) |
+| `setoran` | `CollectionReceipt` | `collection.view`, `collection.approve-payment` | petugas penyetor | ikon di daftar setoran, tautan di tugas petugas |
+| `penugasan` | `CollectionAssignment` | `collection.view` | petugas yang ditugasi | panel di detail penugasan & halaman tugas petugas |
+| `kunjungan` | `CollectionVisit` | `collection.view`, `collection.approve-payment` | petugas yang berkunjung | tautan di riwayat kunjungan |
+
+Aturan (semua di `App\Services\Discussion\CommentSubjects` + `CommentService`):
+
+- **Anti-IDOR**: setiap route `komentar/{tipe}/{id}` memanggil `canView()` (user aktif, punya akses Billing, permission di tabel atau pemilik). Gagal → 403; tipe tak dikenal → 404. Hapus komentar milik objek yang tak boleh dilihat → 404.
+- **Mention** hanya untuk user yang berhak melihat objek (`viewerIds()`); autocomplete `GET komentar/{tipe}/{id}/pengguna?q=` hanya mengembalikan mereka. Mention ke user tanpa akses → error validasi `body`, komentar tidak disimpan.
+- **Penerima notifikasi** (lewat `ActivityOccurred`, setelah commit, `dedupe_key = comment:{id}`): yang di-mention → kategori `mention`; pengomentar sebelumnya + pemilik objek → kategori `comment`; penulis tidak pernah menerima; semua penerima disaring ulang dengan `viewerIds()`. Tautan notifikasi = `komentar/{tipe}/{id}#komentar-{id}`.
+- Hanya **penulis** yang bisa menghapus (soft delete, tampil "Komentar dihapus oleh penulisnya"). Tidak ada edit.
+- Isi di-escape; `@Nama` hanya disorot (`Comment::renderedBody()`). Audit: `comment.created`, `comment.deleted`.
+- Komponen: `<x-comments :subject="$model" />` (panel) dan `<x-comment-link :subject="$model" />` (ikon ke halaman diskusi). JS: `public/assets/js/comments.js`.
+
+## 14. Pesan (chat privat 1-on-1)
+
+- Tabel `chat_conversations` (pasangan unik `user_one_id < user_two_id`, `last_message_at`) dan `chat_messages` (`sender_id`, `body`, `read_at`).
+- **Privat penuh**: semua query lewat `ChatConversation::forUser()`; selain dua peserta (termasuk superadmin) → 404. Isi chat **tidak** dicatat di audit log dan tidak ada menu admin untuk membacanya (keputusan default, lihat DECISIONS).
+- Lawan bicara: user aktif yang punya akses Billing (`ChatService::canChatWith`), bukan diri sendiri.
+- Realtime = polling: `chat.js` memanggil `GET pesan/{id}/baru?after={id}` tiap 4 detik saat tab terlihat (30 detik saat tersembunyi, backoff saat gagal). Respons berisi pesan baru + `read_up_to` (tanda ✓✓ dibaca). Membuka/polling menandai pesan masuk dibaca.
+- Badge ikon **Pesan** di header berasal dari `GET /live/summary` → `chat: {unread, latest_id, latest_from, url}` (tiap ±60 detik); `notifications.js` menampilkan toast "Pesan baru dari …" kecuali sedang membuka percakapan itu.
+- Pesan chat **tidak** masuk Notification Center (agar kotak masuk tidak banjir); cukup badge + toast.
+- **Gambar** (satu per pesan, boleh tanpa teks; tombol gambar, atau tempel dari clipboard):
+  - Tidak ada ukuran minimal. Hasil akhir yang disimpan **selalu ≤ 250 KB** (`ChatImageCompressor::MAX_BYTES`).
+  - Browser (`chat.js`) mengompres dulu sebelum unggah: WebP (JPEG bila browser tidak mendukung), sisi terpanjang ≤ 1600 px, kualitas 0,78 → 0,40 bertahap, lalu dimensi diperkecil 20% per putaran sampai ≤ 250 KB. File asli tidak ikut terkirim.
+  - Server (`App\Services\Chat\ChatImageCompressor`, GD) **selalu** meng-encode ulang dengan aturan yang sama: menjamin batas walau JS dilewati, membuang EXIF (termasuk lokasi GPS foto HP) setelah memutar sesuai orientasinya, dan menolak file yang bukan gambar. Masukan mentah maks. 20 MB / 50 megapiksel (`ChatMessage::MAX_UPLOAD_KB`, `MAX_SOURCE_PIXELS`); format JPG, PNG, WebP, GIF (frame pertama), BMP. HEIC hanya lewat browser yang bisa membacanya (iPhone biasanya mengirim JPEG).
+  - Disimpan di disk privat `local` (`storage/app/private/chat-images/Y/m/…`, nama acak) **terenkripsi**, kolom `image_path`, `image_size`, `image_width`, `image_height`. Diunduh lewat `GET pesan/{id}/gambar/{pesan}` yang mengecek peserta (selain dua peserta → 404).
+
+### 14c. Balas, data yang dibahas, pesan suara
+
+**Balas (reply).** Tombol balas di samping setiap bubble. Kolom `chat_messages.reply_to_id` (hanya pesan di percakapan yang sama, selain itu 422). Balasan menampilkan kutipan (pengirim + cuplikan, atau "Foto" / "Pesan suara"); klik kutipan → lompat ke pesan asli dan disorot.
+
+**Pembahasan terarah (data tertaut).** Kolom `ref_type` + `ref_id` memakai kunci `CommentSubjects::TYPES` (tagihan, pembayaran, setoran, penugasan, kunjungan).
+- Masuk dari tombol **Bahas via chat** di panel Diskusi (detail tagihan, penugasan, tugas petugas, dan halaman diskusi setiap objek) → `pesan?ref=tagihan:12` → pilih rekan → `pesan/{id}?ref=…`. Composer menampilkan chip "Membahas …"; data menempel di **pesan berikutnya** saja, lalu chip hilang.
+- Pengirim wajib berhak melihat data itu (`CommentSubjects::canView`), selain itu 422. `?ref` ke data yang tidak boleh dilihat diabaikan.
+- Kartu di bubble: judul + 4 baris ringkasan + tautan **Buka data** & **Diskusi**. Penerima yang **tidak** berhak hanya melihat jenisnya ("Tagihan (tidak bisa Anda buka)"), tanpa nomor, pelanggan, atau nominal.
+- Balasan atas pesan bertaut membawa label topiknya di kutipan (`reply.ref_label`), sehingga rangkaian evaluasi tetap jelas.
+
+**Pesan suara (VN).**
+- Direkam di browser (`MediaRecorder`): mono, echo/noise suppression, **Opus 16 kbps** di WebM/Ogg (Chrome, Edge, Firefox, Android) ≈ 105–120 KB per menit (diukur: 14 kbps). Safari/iPhone memakai AAC (MP4) bitrate rendah. Maks. 5 menit; mikrofon dilepas setelah selesai.
+- Server tidak punya ffmpeg, jadi tidak mengubah audio; `ChatVoiceNote` **memeriksa**: magic bytes (WebM `1A45DFA3`, Ogg `OggS`, MP4 `ftyp`), durasi 1–300 detik, ukuran ≤ 1,5 MB, dan rata-rata bitrate ≤ 40 kbps (Opus) / 72 kbps (AAC) + 24 KB header. Rekaman "bengkak" ditolak.
+- Disimpan terenkripsi (`ChatFileCipher`) di `chat-voice/Y/m/…`, kolom `voice_path`, `voice_mime`, `voice_size`, `voice_duration`. Diputar lewat `GET pesan/{id}/suara/{pesan}` (hanya peserta, no-store).
+- Pemutar sendiri (putar/jeda, progres, 1x/1,5x/2x) memakai durasi dari server karena file WebM rekaman browser tidak menyimpan durasi. Satu pesan suara diputar pada satu waktu.
+- Rekam suara butuh **HTTPS** (atau localhost) dan izin mikrofon.
+
+### 14a. Keamanan chat
+
+| Lapisan | Perlindungan |
+|---|---|
+| Akses | Semua query lewat `ChatConversation::forUser()`; selain dua peserta (termasuk admin/superadmin) → 404, tidak membocorkan keberadaan percakapan. User nonaktif / tanpa akses Billing → 403 (`ChatService::canUse`). |
+| Isi pesan di DB | Cast `encrypted` (AES-256-CBC + MAC, `APP_KEY`). Dump/backup DB, phpMyAdmin, atau admin server tidak bisa membaca isi chat langsung. |
+| File gambar | `ChatFileCipher`: AES-256-GCM biner (kunci HKDF dari `APP_KEY`), format `SKC1|iv|tag|ciphertext`, overhead 32 byte, sehingga file di disk tetap ≤ 250 KB. Gambar dikompres ke 250 KB − 32 byte. |
+| Browser | Middleware `PrivateNoStore` di semua route `pesan/*`: `Cache-Control: no-store`, `Pragma: no-cache`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, `nosniff`. Tombol Back setelah logout di komputer bersama tidak menampilkan chat dari cache. |
+| XSS | Isi selalu di-escape (Blade) / `textContent` (JS). |
+| Audit & log | Isi chat tidak pernah ditulis ke `audit_logs`, notifikasi, atau toast (toast hanya nama pengirim). |
+
+**Rotasi `APP_KEY`**: isi chat & gambar lama hanya terbaca bila kunci lama dimasukkan ke `APP_PREVIOUS_KEYS` (dipakai cast `encrypted` dan `ChatFileCipher`). Kehilangan `APP_KEY` = chat lama tidak bisa dibuka lagi; ikutkan `.env` (secara aman) dalam backup.
+
+### 14b. Status online
+
+- Kolom `users.last_seen_at`, diperbarui middleware `TrackPresence` (grup web) pada setiap request login, paling sering 1x/menit per session, lewat query langsung (tanpa event model). Polling `/live/summary` (±60 detik) menjaga status selama aplikasi terbuka.
+- `App\Support\Presence`: **Online** bila terlihat ≤ 3 menit terakhir; selain itu "Aktif 5 menit lalu", "Aktif 2 jam lalu", "Aktif kemarin 14:20", atau tanggal; "Belum pernah aktif" bila kosong.
+- Tampil di kepala percakapan (titik hijau pada avatar + label) dan titik hijau di daftar percakapan. Polling chat (`pesan/{id}/baru`) mengirim `presence: {online, label}` tiap 4 detik sehingga label berubah tanpa refresh.
+
+| Route | Fungsi |
+|---|---|
+| `GET pesan` | daftar percakapan |
+| `GET pesan/cari-pengguna?q=` | cari user untuk mulai chat (JSON) |
+| `POST pesan/mulai/{user}` | buka / buat percakapan |
+| `GET pesan/{id}` | percakapan (menandai dibaca) |
+| `GET pesan/{id}/baru?after=` | polling (throttle 240/menit) |
+| `POST pesan/{id}` | kirim teks (maks 2000 karakter), `image` atau `voice` + `voice_duration`, opsional `reply_to`, `ref_type` + `ref_id` (throttle 60/menit) |
+| `GET pesan/{id}/gambar/{pesan}` | gambar chat, hanya peserta |
+| `GET pesan/{id}/suara/{pesan}` | pesan suara, hanya peserta |
+| `GET pesan?ref=tagihan:12` | pilih rekan untuk membahas data (dari tombol "Bahas via chat") |
+
+Tes: `tests/Feature/DiscussionAndChatTest.php`.

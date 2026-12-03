@@ -4,6 +4,10 @@
 
 | Tanggal | Perintah | Hasil |
 |---|---|---|
+| 3 Des 2026 (setelah balas, bahas data, pesan suara) | `php artisan test` | **511 passed, 3.705 assertions, 0 failed**. Durasi 307 detik. Tampilan balasan, kartu data, pemutar, dan bar balas diperiksa di browser (desktop dan 375 px). Perekam diuji dengan sumber audio sintetis: Opus 16 kbps menghasilkan 14 kbps (±105 KB/menit), header WebM sesuai pemeriksaan server. |
+| 3 Des 2026 (setelah status online & enkripsi chat) | `php artisan test` | **506 passed, 3.652 assertions, 0 failed**. Durasi 167 detik. Status online diperiksa di browser (desktop dan 375 px). Migration enkripsi dijalankan di DB dev: 36 pesan & 3 gambar lama terenkripsi dan tetap terbaca lewat aplikasi. |
+| 3 Des 2026 (setelah gambar di chat) | `php artisan test` | **502 passed, 3.621 assertions, 0 failed**. Durasi 180 detik. Kompresi di browser dicek manual: foto 10,7 MB (noise, kasus terburuk) → 232 KB, foto 8,8 MB → 12 KB; pratinjau di 375 px rapi. |
+| 3 Des 2026 (setelah Diskusi & Pesan) | `php artisan test` | **499 passed, 3.591 assertions, 0 failed**. Durasi 360 detik. Setelah perbaikan kecil tampilan, `DiscussionAndChatTest`, `NotificationCenterTest`, `LiveUiTest`, `PageSmokeTest` dijalankan ulang: **85 passed**. Halaman diskusi & chat diperiksa di browser (desktop dan 375 px). |
 | 30 Nov 2026 (setelah Notification Center) | `php artisan test` | **482 passed, 3.485 assertions, 0 failed**. Durasi 236 detik. Setelah panduan `12-notifikasi.md` didaftarkan, `LiveUiTest`, `NotificationCenterTest`, `PageSmokeTest` dijalankan ulang: **74 passed**. Tampilan lonceng & halaman diperiksa manual di browser (desktop dan 375 px). |
 | 30 Nov 2026 (setelah batas cetak ulang kwitansi & Kesehatan Server) | `php artisan test` | **466 passed, 3.332 assertions, 0 failed**. Durasi 282 detik. Test yang terdampak perubahan terakhir (zona waktu WIB untuk batas cetak, urutan pemeriksaan) dijalankan ulang terpisah: **27 passed**. |
 | 30 Nov 2026 (setelah kasir loket & kwitansi 58mm) | `php artisan test` | **460 passed, 3.266 assertions, 0 failed**. Durasi 222 detik. |
@@ -59,6 +63,7 @@ Jumlah dihitung dari method `test_*`.
 | Halaman | `PageSmokeTest` (±30 halaman admin dibuka tanpa error) | 2 |
 | Tampilan live & panduan | `LiveUiTest`, `Network/LiveNetworkDashboardTest` | 7 + 3 |
 | Notification Center | `NotificationCenterTest` (+ 1 pemeriksaan di `Portal/CustomerPortalTest`) | 16 |
+| Diskusi & Pesan | `DiscussionAndChatTest` | 23 |
 | Bawaan Laravel | `Feature/ExampleTest`, `Unit/ExampleTest` | 1 + 1 |
 
 Totalnya 382 method. Angka 431 di hasil run terakhir lebih besar karena sebagian test memakai *data provider*.

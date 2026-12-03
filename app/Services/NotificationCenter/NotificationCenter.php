@@ -185,6 +185,6 @@ class NotificationCenter
             $path = substr($path, strlen($root));
         }
 
-        return Str::limit($path.(isset($parts['query']) ? '?'.$parts['query'] : ''), 500, '');
+        return Str::limit($path.(isset($parts['query']) ? '?'.$parts['query'] : '').(isset($parts['fragment']) ? '#'.$parts['fragment'] : ''), 500, '');
     }
 }

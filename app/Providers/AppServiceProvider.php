@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\Chat\ChatService;
 use App\Services\Network\RouterOs\RouterOsApiClient;
 use App\Services\Network\RouterOs\RouterOsClient;
 use App\Services\Notification\NotificationService;
+use App\Services\NotificationCenter\ApprovalSources;
 use App\Services\PaymentGateway\DuitkuClient;
 use App\Services\PaymentGateway\PaymentGatewayClient;
 use Carbon\Carbon;
@@ -31,7 +33,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(NotificationService::class);
 
         // Notification Center: daftar sumber approval cukup dibangun sekali per proses.
-        $this->app->singleton(\App\Services\NotificationCenter\ApprovalSources::class);
+        $this->app->singleton(ApprovalSources::class);
+        // Chat: cache ringkasan data tertaut per request (di-reset antar request / job).
+        $this->app->scoped(ChatService::class);
 
         // Phase 11: client RouterOS dipakai bersama dalam satu request / job
         // (scoped = di-reset antar job pada queue worker).

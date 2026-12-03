@@ -221,6 +221,7 @@
                             @unless($payment->isFromDeposit())
                                 <a href="{{ route('payments.receipt', $payment) }}" target="_blank" rel="noopener" class="btn btn-sm btn-icon btn-outline-secondary" title="Cetak kwitansi 58mm" aria-label="Cetak kwitansi pembayaran {{ $payment->id }} (tab baru)"><i class="bx bx-printer" aria-hidden="true"></i></a>
                             @endunless
+                            <x-comment-link :subject="$payment" label="Diskusi pembayaran" />
                             @if($canVerify && ! $payment->isVerified())
                                 <button type="submit" form="verify-{{ $payment->id }}" class="btn btn-sm btn-icon btn-outline-success" title="Tandai terverifikasi" aria-label="Verifikasi pembayaran {{ $payment->id }}"><i class="bx bx-check" aria-hidden="true"></i></button>
                             @endif

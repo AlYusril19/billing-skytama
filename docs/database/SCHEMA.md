@@ -1,9 +1,9 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-11-30 11:12.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-02 18:26.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
-Total **65 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+Total **69 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
 
 ## Daftar isi
 
@@ -13,7 +13,7 @@ Total **65 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-inde
 - **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states)
 - **Portal pelanggan**: [customer_accounts](#customer_accounts), [customer_account_tokens](#customer_account_tokens), [customer_change_requests](#customer_change_requests)
 - **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs)
-- **Notifikasi, konfigurasi & audit**: [notification_logs](#notification_logs), [user_notifications](#user_notifications), [configurations](#configurations), [audit_logs](#audit_logs)
+- **Notifikasi, konfigurasi & audit**: [notification_logs](#notification_logs), [user_notifications](#user_notifications), [comments](#comments), [comment_mentions](#comment_mentions), [chat_conversations](#chat_conversations), [chat_messages](#chat_messages), [configurations](#configurations), [audit_logs](#audit_logs)
 - **Landing page**: [landing_settings](#landing_settings), [landing_banners](#landing_banners), [landing_addon_services](#landing_addon_services), [landing_posts](#landing_posts), [landing_gallery_items](#landing_gallery_items), [landing_package_displays](#landing_package_displays), [landing_promos](#landing_promos), [landing_promo_package](#landing_promo_package)
 - **User & hak akses**: [users](#users), [roles](#roles), [permissions](#permissions), [role_has_permissions](#role_has_permissions), [model_has_roles](#model_has_roles), [model_has_permissions](#model_has_permissions), [password_reset_tokens](#password_reset_tokens)
 - **Infrastruktur Laravel**: [sessions](#sessions), [cache](#cache), [cache_locks](#cache_locks), [jobs](#jobs), [job_batches](#job_batches), [failed_jobs](#failed_jobs), [migrations](#migrations)
@@ -1233,6 +1233,92 @@ Model: `App\Models\UserNotification`
 
 **Index:** `user_notifications_actor_id_foreign` (actor_id); `user_notifications_reference_index` (reference); `user_notifications_subject_type_subject_id_index` (subject_type,subject_id); `user_notifications_user_id_archived_at_read_at_index` (user_id,archived_at,read_at); `user_notifications_user_id_category_created_at_index` (user_id,category,created_at); `user_notifications_user_id_created_at_index` (user_id,created_at); UNIQUE `user_notifications_user_id_dedupe_key_unique` (user_id,dedupe_key)
 
+### comments
+
+Diskusi: komentar polymorphic pada tagihan/pembayaran/setoran/penugasan/kunjungan (soft delete oleh penulis). Lihat NOTIFICATION_CENTER.md bagian 13.
+
+Model: `App\Models\Comment` · Soft delete (`deleted_at`)
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `commentable_type` | varchar(255) |  |  | MUL |
+| `commentable_id` | bigint(20) unsigned |  |  |  |
+| `user_id` | bigint(20) unsigned |  |  | MUL |
+| `body` | text |  |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+| `deleted_at` | timestamp | ya |  |  |
+
+**Foreign key:** `user_id` → `users.id` (on delete cascade)
+
+**Index:** `comments_commentable_type_commentable_id_created_at_index` (commentable_type,commentable_id,created_at); `comments_commentable_type_commentable_id_index` (commentable_type,commentable_id); `comments_user_id_foreign` (user_id)
+
+### comment_mentions
+
+User yang di-mention (@nama) di sebuah komentar; hanya user yang berhak melihat objeknya.
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `comment_id` | bigint(20) unsigned |  |  | MUL |
+| `user_id` | bigint(20) unsigned |  |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+
+**Foreign key:** `comment_id` → `comments.id` (on delete cascade); `user_id` → `users.id` (on delete cascade)
+
+**Index:** UNIQUE `comment_mentions_comment_id_user_id_unique` (comment_id,user_id); `comment_mentions_user_id_index` (user_id)
+
+### chat_conversations
+
+Chat privat 1-on-1: pasangan user unik (user_one_id < user_two_id). Hanya dua peserta yang bisa membaca.
+
+Model: `App\Models\ChatConversation`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `user_one_id` | bigint(20) unsigned |  |  | MUL |
+| `user_two_id` | bigint(20) unsigned |  |  | MUL |
+| `last_message_at` | timestamp | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `user_one_id` → `users.id` (on delete cascade); `user_two_id` → `users.id` (on delete cascade)
+
+**Index:** UNIQUE `chat_conversations_user_one_id_user_two_id_unique` (user_one_id,user_two_id); `chat_conversations_user_two_id_index` (user_two_id)
+
+### chat_messages
+
+Isi pesan chat privat, TERENKRIPSI (cast encrypted, APP_KEY), dan/atau satu gambar ≤ 250 KB atau pesan suara terenkripsi di disk privat; reply_to_id (balasan), ref_type/ref_id (data yang dibahas) + read_at. Tidak dicatat di audit log.
+
+Model: `App\Models\ChatMessage`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `conversation_id` | bigint(20) unsigned |  |  | MUL |
+| `sender_id` | bigint(20) unsigned |  |  | MUL |
+| `reply_to_id` | bigint(20) unsigned | ya |  | MUL |
+| `ref_type` | varchar(20) | ya |  | MUL |
+| `ref_id` | bigint(20) unsigned | ya |  |  |
+| `body` | text | ya |  |  |
+| `image_path` | varchar(255) | ya |  |  |
+| `image_size` | int(10) unsigned | ya |  |  |
+| `image_width` | smallint(5) unsigned | ya |  |  |
+| `image_height` | smallint(5) unsigned | ya |  |  |
+| `voice_path` | varchar(255) | ya |  |  |
+| `voice_mime` | varchar(20) | ya |  |  |
+| `voice_size` | int(10) unsigned | ya |  |  |
+| `voice_duration` | smallint(5) unsigned | ya |  |  |
+| `read_at` | timestamp | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `conversation_id` → `chat_conversations.id` (on delete cascade); `reply_to_id` → `chat_messages.id` (on delete set null); `sender_id` → `users.id` (on delete cascade)
+
+**Index:** `chat_messages_conversation_id_id_index` (conversation_id,id); `chat_messages_conversation_id_sender_id_read_at_index` (conversation_id,sender_id,read_at); `chat_messages_ref_type_ref_id_index` (ref_type,ref_id); `chat_messages_reply_to_id_foreign` (reply_to_id); `chat_messages_sender_id_foreign` (sender_id)
+
 ### configurations
 
 Konfigurasi aplikasi key-value (perusahaan, billing, notifikasi, target, prorata).
@@ -1501,6 +1587,7 @@ Model: `App\Models\User`
 | `alamat` | varchar(255) | ya |  |  |
 | `tanggal_lahir` | date | ya |  |  |
 | `last_sync_at` | timestamp | ya |  |  |
+| `last_seen_at` | timestamp | ya |  |  |
 
 **Index:** UNIQUE `users_email_unique` (email); UNIQUE `users_master_user_id_unique` (master_user_id)
 

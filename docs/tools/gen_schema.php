@@ -79,6 +79,10 @@ $modules = [
     'Notifikasi, konfigurasi & audit' => [
         'notification_logs' => 'Antrian & riwayat WhatsApp / Telegram (pending/sending/sent/failed).',
         'user_notifications' => 'Notification Center: notifikasi in-app per user (kategori approval/comment/mention/activity/system, status baca & arsip, status approval disinkronkan dari objek sumber). Lihat NOTIFICATION_CENTER.md.',
+        'comments' => 'Diskusi: komentar polymorphic pada tagihan/pembayaran/setoran/penugasan/kunjungan (soft delete oleh penulis). Lihat NOTIFICATION_CENTER.md bagian 13.',
+        'comment_mentions' => 'User yang di-mention (@nama) di sebuah komentar; hanya user yang berhak melihat objeknya.',
+        'chat_conversations' => 'Chat privat 1-on-1: pasangan user unik (user_one_id < user_two_id). Hanya dua peserta yang bisa membaca.',
+        'chat_messages' => 'Isi pesan chat privat, TERENKRIPSI (cast encrypted, APP_KEY), dan/atau satu gambar ≤ 250 KB atau pesan suara terenkripsi di disk privat; reply_to_id (balasan), ref_type/ref_id (data yang dibahas) + read_at. Tidak dicatat di audit log.',
         'configurations' => 'Konfigurasi aplikasi key-value (perusahaan, billing, notifikasi, target, prorata).',
         'audit_logs' => 'Audit trail (hanya tambah; trigger DB menolak update/delete).',
     ],

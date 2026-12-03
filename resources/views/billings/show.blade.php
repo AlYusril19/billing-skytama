@@ -268,6 +268,7 @@
                                             @unless($payment->isFromDeposit())
                                                 <a href="{{ route('payments.receipt', $payment) }}" target="_blank" rel="noopener" class="btn btn-sm btn-icon btn-outline-secondary" title="Cetak kwitansi 58mm" aria-label="Cetak kwitansi pembayaran (tab baru)"><i class="bx bx-printer" aria-hidden="true"></i></a>
                                             @endunless
+                                            <x-comment-link :subject="$payment" label="Diskusi pembayaran" />
                                             @can('payments.verify')
                                                 @unless($payment->isVerified())
                                                     <form action="{{ route('payments.verify', $payment) }}" method="POST" class="d-inline">@csrf
@@ -382,6 +383,8 @@
         </x-card>
     </div>
 </div>
+
+<x-comments :subject="$billing" title="Diskusi & evaluasi tagihan" />
 
 @push('scripts')
 <script>

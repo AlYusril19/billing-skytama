@@ -35,6 +35,17 @@
     @endcan
 
     <ul class="navbar-nav flex-row align-items-center ms-auto">
+      {{-- Pesan privat: badge = pesan masuk belum dibaca (diperbarui lewat polling /live/summary). --}}
+      @if($authUser)
+      @php($chatUnread = app(\App\Services\Chat\ChatService::class)->unreadCount($authUser))
+      <li class="nav-item me-1 chat-nav" data-chat-nav>
+        <a class="nav-link position-relative px-1" href="{{ route('chat.index') }}"
+           aria-label="Pesan{{ $chatUnread ? ", {$chatUnread} belum dibaca" : '' }}" title="Pesan" data-chat-link>
+          <i class="bx bx-chat bx-sm" aria-hidden="true"></i>
+          <span class="badge rounded-pill bg-danger inbox-badge" data-chat-count @if(! $chatUnread) hidden @endif>{{ $chatUnread > 99 ? '99+' : $chatUnread }}</span>
+        </a>
+      </li>
+      @endif
       {{-- Notification Center: badge = notifikasi belum dibaca milik user ini (diperbarui lewat polling /live/summary). --}}
       @if($authUser)
       @php($inboxUnread = app(\App\Services\NotificationCenter\InboxService::class)->unreadCount($authUser))

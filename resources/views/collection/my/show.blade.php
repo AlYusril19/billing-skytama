@@ -232,7 +232,8 @@
         <li class="list-group-item d-flex justify-content-between small">
             <span>{{ $r->received_at->format('d/m/Y') }} · {{ \App\Models\CollectionReceipt::METHODS[$r->payment_method] ?? $r->payment_method }}
                 @if($r->visit_id)· <a href="{{ route('collection.kwitansi', ['visit' => $r->visit_id, 'ulang' => 1]) }}"><i class="bx bx-printer" aria-hidden="true"></i> Cetak ulang kwitansi</a>@endif
-                @if($r->review_note)<span class="d-block text-muted">{{ $r->review_note }}</span>@endif</span>
+                @if($r->review_note)<span class="d-block text-muted">{{ $r->review_note }}</span>@endif
+                <a href="{{ route('comments.show', ['setoran', $r->id]) }}" class="d-block mt-1"><i class="bx bx-message-rounded-dots" aria-hidden="true"></i> Diskusi setoran</a></span>
             <span class="text-end">@rupiah($r->amount)<span class="d-block badge bg-label-{{ ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'danger'][$r->status] }}">{{ \App\Models\CollectionReceipt::STATUSES[$r->status] }}</span></span>
         </li>
     @empty
@@ -248,11 +249,14 @@
             @if($v->promised_date)<span class="d-block">Janji bayar: {{ $v->promised_date->format('d/m/Y') }}</span>@endif
             @if($v->reason)<span class="d-block text-muted">Alasan: {{ $v->reason }}</span>@endif
             @if($v->notes)<span class="d-block text-muted">{{ $v->notes }}</span>@endif
+            <a href="{{ route('comments.show', ['kunjungan', $v->id]) }}" class="d-inline-block mt-1"><i class="bx bx-message-rounded-dots" aria-hidden="true"></i> Diskusi kunjungan</a>
         </li>
     @empty
         <li class="list-group-item small text-muted">Belum ada kunjungan.</li>
     @endforelse
 </ul>
+
+<x-comments :subject="$assignment" title="Diskusi & evaluasi penugasan" class="mb-3" />
 
 @include('collection.partials.select2')
 

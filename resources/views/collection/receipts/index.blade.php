@@ -62,6 +62,7 @@
                         @if($r->review_note)<small class="d-block text-muted">{{ $r->review_note }}</small>@endif
                         @if($r->payment_id)<small class="d-block text-success">Payment #{{ $r->payment_id }}</small>@endif
                     @endif
+                    <x-comment-link :subject="$r" label="Diskusi setoran" class="mt-1" />
                 </td>
             </tr>
         @empty

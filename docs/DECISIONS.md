@@ -462,6 +462,59 @@ Superadmin butuh tahu paket apa yang kurang di server. `ServerHealthService` mem
 - **Badge = belum dibaca milik user.** Jumlah approval menunggu dihitung terpisah dari tabel sumber (`LiveSummaryService::approvals()`), sehingga tidak hilang karena notifikasi dibaca/diarsipkan. Approval yang masih menunggu tidak bisa diarsipkan.
 - Tidak ada permission baru: kepemilikan dicek lewat `$user->inboxNotifications()`; id milik user lain → 404.
 - Tanpa WebSocket (XAMPP & Debian tanpa proses Reverb): memakai polling `/live/summary` yang sudah ada.
-- Kategori `comment` dan `mention` disiapkan strukturnya tanpa sumber data.
+- Kategori `comment` dan `mention` disiapkan strukturnya; sumbernya diisi oleh Diskusi (lihat bagian berikut).
 
 Detail: [NOTIFICATION_CENTER.md](NOTIFICATION_CENTER.md).
+
+## "Page Expired" (419) tidak lagi berulang saat Refresh (2026-12-03)
+
+**Masalah.** Formulir yang dikirim setelah sesi habis menampilkan halaman bawaan "419 Page Expired". Halaman itu hasil POST, jadi Refresh mengirim ulang formulir dengan token lama dan 419 muncul lagi terus-menerus.
+
+**Keputusan.** `App\Support\ExpiredFormRedirect` (didaftarkan di `bootstrap/app.php`) mengubah 419 pada kiriman formulir menjadi redirect: bila sesi sudah habis ke halaman login (admin atau portal) dengan pesan, lalu kembali ke halaman asal setelah login; bila masih login ke halaman formulir dengan isian dipertahankan (kecuali password/token) dan pesan agar dikirim ulang. Referer dari situs lain diabaikan. Permintaan JSON/AJAX tetap 419 karena sudah ditangani `live.js` dan `idle.js`.
+
+## Diskusi (komentar + @mention) dan chat privat (2026-12-03)
+
+**Masalah.** Evaluasi antar user (mis. "tolong cek pembayaran ini", "pelanggan minta ditagih tanggal 10") lewat WhatsApp pribadi, terlepas dari datanya dan tidak terarah.
+
+**Keputusan.**
+
+- Komentar **polymorphic** (`comments` + `comment_mentions`) dengan daftar objek yang diizinkan di `CommentSubjects::TYPES`: tagihan, pembayaran, setoran, penugasan, kunjungan. Hak baca/tulis = hak melihat objeknya (permission view modul **atau** pemilik bisnis: petugas yang ditugasi/menyetor/berkunjung, pencatat pembayaran). Tidak ada permission baru.
+- **Petugas kolektif boleh membaca & membalas** diskusi objek miliknya (tugas, setoran, kunjungan, tagihan yang sedang ditugaskan kepadanya) walau tidak punya `collection.view`, agar evaluasi bisa diarahkan langsung kepadanya. (Keputusan default; bisa dipersempit di `ownerIds()`.)
+- `@mention` hanya ke user yang berhak melihat objek; ditolak di server. Notifikasi `mention` ke yang disebut, `comment` ke peserta diskusi + pemilik objek, lewat `ActivityOccurred` (setelah commit).
+- Hanya penulis yang bisa menghapus (soft delete), tidak ada edit — jejak evaluasi tetap terbaca.
+- **Chat 1-on-1 privat penuh**: hanya dua peserta yang bisa membaca; superadmin pun 404; isi chat tidak masuk audit log. (Keputusan default yang menyangkut privasi; bila perusahaan butuh pengawasan, perlu keputusan & pemberitahuan ke user terlebih dulu.)
+- Chat memakai polling (4 detik saat percakapan terbuka, badge via `/live/summary`), konsisten dengan keputusan tanpa WebSocket. Pesan chat tidak masuk Notification Center agar kotak masuk tetap berisi hal yang perlu ditindak.
+
+Detail: [NOTIFICATION_CENTER.md](NOTIFICATION_CENTER.md) bagian 13–14.
+
+## Gambar di chat privat dikompres ≤ 250 KB (2026-12-03)
+
+**Masalah.** User ingin mengirim foto (nota, bukti, kondisi lapangan) di chat. Foto HP 3–12 MB memboroskan kuota petugas dan disk server.
+
+**Keputusan.**
+
+- Tidak ada ukuran minimal; hasil akhir **maks. 250 KB**, sekecil mungkin dengan kualitas masih terbaca: WebP, sisi terpanjang ≤ 1600 px, kualitas diturunkan bertahap lalu dimensi diperkecil sampai muat.
+- Kompres **dua kali**: di browser (hemat kuota & waktu unggah) dan di server dengan GD (jaminan batas, membuang EXIF/lokasi GPS, memastikan file memang gambar). Tidak menambah dependensi (Intervention Image tidak dipakai).
+- File di disk privat, hanya lewat route yang mengecek peserta. Gambar mengikuti aturan privasi chat (admin/superadmin pun tidak bisa membuka).
+
+## Status online & enkripsi chat (2026-12-03)
+
+**Masalah.** User ingin tahu apakah lawan bicara sedang aktif, dan chat harus benar-benar tidak terbaca user lain, termasuk lewat database, backup, atau cache browser.
+
+**Keputusan.**
+
+- Online dari `users.last_seen_at` (middleware `TrackPresence`, maks. 1 tulis/menit), bukan tabel `sessions`: tidak bergantung pada `SESSION_DRIVER` dan menyimpan "terakhir aktif". Online = ≤ 3 menit. Semua user chat bisa melihat status online sesama user Billing (tidak ada opsi sembunyikan; keputusan default).
+- Isi pesan dienkripsi (cast `encrypted`) dan file gambar dienkripsi AES-256-GCM biner (`ChatFileCipher`) dengan `APP_KEY`. Pesan & gambar lama dienkripsi oleh migration. Enkripsi biner dipilih karena `Crypt::encryptString` membuat file ±1,8x lebih besar (melewati batas 250 KB).
+- Ini enkripsi **saat tersimpan** dengan kunci server, **bukan end-to-end**: orang yang memegang `APP_KEY` sekaligus database (admin server) secara teknis masih bisa mendekripsi. End-to-end butuh kunci per perangkat dan tidak cocok dengan login lewat Gudang di banyak perangkat.
+- Route chat diberi `PrivateNoStore` (no-store, no-referrer, noindex). User nonaktif tidak bisa membuka chat lagi.
+
+## Balas, data tertaut, dan pesan suara di chat (2026-12-03)
+
+**Masalah.** Chat dipakai untuk evaluasi kerja, tetapi pesan tidak menunjuk pesan atau data mana yang dibahas. Rekan juga ingin mengirim pesan suara tanpa membebani kuota dan disk.
+
+**Keputusan.**
+
+- Reply = `reply_to_id` di percakapan yang sama, kutipan + lompat ke pesan asli.
+- Data dibahas = `ref_type`/`ref_id` dengan daftar objek yang sama seperti Diskusi (`CommentSubjects`), dimulai dari tombol **Bahas via chat**. Hak lihat mengikuti objeknya: pengirim harus berhak; penerima tanpa hak hanya melihat jenisnya. Data menempel di satu pesan; balasan membawa label topiknya. Tautkan data dari dalam chat (cari tagihan dsb.) belum dibuat.
+- Pesan suara dikompres **saat merekam** (Opus 16 kbps mono, ±105 KB/menit) karena server tanpa ffmpeg. Server memeriksa format, durasi, dan bitrate (menolak rekaman tak terkompres), lalu menyimpan terenkripsi seperti gambar. Batas 5 menit / 1,5 MB.
+

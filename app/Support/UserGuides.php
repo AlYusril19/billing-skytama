@@ -38,7 +38,7 @@ class UserGuides
             'file' => '08-website.md', 'can' => ['landing.view']],
         'superadmin' => ['title' => 'Superadmin: akses & pengaturan', 'audience' => 'Mengatur role, akses user, konfigurasi, audit, migrasi saldo awal', 'icon' => 'bx-shield-quarter',
             'file' => '09-superadmin.md', 'can' => ['access.roles', 'access.users']],
-        'notifikasi' => ['title' => 'Notifikasi & approval', 'audience' => 'Semua pengguna: lonceng, Pusat Notifikasi, approval yang menunggu', 'icon' => 'bx-bell',
+        'notifikasi' => ['title' => 'Notifikasi, diskusi & pesan', 'audience' => 'Semua pengguna: lonceng, Pusat Notifikasi, approval, komentar @mention, chat privat', 'icon' => 'bx-bell',
             'file' => '12-notifikasi.md', 'can' => null],
         'masalah' => ['title' => 'Kalau ada kendala', 'audience' => 'Semua pengguna: pertanyaan yang sering muncul', 'icon' => 'bx-help-circle',
             'file' => '10-kendala.md', 'can' => null],

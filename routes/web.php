@@ -18,6 +18,8 @@ use App\Http\Controllers\DepositController;
 use App\Http\Controllers\LiveController;
 use App\Http\Controllers\NetworkActionController;
 use App\Http\Controllers\NetworkRouterController;
+use App\Http\Controllers\ChatController;
+use App\Http\Controllers\CommentController;
 use App\Http\Controllers\NotificationCenterController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnlinePaymentController;
@@ -144,6 +146,32 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
 
     // Pemantauan langsung: badge menu & toast (dipanggil berkala oleh assets/js/live.js).
     Route::get('live/summary', [LiveController::class, 'summary'])->name('live.summary');
+
+    // Diskusi: komentar + @mention pada tagihan, pembayaran, setoran, penugasan, kunjungan.
+    // Hak akses = hak melihat objeknya (dicek di CommentController / CommentSubjects).
+    Route::prefix('komentar')->name('comments.')->group(function () {
+        Route::delete('hapus/{comment}', [CommentController::class, 'destroy'])->middleware('throttle:action')->name('destroy');
+        Route::whereIn('type', array_keys(\App\Services\Discussion\CommentSubjects::TYPES))->whereNumber('id')->group(function () {
+            Route::get('{type}/{id}', [CommentController::class, 'show'])->name('show');
+            Route::post('{type}/{id}', [CommentController::class, 'store'])->middleware('throttle:action')->name('store');
+            Route::get('{type}/{id}/pengguna', [CommentController::class, 'mentionable'])->middleware('throttle:120,1')->name('mentionable');
+        });
+    });
+
+    // Pesan privat 1-on-1 (hanya dua peserta yang bisa membaca; polling, tanpa WebSocket).
+    // PrivateNoStore: tidak di-cache browser/proxy (aman di komputer bersama), tanpa Referer.
+    Route::prefix('pesan')->name('chat.')->middleware(\App\Http\Middleware\PrivateNoStore::class)->group(function () {
+        Route::get('/', [ChatController::class, 'index'])->name('index');
+        Route::get('cari-pengguna', [ChatController::class, 'users'])->middleware('throttle:120,1')->name('users');
+        Route::post('mulai/{user}', [ChatController::class, 'start'])->whereNumber('user')->middleware('throttle:action')->name('start');
+        Route::whereNumber('conversation')->group(function () {
+            Route::get('{conversation}', [ChatController::class, 'show'])->name('show');
+            Route::get('{conversation}/baru', [ChatController::class, 'poll'])->middleware('throttle:240,1')->name('poll');
+            Route::post('{conversation}', [ChatController::class, 'send'])->middleware('throttle:60,1')->name('send');
+            Route::get('{conversation}/gambar/{message}', [ChatController::class, 'image'])->whereNumber('message')->name('image');
+            Route::get('{conversation}/suara/{message}', [ChatController::class, 'voice'])->whereNumber('message')->name('voice');
+        });
+    });
 
     // Notification Center: kotak masuk notifikasi milik user sendiri (tanpa permission khusus;
     // kepemilikan dicek di service, id milik user lain → 404).

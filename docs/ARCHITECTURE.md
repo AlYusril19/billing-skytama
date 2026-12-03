@@ -268,6 +268,7 @@ Tabel ini dipakai untuk melacak satu fitur dari layar atau endpoint sampai ke se
 | Penagihan kolektif | `Collection/*Controller` | `CollectionController`, `CollectionSyncController` | `Collection/*` (Assignment, Field, Performance, Collector, OfflineSync) | `collection/` | `Collection/*` — lihat [COLLECTION.md](COLLECTION.md) |
 | Landing page (modul `landing/`) | `Landing\Http\Controllers\Admin\*`, `Site\SiteController` | `Landing\...\Api\*`, `Api/V1/PublicCatalogController` | `landing/src/Services/*`, `PublicCatalog/PublicCatalogService` | `landing/resources/views/*` | `Landing/*` |
 | Notification Center (in-app) | `NotificationCenterController` | – | `NotificationCenter/NotificationCenter`, `InboxService`, `ApprovalSources` + `Sources/*`; event `Events/NotificationCenter/*`, listener `Listeners/NotificationCenter/*` | `notifications/center`, `_item`, `_dropdown` | `NotificationCenterTest` — lihat [NOTIFICATION_CENTER.md](NOTIFICATION_CENTER.md) |
+| Diskusi & Pesan | `CommentController`, `ChatController` | – | `Discussion/CommentSubjects`, `Discussion/CommentService`, `Chat/ChatService`, `Chat/ChatImageCompressor`, `Chat/ChatFileCipher`, `Chat/ChatVoiceNote`, `Support/Presence`; middleware `TrackPresence`, `PrivateNoStore` | `comments/show`, `components/comments`, `components/comment-link`, `chat/index` | `DiscussionAndChatTest` — lihat [NOTIFICATION_CENTER.md](NOTIFICATION_CENTER.md) bagian 13–14 |
 | Audit | `AuditLogController` | `AuditLogController` | `Audit/AuditLogger`, `AuditLogQueryService` | `audit-logs/` | `AuditTrailTest` |
 
 Nama file controller API dan web sering sama, tetapi berada di namespace berbeda: `App\Http\Controllers\X` untuk web dan `App\Http\Controllers\Api\V1\X` untuk API. Sebelum mengubah file, cek dulu namespace-nya.
@@ -367,7 +368,8 @@ GET URL yang sama + header X-Live-Refresh: 1
 | `public/assets/js/live-charts.js` | Grafik ApexCharts (lokal). Data JSON ada di region kecil sendiri, jadi grafik diperbarui halus tanpa berkedip. |
 | `public/assets/css/live.css` | Indikator, toast, sorotan perubahan, kartu router |
 | `App\Services\Live\LiveSummaryService` | Angka "perlu perhatian" per permission: tindakan jaringan, router offline, setoran pending, konflik sinkron, pembayaran online pending, permintaan portal, kompensasi pending. `approvals()` = subset approval yang bisa ditindak (Notification Center) |
-| `public/assets/js/notifications.js` | Lonceng Notification Center: dropdown dimuat saat dibuka, badge dari `/live/summary` (`inbox.unread`, event `sky:live-summary`), polling cadangan, toast notifikasi baru |
+| `public/assets/js/notifications.js` | Lonceng Notification Center: dropdown dimuat saat dibuka, badge dari `/live/summary` (`inbox.unread`, event `sky:live-summary`), polling cadangan, toast notifikasi baru; badge ikon Pesan (`chat.unread`) + toast pesan baru |
+| `public/assets/js/chat.js`, `comments.js` | Chat privat (polling `pesan/{id}/baru` tiap 4 detik, kirim AJAX, tanda dibaca, kompres gambar, balas, data tertaut, rekam & putar pesan suara) dan autocomplete `@mention` di form komentar |
 | `App\Support\UserGuides` + `UserGuideController` | Panduan pengguna `/panduan` dari `docs/user-guide/*.md`, disaring per permission |
 
 Halaman live:

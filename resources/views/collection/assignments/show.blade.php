@@ -68,6 +68,7 @@
                         @if($v->promised_date) · janji {{ $v->promised_date->format('d/m/Y') }} @endif
                         @if($v->reason)<span class="d-block text-muted">Alasan: {{ $v->reason }}</span>@endif
                         @if($v->notes)<span class="d-block text-muted">{{ $v->notes }}</span>@endif
+                        <a href="{{ route('comments.show', ['kunjungan', $v->id]) }}" class="d-inline-block mt-1"><i class="bx bx-message-rounded-dots" aria-hidden="true"></i> Diskusi kunjungan</a>
                     </li>
                 @empty
                     <li class="text-muted">Belum ada kunjungan.</li>
@@ -127,6 +128,8 @@
         </x-card>
     </div>
 </div>
+
+<x-comments :subject="$assignment" title="Diskusi & evaluasi penugasan" />
 
 @include('collection.partials.select2')
 

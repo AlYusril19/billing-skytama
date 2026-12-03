@@ -81,7 +81,13 @@ class OfflineSyncTest extends CollectionTestCase
         $uuid = (string) Str::uuid();
         $recorded = now()->subHours(3)->startOfMinute();
 
-        $this->sync(['client_uuid' => $uuid, 'recorded_at' => $recorded->toIso8601String()])
+        // received_at mengikuti tanggal pencatatan: bila tes jalan sebelum pukul 03.00,
+        // "3 jam lalu" jatuh di hari kemarin dan "hari ini" akan (benar) ditolak.
+        $this->sync([
+            'client_uuid' => $uuid,
+            'recorded_at' => $recorded->toIso8601String(),
+            'received_at' => $recorded->toDateString(),
+        ])
             ->assertCreated()
             ->assertJsonPath('data.status', 'accepted')
             ->assertJsonPath('data.duplicate', false);
