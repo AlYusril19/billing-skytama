@@ -1067,6 +1067,45 @@ Hanya untuk user login (Bearer). API key ditolak 403. Aturannya ada di [modules/
 
 Objek Billing mendapat field `opening`: `{original_amount, paid_before_cutover, batch, month, note}` untuk `billing_type = opening`, dan `null` untuk tagihan lain. Filter `GET /billings?billing_type=opening`.
 
+## 11f. Rating Pelanggan Semu (`customer-ratings.view`, hanya baca)
+
+Skor 1–10 hasil hitung harian `customers:rate`. Dipakai web teknisi untuk menentukan prioritas saat ada gangguan, dan untuk kandidat undian. Rumus, bobot, dan syaratnya ada di [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md). Endpoint ini menerima Bearer token Gudang maupun `X-API-Key`. Pelanggan terarsip tidak pernah tampil.
+
+| Method & URL | Isi |
+|---|---|
+| `GET /customer-ratings` | Daftar prioritas. Urutan bawaan: `score` ↓, `score_raw` ↓, `customer_id` ↑. Query: `min_score`, `max_score` (1–10), `tier` (`high`/`medium`/`low`), `service_status` (`active`/`suspended`), `village`, `search` (kode/nama/alias/HP), `customer_ids` (angka dipisah koma), `customer_codes` (dipisah koma), `raffle_eligible` (0/1), `has_arrears` (0/1), `sort` (`score_desc`/`score_asc`), `with_components` (0/1), `per_page` (maks. 100), `page` |
+| `GET /customer-ratings/raffle-candidates` | Kandidat undian: layanan aktif, `overdue_count = 0`, `score ≥ min_score` (bawaan 8), `tenure_months ≥ min_tenure_months` (bawaan 3). Query: `min_score`, `min_tenure_months`, `village`, `with_components`, `per_page`. Urutan: skor ↓, lama langganan ↓ |
+| `GET /customers/{id \| customer_code}/rating` | Rating satu pelanggan, selalu dengan `components`. `404` bila pelanggan terarsip, tidak ditemukan, atau belum/tidak dinilai |
+
+Objek rating:
+
+```json
+{
+  "customer_id": 12,
+  "score": 9,
+  "score_raw": 88.75,
+  "tier": "high",
+  "tier_label": "Prioritas tinggi",
+  "raffle_eligible": true,
+  "service_status": "active",
+  "tenure_months": 18,
+  "overdue_count": 0,
+  "overdue_amount": 0,
+  "outstanding_amount": 150000,
+  "formula_version": "2026-12-v1",
+  "calculated_at": "2026-12-03T21:00:02+00:00",
+  "customer": { "id": 12, "customer_code": "CUS000012", "name": "Siti Aisyah", "alias": "Ica", "display_name": "Siti Aisyah (Ica)",
+                "phone": "0812…", "village": "Sumberejo", "address": "…", "latitude": "-7.55", "longitude": "112.47", "google_maps_url": "…" },
+  "service": { "id": 30, "service_number": "SVC000030", "package_name": "Paket 20 Mbps", "monthly_price": 150000 },
+  "components": {
+    "punctuality": { "value": 0.9, "weight": 30, "points": 27, "detail": { "avg_days_late": 3, "paid_billings": 12 } },
+    "arrears": { "value": 1, "weight": 25, "points": 25, "detail": { "overdue_billings": 0 } }
+  }
+}
+```
+
+`components` hanya muncul bila `with_components=1` atau di endpoint satu pelanggan. Nominal di objek ini berupa angka, bukan string. Rating tidak mengubah tagihan apa pun.
+
 ## 11c. Landing Page (Phase 13)
 
 API publik (tanpa login) dan API pengelolaan konten website (`/api/v1/landing/...`, permission `landing.*`) dijelaskan di [LANDING.md](LANDING.md) bagian 9. Ringkasnya:

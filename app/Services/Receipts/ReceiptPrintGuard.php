@@ -92,6 +92,21 @@ class ReceiptPrintGuard
         });
     }
 
+    /**
+     * APK kolektif: kwitansi pertama dicetak offline (sebelum tersinkron). Saat cetak ulang
+     * pertama lewat server, cetak offline itu dicatat dulu sebagai cetak asli agar cetak
+     * berikutnya benar terhitung sebagai cetak ulang. Tidak berbuat apa-apa bila sudah ada catatan.
+     */
+    public function recordOfflineOriginal(Model $printable, User $user): void
+    {
+        DB::transaction(function () use ($printable, $user) {
+            $printable->newQuery()->whereKey($printable->getKey())->lockForUpdate()->first();
+            if ($this->prints($printable)->isEmpty()) {
+                $this->log($printable, $user, ReceiptPrint::KIND_ORIGINAL, ReceiptPrint::BASIS_FIRST);
+            }
+        });
+    }
+
     /** Status cetak untuk tampilan (tanpa mencatat apa pun). */
     public function status(Model $printable, User $user): array
     {

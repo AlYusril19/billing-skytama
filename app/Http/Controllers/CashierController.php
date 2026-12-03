@@ -9,6 +9,7 @@ use App\Http\Controllers\Concerns\HandlesReceiptPrinting;
 use App\Services\Cashier\CashierService;
 use App\Services\PublicCatalog\PublicCatalogService;
 use App\Services\Receipts\ReceiptPrintGuard;
+use App\Services\Receipts\UnpaidBillingsSummary;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -106,6 +107,7 @@ class CashierController extends Controller
             'backUrl' => $backUrl,
             'reprintUrl' => route('cashier.receipt', [$receipt, 'ulang' => 1]),
             'newUrl' => $user->can('cashier.operate') ? route('cashier.index') : null,
+            'unpaid' => app(UnpaidBillingsSummary::class)->forCustomer($receipt->customer_id),
         ]);
     }
 

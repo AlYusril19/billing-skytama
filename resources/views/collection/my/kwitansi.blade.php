@@ -40,6 +40,13 @@
         .sign div { text-align: center; min-width: 55%; }
         .sign .space { height: 48px; }
         .sign .who { font-weight: 700; border-top: 1px solid var(--ink); padding-top: 4px; }
+        .unpaid { margin-top: 12px; border: 1px dashed var(--ink); border-radius: 8px; padding: 8px 10px; }
+        .unpaid-title { font-weight: 800; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 4px; }
+        .unpaid-title span { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); font-size: 11px; }
+        .unpaid td { padding: 4px 0; border-bottom: 1px dotted var(--line); vertical-align: top; font-size: 13px; }
+        .unpaid td:last-child { text-align: right; white-space: nowrap; }
+        .unpaid .sum td { font-weight: 800; border-bottom: 0; }
+        .unpaid .small { font-size: 11px; color: var(--muted); }
         .note { margin-top: 14px; font-size: 11px; color: var(--muted); text-align: center; }
         @media print {
             @page { margin: 4mm; size: auto; }
@@ -105,6 +112,28 @@
 
         <div class="status">{{ $paidOff ? 'LUNAS' : 'PEMBAYARAN SEBAGIAN' }}</div>
         @if(! $paidOff && $visit->reason)<div class="note" style="text-align:left">Keterangan: {{ $visit->reason }}</div>@endif
+
+        @if($unpaid ?? null)
+            @if($unpaid['count'] > 0)
+                <div class="unpaid" data-unpaid>
+                    <div class="unpaid-title">Tagihan belum dibayar <span>per {{ $unpaid['as_of']->format('d/m/Y H:i') }}</span></div>
+                    <table>
+                        @foreach($unpaid['items'] as $u)
+                            <tr>
+                                <td>{{ $u['period'] ?? '-' }} · {{ $u['invoice_number'] }}<br>
+                                    <span class="small">@if($u['overdue'])<strong>Lewat jatuh tempo</strong>@elseif($u['due_date'])Jatuh tempo {{ $u['due_date']->format('d/m/Y') }}@endif</span></td>
+                                <td>Rp{{ number_format($u['outstanding'], 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                        @if($unpaid['more'] > 0)<tr><td colspan="2" class="small">+{{ $unpaid['more'] }} tagihan lain</td></tr>@endif
+                        <tr class="sum"><td>Total belum dibayar</td><td>Rp{{ number_format($unpaid['total'], 0, ',', '.') }}</td></tr>
+                    </table>
+                    <div class="small">Mohon dibayar paling lambat tanggal jatuh tempo.</div>
+                </div>
+            @else
+                <div class="note" data-unpaid-none>Tidak ada tagihan lain yang belum dibayar per {{ $unpaid['as_of']->format('d/m/Y H:i') }}.</div>
+            @endif
+        @endif
 
         <div class="sign">
             <div>

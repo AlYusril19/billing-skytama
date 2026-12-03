@@ -1,9 +1,9 @@
 # Matriks Role & Permission (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-02 17:28 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-03 11:43 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
-Total **69 permission** dalam 20 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`.
+Total **70 permission** dalam 21 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`.
 
 Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk role sistem (`Permissions::DEFAULTS`). Superadmin juga lolos semua pengecekan lewat `Gate::before` (user dengan role Gudang `superadmin` atau role Billing `superadmin`).
 
@@ -15,6 +15,12 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `customers.create` | Tambah customer | ✓ | ✓ D | ✓ D |  |  | 11 route |
 | `customers.update` | Ubah customer | ✓ | ✓ D | ✓ D |  |  | 7 route |
 | `customers.archive` | Arsipkan & pulihkan customer | ✓ | ✓ D |  |  |  | 3 route |
+
+## Rating Pelanggan
+
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
+|---|---|---|---|---|---|---|---|
+| `customer-ratings.view` | Lihat rating pelanggan semu (prioritas gangguan & kandidat undian) | ✓ | ✓ D | ✓ D |  |  | 3 route |
 
 ## Layanan Pelanggan
 
@@ -61,8 +67,8 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
 |---|---|---|---|---|---|---|---|
-| `cashier.operate` | Layani pembayaran tunai di loket, cetak kwitansi 58mm & lihat laporan kas sendiri hari ini | ✓ | ✓ D | ✓ D |  | ✓ D | 5 route |
-| `cashier.report` | Lihat laporan kas semua kasir (semua tanggal) | ✓ | ✓ D |  |  |  | 4 route |
+| `cashier.operate` | Layani pembayaran tunai di loket, cetak kwitansi 58mm & lihat laporan kas sendiri hari ini | ✓ | ✓ D | ✓ D |  | ✓ D | 10 route |
+| `cashier.report` | Lihat laporan kas semua kasir (semua tanggal) | ✓ | ✓ D |  |  |  | 6 route |
 
 ## Kwitansi
 
@@ -208,7 +214,7 @@ Permission **petugas kolektif** (`collection.tasks`, `collection.visit`, `collec
 
 ## Permission API key (`X-API-Key`)
 
-Default hanya baca: semua `*.view` kecuali `audit.view`. Bisa diganti lewat env `BILLING_API_PERMISSIONS` (daftar dipisah koma). Saat ini: `customers.view`, `services.view`, `catalog.view`, `billings.view`, `billing-periods.view`, `payments.view`, `deposits.view`, `compensations.view`, `collection-target.view`, `reports.view`, `notifications.view`, `network.view`, `portal.view`, `collection.view`, `landing.view`.
+Default hanya baca: semua `*.view` kecuali `audit.view`. Bisa diganti lewat env `BILLING_API_PERMISSIONS` (daftar dipisah koma). Saat ini: `customers.view`, `customer-ratings.view`, `services.view`, `catalog.view`, `billings.view`, `billing-periods.view`, `payments.view`, `deposits.view`, `compensations.view`, `collection-target.view`, `reports.view`, `notifications.view`, `network.view`, `portal.view`, `collection.view`, `landing.view`.
 
 ## Pemeriksaan konsistensi
 

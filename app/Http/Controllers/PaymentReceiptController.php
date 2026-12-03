@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\HandlesReceiptPrinting;
 use App\Models\Billing;
 use App\Models\Payment;
 use App\Services\PublicCatalog\PublicCatalogService;
+use App\Services\Receipts\UnpaidBillingsSummary;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -81,6 +82,7 @@ class PaymentReceiptController extends Controller
             'backUrl' => route('billings.show', $billing),
             'reprintUrl' => route('payments.receipt', [$payment, 'ulang' => 1]),
             'newUrl' => null,
+            'unpaid' => app(UnpaidBillingsSummary::class)->forCustomer($billing->customer_id),
         ]);
     }
 }

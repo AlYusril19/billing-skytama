@@ -29,6 +29,8 @@ Buka **Laporan Kas**, lalu klik tombol printer di baris transaksinya. Kwitansi c
 
 Isi kwitansi: nama perusahaan, nomor kwitansi (**KWK-tahunbulantanggal-urutan**, misalnya KWK-261130-0001), tanggal dan jam, nama pelanggan beserta alias, bulan yang dibayar, total, uang tunai, kembalian, status **LUNAS** atau **BAYAR SEBAGIAN**, serta nama Anda sebagai kasir.
 
+Bila pelanggan masih punya tagihan lain, kwitansi juga memuat bagian **TAGIHAN BELUM DIBAYAR** (bulan, nomor invoice, jatuh tempo, sisa, dan totalnya) sesuai kondisi saat dicetak. Bila tidak ada, tertulis *Tidak ada tagihan lain yang belum dibayar*.
+
 Satu kali transaksi menghasilkan **satu kwitansi**, walaupun yang dibayar beberapa bulan sekaligus.
 
 ## Laporan Kas (akhir hari)

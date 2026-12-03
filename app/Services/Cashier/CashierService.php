@@ -11,6 +11,7 @@ use App\Services\Deposit\DepositService;
 use App\Services\Payment\PaymentService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -77,17 +78,55 @@ class CashierService
 
     /**
      * @param  list<int>  $billingIds  tagihan yang dibayar (milik pelanggan ini)
+     * @param  ?string  $clientUuid  kunci idempotency dari APK: UUID yang sama → kwitansi yang sama (tidak bayar dua kali)
      *
      * @throws ValidationException
      */
-    public function pay(Customer $customer, array $billingIds, float $cashReceived, bool $toDeposit, User $cashier, ?string $notes = null): CashierReceipt
+    public function pay(Customer $customer, array $billingIds, float $cashReceived, bool $toDeposit, User $cashier, ?string $notes = null, ?string $clientUuid = null): CashierReceipt
+    {
+        $clientUuid = $clientUuid !== null ? strtolower($clientUuid) : null;
+        if ($clientUuid !== null && ($existing = $this->existingForUuid($clientUuid, $cashier))) {
+            return $existing;
+        }
+
+        try {
+            return $this->payOnce($customer, $billingIds, $cashReceived, $toDeposit, $cashier, $notes, $clientUuid);
+        } catch (UniqueConstraintViolationException $e) {
+            // Dua kiriman bersamaan dengan UUID sama: yang kalah mengembalikan kwitansi yang menang.
+            if ($clientUuid !== null && ($existing = $this->existingForUuid($clientUuid, $cashier))) {
+                return $existing;
+            }
+            throw $e;
+        }
+    }
+
+    /** Transaksi yang sudah tersimpan untuk UUID ini (ditandai duplicate = true). */
+    private function existingForUuid(string $clientUuid, User $cashier): ?CashierReceipt
+    {
+        $existing = CashierReceipt::query()->where('client_uuid', $clientUuid)->first();
+        if (! $existing) {
+            return null;
+        }
+        if ($existing->cashier_user_id !== $cashier->id) {
+            throw ValidationException::withMessages(['client_uuid' => 'ID transaksi sudah dipakai. Ulangi transaksi.']);
+        }
+        $this->audit->record('cashier.payment_duplicate', 'payments', $existing, null, ['client_uuid' => $clientUuid],
+            'Kiriman ulang pembayaran kasir '.$existing->receipt_number.' diabaikan (sudah tersimpan)');
+
+        $existing = $existing->fresh(['customer', 'cashier']);
+        $existing->setAttribute('duplicate', true);
+
+        return $existing;
+    }
+
+    private function payOnce(Customer $customer, array $billingIds, float $cashReceived, bool $toDeposit, User $cashier, ?string $notes, ?string $clientUuid): CashierReceipt
     {
         $cashReceived = round($cashReceived, 2);
         if ($cashReceived <= 0) {
             throw ValidationException::withMessages(['cash_received' => 'Isi uang yang diterima dari pelanggan.']);
         }
 
-        $receipt = DB::transaction(function () use ($customer, $billingIds, $cashReceived, $toDeposit, $cashier, $notes) {
+        $receipt = DB::transaction(function () use ($customer, $billingIds, $cashReceived, $toDeposit, $cashier, $notes, $clientUuid) {
             // Kunci pelanggan: dua kasir tidak bisa memproses pelanggan yang sama bersamaan.
             Customer::query()->whereKey($customer->id)->lockForUpdate()->first();
 
@@ -117,6 +156,7 @@ class CashierService
 
             $receipt = CashierReceipt::create([
                 'receipt_number' => $this->nextNumber(now()),
+                'client_uuid' => $clientUuid,
                 'customer_id' => $customer->id,
                 'cashier_user_id' => $cashier->id,
                 'received_at' => now(),

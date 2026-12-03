@@ -14,6 +14,7 @@ use App\Services\Collection\FieldService;
 use App\Services\Payment\PaymentService;
 use App\Services\PublicCatalog\PublicCatalogService;
 use App\Services\Receipts\ReceiptPrintGuard;
+use App\Services\Receipts\UnpaidBillingsSummary;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -174,6 +175,7 @@ class MyCollectionController extends Controller
             'printMode' => $state['print'],
             'remaining' => $state['remaining'],
             'backUrl' => $backUrl,
+            'unpaid' => app(UnpaidBillingsSummary::class)->forCustomer($visit->assignment?->customer_id),
         ]);
     }
 

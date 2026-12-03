@@ -10,6 +10,9 @@
  *    5x salah PIN → wajib login ulang (antrean tetap aman).
  *  - Tolak HP root / emulator pada build rilis.
  *  - Cetak kwitansi ke printer thermal Bluetooth 58mm (ESC/POS) tanpa app pihak ketiga.
+ *  - Mode ditentukan server setelah login (GET /api/v1/mobile/profile):
+ *      collector → app kolektif offline (app.js);  cashier → loket kasir online (cashier.js);
+ *      null → tidak punya akses.  Mode terakhir disimpan agar kolektif tetap bisa dibuka offline.
  */
 (function () {
     'use strict';
@@ -26,6 +29,7 @@
     var session = { token: null, user: null, server: null };
     var aesKey = null;
     var started = false;
+    var currentMode = null;   // 'collector' | 'cashier'
     var hiddenAt = null;
     var readyResolve;
     var ready = new Promise(function (r) { readyResolve = r; });
@@ -225,6 +229,36 @@
         await Native.print({ address: address, data: b64(bytes) });
     }
 
+    // ───────────── API server (Bearer) ─────────────
+    function NetError(msg) { this.name = 'NetError'; this.message = msg; }
+    async function apiCall(method, path, body, timeoutMs) {
+        var ctrl = new AbortController();
+        var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 20000);
+        var res;
+        try {
+            res = await fetch(session.server + path, {
+                method: method, credentials: 'omit', cache: 'no-store', signal: ctrl.signal,
+                headers: Object.assign({ 'Accept': 'application/json', 'Authorization': 'Bearer ' + session.token }, body ? { 'Content-Type': 'application/json' } : {}),
+                body: body ? JSON.stringify(body) : undefined,
+            });
+        } catch (e) {
+            throw new NetError(e.name === 'AbortError' ? 'Koneksi terlalu lambat.' : 'Tidak ada koneksi ke server.');
+        } finally { clearTimeout(timer); }
+        var data = {};
+        try { data = await res.json(); } catch (e) { /* */ }
+        return { status: res.status, data: data };
+    }
+    function firstError(data) {
+        if (data && data.errors) { var k = Object.keys(data.errors)[0]; if (k) return data.errors[k][0]; }
+        return (data && data.message) || 'Terjadi kesalahan.';
+    }
+    async function apiOrThrow(method, path, body, timeoutMs) {
+        var r = await apiCall(method, path, body, timeoutMs);
+        if (r.status === 401) { window.KolektifAdapter.onAuthExpired(); throw new Error('Sesi login berakhir.'); }
+        if (r.status >= 400) throw new Error(firstError(r.data));
+        return r.data.data;
+    }
+
     // ───────────── adapter untuk app.js ─────────────
     var urls = {};
     function setUrls() {
@@ -246,7 +280,7 @@
             if (r.switched) return location.reload();
             setUrls();
             hideGate();
-            if (window.KolektifApp) window.KolektifApp.sync();
+            if (currentMode === 'collector' && window.KolektifApp) window.KolektifApp.sync();
         },
         logout: async function () {
             try {
@@ -257,10 +291,62 @@
             location.hash = '';
             location.reload();
         },
+        api: apiCall,
+        apiOrThrow: apiOrThrow,
+        firstError: firstError,
+        store: { get: sget, set: sset },
+        get user() { return session.user; },
+        lockNow: function () { return lockNow(); },
+        /** Izin cetak dari server (aturan sama dengan web). local_prints: cetak offline sebelumnya. */
+        authorizePrint: function (type, id, localPrints) {
+            return apiOrThrow('POST', '/api/v1/receipts/print', { type: type, id: id, local_prints: localPrints || 0 });
+        },
+        requestReprint: function (type, id, reason) {
+            return apiOrThrow('POST', '/api/v1/receipts/reprint-requests', { type: type, id: id, reason: reason });
+        },
+        printBytes: sendToPrinter,
         printers: async function () { return (await Native.printers()).devices || []; },
         print: function (ctx) { return sendToPrinter(ctx.printer.address, window.KolektifEscPos.receipt(ctx)); },
         testPrint: function (printer, company) { return sendToPrinter(printer.address, window.KolektifEscPos.testPage(company)); },
     };
+
+    // ───────────── mode (kolektif / kasir) ─────────────
+    /**
+     * Tanya server mode akun ini. Offline: pakai mode terakhir milik user yang sama
+     * (kolektif boleh offline; kasir akan menunggu online di cashier.js).
+     */
+    async function resolveMode() {
+        for (;;) {
+            var r = null;
+            try { r = await apiCall('GET', '/api/v1/mobile/profile', null, 15000); } catch (e) { r = null; }
+            if (r && r.status === 401) {
+                await forgetLogin();
+                var again = await screenLogin('Sesi berakhir. Silakan login lagi.');
+                if (again.switched) return location.reload();
+                if (!(await sget('pin_hash'))) await screenSetPin();
+                continue;
+            }
+            if (r && r.status === 200 && r.data.data) {
+                var p = r.data.data;
+                await sset('profile', JSON.stringify({ userId: session.user.id, mode: p.mode, company: p.company, permissions: p.permissions, message: p.message }));
+                return p;
+            }
+            var cached = await sget('profile');
+            cached = cached ? JSON.parse(cached) : null;
+            if (cached && cached.userId === session.user.id && cached.mode) return cached;
+            await new Promise(function (resolve) {
+                showGate(brand(session.user ? session.user.name : '') + '<div class="alert alert-warning">Butuh internet untuk menyiapkan aplikasi pertama kali.</div>'
+                    + '<button class="btn btn-primary w-100" id="g-retry">Coba lagi</button>');
+                document.getElementById('g-retry').addEventListener('click', resolve);
+            });
+        }
+    }
+
+    function screenNoAccess(message) {
+        showGate(brand(session.user ? session.user.name : '') + '<div class="alert alert-danger">' + h(message || 'Akun ini tidak punya akses aplikasi.') + '</div>'
+            + '<button class="btn btn-outline-danger w-100" id="g-out">Keluar</button>');
+        document.getElementById('g-out').addEventListener('click', function () { window.KolektifAdapter.logout(); });
+    }
 
     // ───────────── alur awal ─────────────
     async function boot() {
@@ -283,9 +369,17 @@
         else await screenUnlock();
 
         setUrls();
+        var profile = await resolveMode();
+        if (!profile || !profile.mode) return screenNoAccess(profile && profile.message);
         hideGate();
         started = true;
-        readyResolve();
+        currentMode = profile.mode;
+        if (profile.mode === 'cashier') {
+            // Loket kasir (online). app.js kolektif tidak dijalankan (ready tidak pernah selesai).
+            window.KolektifCashier.start({ adapter: window.KolektifAdapter, profile: profile, server: session.server });
+        } else {
+            readyResolve();
+        }
         if (sec.debuggable && (sec.rooted || sec.emulator)) {
             setTimeout(function () { console.warn('Build debug: pemeriksaan root/emulator dilewati.'); }, 0);
         }

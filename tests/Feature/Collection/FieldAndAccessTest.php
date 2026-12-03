@@ -212,6 +212,30 @@ class FieldAndAccessTest extends CollectionTestCase
         $this->actingAs($this->admin)->get(route('collection.kwitansi', ['visit' => $visit, 'ulang' => 1]))->assertSee('CETAK ULANG ke-2');
     }
 
+    public function test_kwitansi_lists_unpaid_billings_net_of_pending_collector_receipts(): void
+    {
+        $dec = $this->decPeriod();
+        $this->generateBillings($dec);
+        $this->assignments()->assign($dec, [$this->task->customer_id], $this->budi->id, null, $this->admin);
+        $this->task = CollectionAssignment::active()->sole();
+        $decBill = $this->billingOf($this->task->customer, $dec);
+
+        // Bayar 200.000: Nov lunas (masih menunggu persetujuan), Des sisa 100.000.
+        $this->receipt(200000)->assertSessionHasNoErrors();
+        $visit = CollectionVisit::sole();
+
+        $this->actingAs($this->budi)->get(route('collection.kwitansi', $visit))->assertOk()
+            ->assertSee('Tagihan belum dibayar')
+            ->assertSee($decBill->invoice_number)
+            ->assertDontSee($this->billing->invoice_number.' ', false) // Nov sudah dibayar ke petugas
+            ->assertSee('Total belum dibayar')->assertSee('Rp100.000');
+
+        // Sisa dibayar → tidak ada tunggakan lagi walau belum disahkan admin.
+        $this->receipt(100000, null, ['reason' => ''])->assertSessionHasNoErrors();
+        $this->actingAs($this->budi)->get(route('collection.kwitansi', CollectionVisit::latest('id')->first()))->assertOk()
+            ->assertDontSee('Tagihan belum dibayar')->assertSee('Tidak ada tagihan lain yang belum dibayar');
+    }
+
     public function test_partial_payment_requires_reason_and_spreads_over_oldest_billings(): void
     {
         $this->receipt(100000, null, ['reason' => ''])->assertSessionHasErrors('reason');

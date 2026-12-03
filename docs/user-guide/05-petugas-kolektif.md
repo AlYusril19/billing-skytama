@@ -36,6 +36,8 @@ Pilih **Tidak bayar**, lalu pilih alasannya, misalnya *tidak ada di rumah* atau 
 
 Kunjungan tetap tercatat sebagai bukti bahwa Anda sudah datang.
 
+Kwitansi juga mencantumkan **tagihan yang masih belum dibayar** pelanggan (setelah pembayaran ini), supaya pelanggan tahu sisa kewajibannya. Di App Offline, daftar ini diambil dari data unduhan terakhir.
+
 ## Kwitansi gagal tercetak?
 
 Tenang, tidak perlu mencatat ulang. Buka **Riwayat**, cari kwitansinya, lalu klik **Cetak ulang**. Kwitansi cetak ulang akan bertanda *"CETAK ULANG ke-…"*, dan setiap cetak ulang tercatat.

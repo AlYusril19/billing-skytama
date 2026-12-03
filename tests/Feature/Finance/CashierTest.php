@@ -161,7 +161,29 @@ class CashierTest extends FinanceTestCase
         $receipt = CashierReceipt::sole();
         $this->assertFalse($receipt->paidOff());
         $this->assertEquals(0, $receipt->change_amount);
-        $this->get(route('cashier.receipt', $receipt))->assertSee('BAYAR SEBAGIAN')->assertSee('Sisa tagihan Rp100.000');
+        $this->get(route('cashier.receipt', $receipt))->assertSee('BAYAR SEBAGIAN')->assertSee('Sisa tagihan Rp100.000')
+            ->assertSee('TAGIHAN BELUM DIBAYAR')->assertSee('Total belum dibayar');
+    }
+
+    public function test_receipts_list_bills_still_unpaid_at_print_time(): void
+    {
+        [, $oct, $nov] = $this->customerWithTwoBills();
+
+        // Admin: bayar Oktober → kwitansi menyebut November yang belum dibayar.
+        $this->post(route('billings.payments.store', $oct), ['amount' => 150000, 'payment_date' => '2026-11-30', 'payment_method' => 'cash']);
+        $octPayment = Payment::sole();
+        $this->get(route('payments.receipt', [$octPayment, 'cetak' => 1]))->assertOk()
+            ->assertSee('TAGIHAN BELUM DIBAYAR')->assertSee($nov->invoice_number)->assertSee('Rp150.000')
+            ->assertDontSee('Tidak ada tagihan lain');
+
+        // Kasir: lunasi November → kwitansi kasir tanpa tunggakan.
+        $this->actingAs($this->kasir)->post(route('cashier.store'), ['customer_id' => $nov->customer_id, 'billing_ids' => [$nov->id], 'cash_received' => 150000]);
+        $this->get(route('cashier.receipt', CashierReceipt::sole()))->assertOk()
+            ->assertDontSee('TAGIHAN BELUM DIBAYAR')->assertSee('Tidak ada tagihan lain yang belum dibayar');
+
+        // Cetak ulang kwitansi Oktober memakai kondisi terbaru.
+        $this->actingAs($this->user)->get(route('payments.receipt', $octPayment))->assertOk()
+            ->assertDontSee('TAGIHAN BELUM DIBAYAR')->assertSee('Tidak ada tagihan lain yang belum dibayar');
     }
 
     public function test_leftover_can_become_deposit_only_when_no_arrears_remain(): void

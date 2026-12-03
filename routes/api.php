@@ -8,8 +8,11 @@ use App\Http\Controllers\Api\V1\BillingController;
 use App\Http\Controllers\Api\V1\BillingPeriodController;
 use App\Http\Controllers\Api\V1\CollectionController;
 use App\Http\Controllers\Api\V1\CollectionSyncController;
+use App\Http\Controllers\Api\V1\CashierController as ApiCashierController;
+use App\Http\Controllers\Api\V1\MobileController;
 use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\CustomerImportController;
+use App\Http\Controllers\Api\V1\CustomerRatingController;
 use App\Http\Controllers\Api\V1\FinanceController;
 use App\Http\Controllers\Api\V1\NetworkActionController;
 use App\Http\Controllers\Api\V1\NetworkRouterController;
@@ -120,6 +123,13 @@ Route::prefix('v1')
             });
             Route::get('customers/{customer}', [CustomerController::class, 'show'])
                 ->middleware('perm:customers.view')->name('customers.show');
+
+            // Rating pelanggan semu 1–10 (hanya baca; untuk web teknisi & undian).
+            Route::middleware('perm:customer-ratings.view')->group(function () {
+                Route::get('customer-ratings', [CustomerRatingController::class, 'index'])->name('customer-ratings.index');
+                Route::get('customer-ratings/raffle-candidates', [CustomerRatingController::class, 'raffleCandidates'])->name('customer-ratings.raffle-candidates');
+                Route::get('customers/{customer}/rating', [CustomerRatingController::class, 'show'])->name('customers.rating');
+            });
             Route::match(['put', 'patch'], 'customers/{customer}', [CustomerController::class, 'update'])
                 ->middleware('perm:customers.update')->name('customers.update');
 
@@ -307,6 +317,22 @@ Route::prefix('v1')
                 ->middleware('perm:audit.view')->name('audit-logs.index');
             Route::get('audit-logs/{auditLog}', [AuditLogController::class, 'show'])
                 ->middleware('perm:audit.view')->name('audit-logs.show');
+
+            // ── APK Skytama (mobile/kolektif): penentu mode & izin cetak kwitansi ──
+            Route::get('mobile/profile', [MobileController::class, 'profile'])->name('mobile.profile');
+            Route::post('receipts/print', [MobileController::class, 'printReceipt'])->middleware('throttle:action')->name('receipts.print');
+            Route::post('receipts/reprint-requests', [MobileController::class, 'reprintRequest'])->middleware('throttle:action')->name('receipts.reprint-requests.store');
+
+            // ── Loket kasir (APK mode kasir, wajib online) — sama dengan loket web ──
+            Route::prefix('cashier')->name('cashier.')->group(function () {
+                Route::middleware('perm:cashier.operate')->group(function () {
+                    Route::get('customers', [ApiCashierController::class, 'customers'])->middleware('throttle:120,1')->name('customers');
+                    Route::get('customers/{customer}', [ApiCashierController::class, 'customer'])->name('customer');
+                    Route::post('payments', [ApiCashierController::class, 'pay'])->middleware('throttle:action')->name('pay');
+                });
+                Route::get('receipts/{receipt}', [ApiCashierController::class, 'receipt'])->middleware('perm:cashier.operate,cashier.report')->name('receipt');
+                Route::get('report', [ApiCashierController::class, 'report'])->middleware('perm:cashier.operate,cashier.report')->name('report');
+            });
 
             // ── Penagihan kolektif ──
             Route::prefix('collection')->name('collection.')->group(function () {

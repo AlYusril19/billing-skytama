@@ -44,7 +44,7 @@ MODULE = OrderedDict([
     ('CustomerPortal', 'Admin portal pelanggan'), ('PortalAdmin', 'Admin portal pelanggan'),
     ('Portal', 'Portal pelanggan'),
     ('PublicCatalog', 'Landing page'),
-    ('Collection', 'Penagihan kolektif'), ('CollectionSync', 'Penagihan kolektif'),
+    ('Collection', 'Penagihan kolektif'), ('CollectionSync', 'Penagihan kolektif'), ('Mobile', 'Penagihan kolektif'), ('Cashier', 'Pembayaran'),
 ])
 
 def area(r):

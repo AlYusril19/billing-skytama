@@ -92,6 +92,12 @@ class Customer extends Model
         return $this->hasMany(CustomerCompensation::class);
     }
 
+    /** Rating semu 1–10 (tabel turunan, lihat CustomerRatingService). */
+    public function rating()
+    {
+        return $this->hasOne(CustomerRating::class);
+    }
+
     /** Akun login portal pelanggan (Phase 12). */
     public function portalAccount()
     {

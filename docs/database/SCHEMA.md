@@ -1,13 +1,13 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-02 18:26.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-03 11:43.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
-Total **69 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+Total **70 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
 
 ## Daftar isi
 
-- **Pelanggan & layanan**: [customers](#customers), [customer_files](#customer_files), [customer_services](#customer_services), [service_catalogs](#service_catalogs), [service_packages](#service_packages), [service_package_changes](#service_package_changes), [service_connections](#service_connections)
+- **Pelanggan & layanan**: [customers](#customers), [customer_files](#customer_files), [customer_ratings](#customer_ratings), [customer_services](#customer_services), [service_catalogs](#service_catalogs), [service_packages](#service_packages), [service_package_changes](#service_package_changes), [service_connections](#service_connections)
 - **Penagihan**: [billing_periods](#billing_periods), [billings](#billings), [collection_targets](#collection_targets), [compensation_applications](#compensation_applications), [customer_compensations](#customer_compensations), [receipt_prints](#receipt_prints), [receipt_reprint_requests](#receipt_reprint_requests), [cashier_receipts](#cashier_receipts), [opening_balance_batches](#opening_balance_batches)
 - **Pembayaran & saldo**: [payments](#payments), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
 - **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states)
@@ -82,6 +82,36 @@ Model: `App\Models\CustomerFile`
 **Foreign key:** `customer_id` → `customers.id` (on delete cascade); `uploaded_by` → `users.id` (on delete set null)
 
 **Index:** `customer_files_customer_id_foreign` (customer_id); `customer_files_uploaded_by_foreign` (uploaded_by)
+
+### customer_ratings
+
+Rating pelanggan semu 1–10 (tabel turunan, dihitung harian `customers:rate`): skor, tier prioritas, kandidat undian, rincian komponen JSON, versi rumus. Pelanggan terarsip tidak dinilai.
+
+Model: `App\Models\CustomerRating`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_id` | bigint(20) unsigned |  |  | UNI |
+| `customer_service_id` | bigint(20) unsigned | ya |  | MUL |
+| `score` | tinyint(3) unsigned |  |  | MUL |
+| `score_raw` | decimal(5,2) |  |  |  |
+| `tier` | varchar(10) |  |  |  |
+| `raffle_eligible` | tinyint(1) |  | `0` | MUL |
+| `service_status` | varchar(20) |  |  |  |
+| `tenure_months` | smallint(5) unsigned |  | `0` |  |
+| `overdue_count` | smallint(5) unsigned |  | `0` |  |
+| `overdue_amount` | decimal(15,2) |  | `0.00` |  |
+| `outstanding_amount` | decimal(15,2) |  | `0.00` |  |
+| `components` | longtext |  |  |  |
+| `formula_version` | varchar(20) |  |  |  |
+| `calculated_at` | timestamp |  | `current_timestamp()` | MUL on update current_timestamp() |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `customer_id` → `customers.id` (on delete cascade); `customer_service_id` → `customer_services.id` (on delete set null)
+
+**Index:** `customer_ratings_calculated_at_index` (calculated_at); UNIQUE `customer_ratings_customer_id_unique` (customer_id); `customer_ratings_customer_service_id_foreign` (customer_service_id); `customer_ratings_raffle_eligible_score_index` (raffle_eligible,score); `customer_ratings_score_score_raw_index` (score,score_raw)
 
 ### customer_services
 
@@ -452,6 +482,7 @@ Model: `App\Models\CashierReceipt`
 |---|---|---|---|---|
 | `id` | bigint(20) unsigned |  |  | PRI auto_increment |
 | `receipt_number` | varchar(30) |  |  | UNI |
+| `client_uuid` | char(36) | ya |  | UNI |
 | `customer_id` | bigint(20) unsigned |  |  | MUL |
 | `cashier_user_id` | bigint(20) unsigned |  |  | MUL |
 | `received_at` | datetime |  |  | MUL |
@@ -467,7 +498,7 @@ Model: `App\Models\CashierReceipt`
 
 **Foreign key:** `cashier_user_id` → `users.id` (on delete restrict); `customer_deposit_id` → `customer_deposits.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict)
 
-**Index:** `cashier_receipts_cashier_user_id_received_at_index` (cashier_user_id,received_at); `cashier_receipts_customer_deposit_id_foreign` (customer_deposit_id); `cashier_receipts_customer_id_foreign` (customer_id); UNIQUE `cashier_receipts_receipt_number_unique` (receipt_number); `cashier_receipts_received_at_index` (received_at)
+**Index:** `cashier_receipts_cashier_user_id_received_at_index` (cashier_user_id,received_at); UNIQUE `cashier_receipts_client_uuid_unique` (client_uuid); `cashier_receipts_customer_deposit_id_foreign` (customer_deposit_id); `cashier_receipts_customer_id_foreign` (customer_id); UNIQUE `cashier_receipts_receipt_number_unique` (receipt_number); `cashier_receipts_received_at_index` (received_at)
 
 ### opening_balance_batches
 

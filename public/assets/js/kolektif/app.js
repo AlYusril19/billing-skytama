@@ -561,25 +561,31 @@
         return 'KS' + state.userId + '-' + String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + x;
     }
 
-    /** Cetak ulang mandiri: maks. 3x dan hanya di hari transaksi (sama dengan aturan di server). */
-    var REPRINT_LIMIT = 3;
-    function reprintBlocked(q) {
-        var count = q.printCount || 0;
-        if (count === 0) return null;
-        var made = new Date(q.createdAt || q.recordedAt);
-        if (made.toDateString() !== new Date().toDateString()) {
-            return 'Cetak ulang mandiri hanya bisa di hari transaksi. Minta persetujuan admin lewat web: Riwayat → Kwitansi → Cetak ulang (setelah data tersinkron).';
-        }
-        if (count - 1 >= REPRINT_LIMIT) {
-            return 'Batas cetak ulang (' + REPRINT_LIMIT + 'x) sudah habis. Minta persetujuan admin lewat web: Riwayat → Kwitansi → Cetak ulang (setelah data tersinkron).';
-        }
-        return null;
+    /**
+     * Tagihan yang masih belum dibayar setelah pembayaran ini, untuk kwitansi cetak.
+     * Sama dengan server: pembayaran dialokasikan ke tagihan terlama dulu, termasuk
+     * pembayaran lokal sebelumnya yang belum tercermin di unduhan terakhir.
+     */
+    function unpaidAfter(t, amount) {
+        var left = localPaidFor(t.id) + Number(amount || 0);
+        var rows = [];
+        (t.billings || []).filter(function (b) { return Number(b.available) > 0; }).forEach(function (b) {
+            var open = Number(b.available), take = Math.min(open, left);
+            left = round2(left - take);
+            open = round2(open - take);
+            if (open > 0) rows.push({ invoice: b.invoice_number, period: b.period_start ? b.period_start.slice(0, 7) : '', due: b.due_date || '', amount: open });
+        });
+        return rows;
     }
 
+    /**
+     * Cetak kwitansi kolektif (APK).
+     * - Cetak pertama: selalu boleh, juga saat offline (kwitansi SEMENTARA, nomor lapangan KS…).
+     * - Cetak ulang: hanya setelah catatan tersinkron & online. Izin diberikan server dengan aturan
+     *   yang sama dengan web (ReceiptPrintGuard: maks. 3x di hari transaksi, selebihnya persetujuan admin).
+     */
     async function printItem(q, auto) {
         if (!A.print) return;
-        var blocked = reprintBlocked(q);
-        if (blocked) { toast(blocked, 'warning'); return; }
         var cfg = await getMeta('printer', {}) || {};
         if (!cfg.address) {
             // Cetak otomatis tidak boleh mengganggu alur simpan: cukup beri tahu.
@@ -587,16 +593,38 @@
             if (!auto) location.hash = '#/printer';
             return;
         }
+        var reprintNo = null;
+        if ((q.printCount || 0) > 0) {
+            var visitId = q.result && q.result.visit_id;
+            if (q.status !== 'synced' || !visitId) { toast('Cetak ulang bisa setelah catatan terkirim ke server.', 'warning'); return; }
+            if (!A.authorizePrint) return;
+            var auth;
+            try { auth = await A.authorizePrint('kolektif', visitId, q.printCount); }
+            catch (e) { toast('Cetak ulang butuh internet. ' + (e && e.message ? e.message : ''), 'warning'); return; }
+            if (!auth.allowed) { await askReprintApproval(auth, 'kolektif', visitId); return; }
+            reprintNo = auth.reprint_no;
+        }
         try {
             await A.print({
                 printer: cfg, item: q, company: (state.snap && state.snap.company) || {},
-                methods: state.snap ? state.snap.options.methods : {}, reprint: (q.printCount || 0) > 0,
+                methods: state.snap ? state.snap.options.methods : {}, reprint: reprintNo != null, reprintNo: reprintNo,
             });
             await updateQueue(q.uuid, { printCount: (q.printCount || 0) + 1 });
-            toast((q.printCount > 1 ? 'Cetak ulang' : 'Kwitansi') + ' terkirim ke printer.', 'success');
+            toast((reprintNo ? 'Cetak ulang ke-' + reprintNo : 'Kwitansi') + ' terkirim ke printer.', 'success');
         } catch (e) {
             toast('Gagal mencetak: ' + (e && e.message ? e.message : e), 'danger');
         }
+    }
+
+    /** Batas cetak ulang habis → tawarkan minta persetujuan admin (sekali per permintaan). */
+    async function askReprintApproval(auth, type, id) {
+        var req = auth.request;
+        if (req && req.status === 'pending') { toast('Permintaan cetak ulang masih menunggu persetujuan admin.', 'info'); return; }
+        if (!confirm((auth.message || 'Cetak ulang perlu persetujuan admin.') + ' Kirim permintaan ke admin?')) return;
+        var reason = prompt('Alasan cetak ulang (mis. printer macet, kertas habis):', '');
+        if (!reason || reason.trim().length < 5) { toast('Alasan minimal 5 huruf.', 'warning'); return; }
+        try { await A.requestReprint(type, id, reason.trim()); toast('Permintaan dikirim. Cetak lagi setelah admin menyetujui.', 'success'); }
+        catch (e) { toast('Gagal mengirim permintaan: ' + (e && e.message ? e.message : e), 'danger'); }
     }
 
     async function renderPrinter() {
@@ -1068,6 +1096,7 @@
                     customerCode: t.customer ? t.customer.customer_code : '', period: t.billing_period ? t.billing_period.code : '',
                     invoices: (t.billings || []).filter(function (b) { return b.status === 'unpaid'; }).map(function (b) { return b.invoice_number; }),
                     availableBefore: avail, collector: state.snap.user ? state.snap.user.name : '',
+                    unpaidAfter: unpaidAfter(t, payload.amount),
                 } : null,
             };
             var btn = form.querySelector('#ka-save');

@@ -482,6 +482,12 @@ Alamat portal: `{APP_URL}/portal` (login pelanggan, terpisah dari login admin/Gu
 payments:reconcile-online   setiap hari 03:15 WIB
 ```
 
+Rating pelanggan semu (prioritas gangguan & kandidat undian, lihat [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md)):
+
+```text
+customers:rate              setiap hari 04:00 WIB   (manual: php artisan customers:rate [--customer=ID])
+```
+
 Mengecek ulang transaksi gagal/kedaluwarsa 3 hari terakhir ke API status Duitku (callback yang hilang)
 dan menandai *Perlu dicek* transaksi dibayar yang tidak punya catatan pembayaran/saldo.
 

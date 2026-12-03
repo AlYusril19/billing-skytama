@@ -18,6 +18,7 @@ Sistem billing dan operasional ISP untuk Skynet Media Utama.
 | **Serah terima / developer baru**: urutan baca yang disarankan | README ini → [ARCHITECTURE.md](ARCHITECTURE.md) → [modules/BUSINESS-LOGIC.md](modules/BUSINESS-LOGIC.md) → [DEVELOPMENT.md](DEVELOPMENT.md) → [testing/TESTING.md](testing/TESTING.md) |
 | Memahami susunan kode, alur request, versi, dan letak fitur | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Memahami aturan bisnis (generate, prorata, outstanding, pembayaran, deposit, kompensasi, target) | [modules/BUSINESS-LOGIC.md](modules/BUSINESS-LOGIC.md) |
+| Rating pelanggan semu 1–10 (prioritas gangguan untuk web teknisi, kandidat undian) | [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md), API di [API.md](API.md) bagian 11f |
 | Memasukkan tunggakan lama / bayar sebagian / bayar di muka saat go-live (saldo awal) | [modules/OPENING-BALANCE.md](modules/OPENING-BALANCE.md), langkah cut-over di [deployment/DEPLOYMENT.md](deployment/DEPLOYMENT.md) |
 | Melihat semua tabel, kolom, index, FK, dan ERD | [DATABASE.md](DATABASE.md) → [database/SCHEMA.md](database/SCHEMA.md), [database/ERD.md](database/ERD.md) |
 | Mencari URL web/API, permission-nya, dan controller-nya | [ROUTES.md](ROUTES.md) |
@@ -49,7 +50,7 @@ docs/
 ├─ DATABASE.md  PAYMENTS.md  COLLECTION.md  LANDING.md
 ├─ api/README.md           indeks API
 ├─ database/               SCHEMA.md, ERD.md (otomatis)
-├─ modules/                BUSINESS-LOGIC.md, OPENING-BALANCE.md
+├─ modules/                BUSINESS-LOGIC.md, OPENING-BALANCE.md, CUSTOMER-RATING.md
 ├─ permissions/            README.md, PERMISSIONS.md (otomatis)
 ├─ configuration/          CONFIGURATION.md
 ├─ deployment/             DEPLOYMENT.md

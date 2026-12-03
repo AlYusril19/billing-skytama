@@ -103,6 +103,8 @@
 
         <div class="stamp">{{ $paidOff ? 'LUNAS' : 'BAYAR SEBAGIAN' }}</div>
 
+        @include('receipts.partials.unpaid-thermal', ['unpaid' => $unpaid ?? null, 'rp' => $rp])
+
         <div class="sign sm">
             Diterima oleh,
             <div class="space"></div>

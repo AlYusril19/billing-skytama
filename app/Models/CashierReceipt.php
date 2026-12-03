@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class CashierReceipt extends Model
 {
     protected $fillable = [
-        'receipt_number', 'customer_id', 'cashier_user_id', 'received_at',
+        'receipt_number', 'client_uuid', 'customer_id', 'cashier_user_id', 'received_at',
         'total_paid', 'deposit_amount', 'cash_received', 'change_amount',
         'customer_deposit_id', 'items', 'notes',
     ];

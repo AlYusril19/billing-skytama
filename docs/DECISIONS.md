@@ -518,3 +518,25 @@ Detail: [NOTIFICATION_CENTER.md](NOTIFICATION_CENTER.md) bagian 13–14.
 - Data dibahas = `ref_type`/`ref_id` dengan daftar objek yang sama seperti Diskusi (`CommentSubjects`), dimulai dari tombol **Bahas via chat**. Hak lihat mengikuti objeknya: pengirim harus berhak; penerima tanpa hak hanya melihat jenisnya. Data menempel di satu pesan; balasan membawa label topiknya. Tautkan data dari dalam chat (cari tagihan dsb.) belum dibuat.
 - Pesan suara dikompres **saat merekam** (Opus 16 kbps mono, ±105 KB/menit) karena server tanpa ffmpeg. Server memeriksa format, durasi, dan bitrate (menolak rekaman tak terkompres), lalu menyimpan terenkripsi seperti gambar. Batas 5 menit / 1,5 MB.
 
+## Keterangan tagihan belum dibayar di kwitansi (2026-12-03)
+
+**Masalah.** Pelanggan sering tidak tahu masih punya tagihan lain setelah membayar satu bulan.
+
+**Keputusan.** Kwitansi kasir, admin (58mm), dan kolektif (web) menampilkan blok *Tagihan belum dibayar* dari `App\Services\Receipts\UnpaidBillingsSummary`: semua tagihan `unpaid` pelanggan, sisa = sisa sistem dikurangi setoran kolektif yang masih *pending* (uangnya sudah di tangan petugas), urut periode, maks. 6 baris lalu "+N tagihan lain", plus total. Dihitung **saat kwitansi dibuka/dicetak**, sehingga cetak ulang memakai kondisi terbaru dan mencantumkan waktu "per …" (Asia/Jakarta). Bila tidak ada, tertulis "Tidak ada tagihan lain yang belum dibayar". App Offline menghitungnya saat transaksi disimpan dari data unduhan terakhir (alokasi ke tagihan terlama, sama dengan server) dan mencetaknya lewat `escpos.js`; transaksi lama tanpa data ini dicetak tanpa blok. Hanya informasi, tidak mengubah nominal tagihan.
+
+## Rating pelanggan semu 1–10 (2026-12-03)
+
+**Masalah.** Saat ada gangguan jaringan atau antrean tiket teknisi, belum ada dasar untuk memilih pelanggan yang didahulukan. Ke depan juga dibutuhkan daftar kandidat undian berhadiah. Data ini akan diambil web teknisi, yang merupakan aplikasi terpisah.
+
+**Keputusan.**
+
+- Rating dihitung otomatis dari data Billing yang sudah ada, bukan diisi manual. Komponen dan bobotnya: ketepatan bayar 30, tunggakan saat ini 25, lama berlangganan 15, nilai paket 10, riwayat suspend 10, janji bayar ke kolektif 5, bayar mandiri (bukan ditagih petugas) 5. Skor = 1 + round(mentah × 9 / 100). Bobot, ambang, dan versi rumus ada di `config/rating.php`. Setiap baris menyimpan `formula_version`.
+- Disimpan di tabel turunan `customer_ratings` (1 baris per pelanggan), **bukan** kolom di `customers`. Tabel ini boleh dikosongkan dan dihitung ulang kapan saja. Rating murni penanda: tidak mengubah nominal tagihan, status layanan, suspend, atau notifikasi, dan tidak ditampilkan ke pelanggan.
+- Pelanggan terarsip/blacklist, prospek, dan layanan pending/terminated **dikecualikan** (tidak punya baris; barisnya dihapus saat hitung ulang). Dikecualikan dipilih alih-alih ditandai karena pelanggan terarsip bukan lagi pelanggan aktif yang dilayani teknisi atau ikut undian. API tetap menyaring arsip walau barisnya belum dibersihkan.
+- Hanya pembayaran sah yang dihitung. Setoran kolektif pending tidak dihitung, sesuai aturan pending ≠ lunas. Tagihan saldo awal tidak dinilai ketepatannya (tanggalnya berasal dari pembukuan lama), tetapi tetap dihitung sebagai tunggakan.
+- Dihitung harian 04:00 WIB lewat `customers:rate` (idempoten, upsert per pelanggan, per 500 pelanggan dengan query agregat). Tidak dihitung ulang seketika setiap ada pembayaran, karena prioritas teknisi tidak membutuhkan ketelitian per menit dan cara ini menghindari beban di jalur pembayaran.
+- Kandidat undian: skor ≥ 8, layanan aktif, tanpa tagihan lewat jatuh tempo, berlangganan ≥ 3 bulan. Endpoint boleh melonggarkan skor dan lama langganan, tetapi syarat aktif dan tanpa tunggakan tidak bisa dilonggarkan.
+- Akses lewat API v1 baca-saja dengan permission baru `customer-ratings.view` (admin & operator). Permission ini ikut hak bawaan `X-API-Key` (`*.view`), sehingga web teknisi bisa memakai API key server-to-server. Respons menyertakan alamat, HP, dan koordinat pelanggan karena teknisi membutuhkannya di lapangan. Kolektif dan kasir tidak mendapat permission ini.
+- Belum ada UI admin, override manual, atau sinyal dari tiket gangguan. Aplikasi teknisi belum mengirim data ke Billing.
+
+Detail: [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md).

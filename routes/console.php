@@ -84,4 +84,10 @@ if (config('services.routeros.scheduler_worker')) {
         ->runInBackground();
 }
 
+// Rating pelanggan semu 1–10 (prioritas gangguan & kandidat undian), setelah generate tagihan.
+Schedule::command('customers:rate')
+    ->dailyAt('04:00')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping(60);
+
 Schedule::command('model:prune', ['--model' => [NetworkSyncLog::class]])->dailyAt('02:30');

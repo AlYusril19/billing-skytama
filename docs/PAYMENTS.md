@@ -109,6 +109,23 @@ Role bawaan:
   - `POST /api/v1/payments/{id}/verify`: `verified=false` untuk membatalkan, dengan catatan wajib.
   - `PUT /api/v1/payments/{id}`: ubah info.
 
+### Loket kasir dari APK (mode kasir)
+
+APK `mobile/kolektif` masuk **mode kasir** untuk akun dengan izin `cashier.operate` yang bukan petugas kolektif aktif (kasir, admin, superadmin, operator, …). Mode ini **wajib online** karena pembayaran langsung sah, dan memakai `CashierService` yang sama dengan loket web.
+
+| Endpoint | Fungsi |
+|---|---|
+| `GET /api/v1/mobile/profile` | Penentu mode APK: `collector` / `cashier` / `null`, plus info perusahaan & izin |
+| `GET /api/v1/cashier/customers?q=` | Cari pelanggan (min. 2 huruf) + total & jumlah tagihan belum lunas |
+| `GET /api/v1/cashier/customers/{id}` | Tagihan belum lunas, jatuh tempo terlama dulu |
+| `POST /api/v1/cashier/payments` | `client_uuid` (wajib, idempotency), `customer_id`, `billing_ids[]`, `cash_received`, `to_deposit`, `notes`. **201** baru, **200** kiriman ulang (`duplicate: true`, kwitansi pertama). |
+| `GET /api/v1/cashier/receipts/{id}` | Data kwitansi (kasir pemilik atau `cashier.report`) |
+| `GET /api/v1/cashier/report?date=&cashier_id=` | Kas hari ini (kasir sendiri) / bebas tanggal & kasir untuk `cashier.report` |
+| `POST /api/v1/receipts/print` | Izin cetak kwitansi `kasir` / `kolektif` lewat `ReceiptPrintGuard` (maks. 3x cetak ulang di hari transaksi). `local_prints` = cetak offline APK kolektif sebelumnya. |
+| `POST /api/v1/receipts/reprint-requests` | Minta persetujuan cetak ulang ke admin (`reason` min. 5 huruf) |
+
+`cashier_receipts.client_uuid` (unik, migrasi `2026_12_08_100000`) mencegah pelanggan tercatat bayar dua kali bila kasir menekan ulang setelah sinyal putus. Kiriman ulang dicatat di audit `cashier.payment_duplicate`; UUID milik kasir lain ditolak (422).
+
 ## 6. Audit trail
 
 | Event | Isi |

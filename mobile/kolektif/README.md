@@ -1,7 +1,16 @@
-# Skytama Kolektif (APK petugas penagihan)
+# Skytama Kolektif (APK petugas penagihan & kasir)
 
-Aplikasi Android untuk petugas kolektif: bekerja penuh **offline**, sinkron aman ke Skytama Billing,
-dan **cetak kwitansi langsung ke printer thermal Bluetooth 58mm** tanpa aplikasi pihak ketiga.
+Aplikasi Android Skytama Billing dengan **dua mode**, dipilih otomatis oleh server setelah login:
+
+| Login sebagai | Mode | Koneksi | Pembayaran |
+|---|---|---|---|
+| Petugas kolektif aktif | **Kolektif** | Boleh **offline** (sinkron nanti) | Setoran **pending** → disahkan admin/operator |
+| Punya izin `cashier.operate` (kasir, admin, superadmin, operator, role lain yang diberi izin kasir) | **Kasir** (loket) | **Wajib online** | **Langsung sah** (sama dengan loket web) |
+| Lainnya | — | — | Ditolak: "tidak punya akses aplikasi" |
+
+Petugas kolektif aktif selalu masuk mode kolektif walau juga punya izin kasir. Mode ditentukan
+`GET /api/v1/mobile/profile`; mode terakhir disimpan aman di HP agar mode kolektif tetap bisa dibuka offline.
+Kedua mode **cetak kwitansi langsung ke printer thermal Bluetooth 58mm** tanpa aplikasi pihak ketiga.
 
 Dibangun dengan **Capacitor 7**. Logika offline (antrean, sinkron idempotent, tampilan) memakai berkas
 yang sama dengan PWA web: `public/assets/js/kolektif/app.js`. Bagian khusus APK ada di `src/` dan
@@ -13,7 +22,8 @@ plugin Java `android/app/src/main/java/id/skytama/kolektif/KolektifNativePlugin.
 |---|---|
 | `src/index.html` | Shell app (CSP ketat, tanpa CDN) |
 | `src/native.js` | Login Gudang, token di Keystore, enkripsi data lokal, PIN/sidik jari, kunci otomatis, cetak |
-| `src/escpos.js` | Penyusun kwitansi ESC/POS 58mm (32 kolom) + QR opsional |
+| `src/cashier.js` | Mode kasir (online): cari pelanggan, pilih tagihan, uang diterima/kembalian/deposit, bayar, kwitansi, kas hari ini, printer |
+| `src/escpos.js` | Penyusun kwitansi ESC/POS 58mm (32 kolom): kolektif (`receipt`) & kasir (`cashierReceipt`) + QR opsional |
 | `scripts/build-web.mjs` | Menyusun `www/` (src + aset bersama dari `public/`) & `capacitor.config.json` |
 | `android/` | Proyek Android (Gradle). Plugin native, manifest, konfigurasi jaringan |
 
@@ -31,9 +41,22 @@ plugin Java `android/app/src/main/java/id/skytama/kolektif/KolektifNativePlugin.
 | Batas offline | Bila tidak sinkron lebih dari `COLLECTION_OFFLINE_MAX_HOURS` (bawaan 24 jam, dari server), input baru ditolak sampai sinkron. |
 | Server | Aturan server tetap berlaku: petugas aktif, penugasan cocok, outstanding dihitung ulang, idempotent per `client_uuid`, konflik masuk pemeriksaan admin. Billing baru lunas setelah setoran disahkan. |
 
+## Mode kasir (wajib online)
+
+- Alur: **cari pelanggan** (nama / alias / kode / No. HP / desa) → **pilih tagihan** (semua terpilih, jatuh tempo terlama dulu) → **uang diterima** (tombol uang pas / 50rb / 100rb / 200rb) → kembalian atau **titip deposit** (hanya bila semua tagihan dipilih) → konfirmasi → **Bayar** → kwitansi `KWK-yymmdd-nnnn` tercetak otomatis.
+- Server: `CashierService` yang sama dengan loket web → `PaymentService::record()` langsung (billing lunas seketika) + audit `cashier.payment`.
+- **Tidak bisa bayar dua kali**: setiap transaksi membawa `client_uuid`. Bila sinyal putus setelah server menyimpan, tombol berubah jadi *Kirim ulang (aman, tidak dobel)* dengan UUID yang sama → server mengembalikan kwitansi yang sama (`cashier_receipts.client_uuid` unik, audit `cashier.payment_duplicate`).
+- **Offline = terkunci**: layar penuh "Kasir wajib online" (cek ulang tiap 15 detik / saat jaringan kembali). Tidak ada data pelanggan atau transaksi kasir yang disimpan di HP.
+- **Kas hari ini**: transaksi & uang di laci milik kasir sendiri (pemegang `cashier.report` melihat semua kasir).
+- API: `GET /api/v1/cashier/customers?q=`, `GET /api/v1/cashier/customers/{id}`, `POST /api/v1/cashier/payments`, `GET /api/v1/cashier/receipts/{id}`, `GET /api/v1/cashier/report`.
+
 ## Kwitansi cetak (58mm)
 
-- Setelah menyimpan setoran, kwitansi tercetak otomatis (bisa dimatikan di menu *Printer*), dan bisa dicetak ulang dari baris catatan (*Cetak*; tertulis "CETAK ULANG ke-N").
+- **Aturan cetak ulang sama dengan web** (`ReceiptPrintGuard`): cetak pertama bebas; cetak ulang maks. **3x di hari transaksi**, selebihnya **persetujuan admin** (APK menawarkan kirim permintaan + alasan). APK minta izin lewat `POST /api/v1/receipts/print` sebelum mencetak; permintaan lewat `POST /api/v1/receipts/reprint-requests`. Semua cetak tercatat di riwayat cetak & audit yang sama dengan web.
+- **Kasir**: setiap cetak (termasuk pertama) lewat izin server.
+- **Kolektif**: cetak **pertama** boleh offline (kwitansi SEMENTARA). Cetak **ulang** hanya setelah catatan tersinkron & online; cetak offline sebelumnya dicatat server sebagai cetak asli (`local_prints`) agar hitungan cetak ulang benar.
+
+- Setelah menyimpan setoran / pembayaran, kwitansi tercetak otomatis (bisa dimatikan di menu *Printer*); cetak ulang tertulis "CETAK ULANG ke-N" (nomor dari server).
 - Saat offline kwitansi berstatus **SEMENTARA** dengan nomor lapangan `KS<id petugas>-<yymmdd>-<4 karakter>`. Nomor ini ikut terkirim dan disimpan server (`collection_visits.client_receipt_code`), tampil di daftar pengesahan setoran & kwitansi web. Setelah sinkron, cetak ulang menampilkan **nomor resmi** `KW-...`.
 - Isi: identitas perusahaan (dari Konfigurasi), nomor, tanggal, pelanggan, periode/invoice, nominal, metode, sisa tagihan, keterangan, petugas, catatan "sah setelah disahkan kantor", QR nomor (opsional).
 - Printer harus dipasangkan (pair) dulu di Pengaturan Bluetooth HP, lalu dipilih di menu *Printer* → *Tes cetak*.

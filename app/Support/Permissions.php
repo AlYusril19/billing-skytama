@@ -36,6 +36,9 @@ final class Permissions
             'customers.update' => 'Ubah customer',
             'customers.archive' => 'Arsipkan & pulihkan customer',
         ]],
+        'customer_ratings' => ['label' => 'Rating Pelanggan', 'permissions' => [
+            'customer-ratings.view' => 'Lihat rating pelanggan semu (prioritas gangguan & kandidat undian)',
+        ]],
         'services' => ['label' => 'Layanan Pelanggan', 'permissions' => [
             'services.view' => 'Lihat layanan pelanggan',
             'services.create' => 'Tambah layanan',
@@ -147,6 +150,7 @@ final class Permissions
     public const DEFAULTS = [
         self::ADMIN => [
             'customers.view', 'customers.create', 'customers.update', 'customers.archive',
+            'customer-ratings.view',
             'services.view', 'services.create', 'services.update', 'services.delete',
             'catalog.view', 'catalog.manage',
             'billings.view', 'billing-periods.view', 'billing-periods.manage', 'billings.suspension',
@@ -176,7 +180,7 @@ final class Permissions
             'collection.tasks', 'collection.visit', 'collection.receive-payment',
         ],
         self::OPERATOR => [
-            'customers.view', 'customers.create', 'customers.update',
+            'customers.view', 'customers.create', 'customers.update', 'customer-ratings.view',
             'services.view', 'services.create', 'services.update',
             'billings.view', 'billing-periods.view',
             'payments.create', 'payments.online', 'reports.view', 'notifications.remind',

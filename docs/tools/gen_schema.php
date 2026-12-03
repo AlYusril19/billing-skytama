@@ -28,6 +28,7 @@ $modules = [
     'Pelanggan & layanan' => [
         'customers' => 'Data pelanggan (soft delete = arsip / blacklist). NIK, phone & NPWP unik.',
         'customer_files' => 'Berkas lampiran customer.',
+        'customer_ratings' => 'Rating pelanggan semu 1–10 (tabel turunan, dihitung harian `customers:rate`): skor, tier prioritas, kandidat undian, rincian komponen JSON, versi rumus. Pelanggan terarsip tidak dinilai.',
         'customer_services' => 'Layanan internet pelanggan (aturan: 1 customer = 1 layanan aktif). Status pending/active/suspended/terminated.',
         'service_catalogs' => 'Katalog / kelompok layanan (induk paket).',
         'service_packages' => 'Paket internet & harga bulanan (sumber harga untuk billing dan landing page).',

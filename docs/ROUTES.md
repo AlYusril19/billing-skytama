@@ -139,6 +139,11 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 |---|---|---|---|---|---|
 | POST | `/billings/{billing}/payments` | billings.payments.store | payments.create |  | Payment@store |
 | GET | `/billings/{billing}/payments/create` | billings.payments.create | payments.create |  | Payment@create |
+| GET | `/kasir` | cashier.index | cashier.operate |  | Cashier@index |
+| POST | `/kasir/bayar` | cashier.store | cashier.operate | action | Cashier@store |
+| GET | `/kasir/kwitansi/{receipt}` | cashier.receipt | cashier.operate / cashier.report / payments.view / billings.view |  | Cashier@receipt |
+| GET | `/kasir/laporan` | cashier.report | cashier.operate / cashier.report |  | Cashier@report |
+| GET | `/kasir/pelanggan` | cashier.customers | cashier.operate | 120,1 | Cashier@customers |
 | GET | `/online-payments` | online-payments.index | payments.online |  | OnlinePayment@index |
 | POST | `/online-payments/{onlinePayment}/check` | online-payments.check | payments.online | sensitive | OnlinePayment@check |
 | POST | `/payments/verify-bulk` | payments.verify-bulk | payments.reconcile | action | PaymentAdmin@bulkVerify |
@@ -343,11 +348,6 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/customers/alias` | customers.alias.store | customers.update | sensitive | CustomerAlias@store |
 | POST | `/customers/alias/preview` | customers.alias.preview | customers.update | action | CustomerAlias@preview |
 | GET | `/customers/alias/template` | customers.alias.template | customers.update |  | CustomerAlias@template |
-| GET | `/kasir` | cashier.index | cashier.operate |  | Cashier@index |
-| POST | `/kasir/bayar` | cashier.store | cashier.operate | action | Cashier@store |
-| GET | `/kasir/kwitansi/{receipt}` | cashier.receipt | cashier.operate / cashier.report / payments.view / billings.view |  | Cashier@receipt |
-| GET | `/kasir/laporan` | cashier.report | cashier.operate / cashier.report |  | Cashier@report |
-| GET | `/kasir/pelanggan` | cashier.customers | cashier.operate | 120,1 | Cashier@customers |
 | DELETE | `/komentar/hapus/{comment}` | comments.destroy | _login + role Billing_ | action | Comment@destroy |
 | GET | `/komentar/{type}/{id}` | comments.show | _login + role Billing_ |  | Comment@show |
 | POST | `/komentar/{type}/{id}` | comments.store | _login + role Billing_ | action | Comment@store |
@@ -518,6 +518,11 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/api/v1/billings/{billing}/payment-link` | api.v1.billings.payment-link | payments.online | api | OnlinePayment@link |
 | GET | `/api/v1/billings/{billing}/payments` | api.v1.billings.payments.index | billings.view | api | Payment@index |
 | POST | `/api/v1/billings/{billing}/payments` | api.v1.billings.payments.store | payments.create | api | Payment@store |
+| GET | `/api/v1/cashier/customers` | api.v1.cashier.customers | cashier.operate | api, 120,1 | Cashier@customers |
+| GET | `/api/v1/cashier/customers/{customer}` | api.v1.cashier.customer | cashier.operate | api | Cashier@customer |
+| POST | `/api/v1/cashier/payments` | api.v1.cashier.pay | cashier.operate | api, action | Cashier@pay |
+| GET | `/api/v1/cashier/receipts/{receipt}` | api.v1.cashier.receipt | cashier.operate / cashier.report | api | Cashier@receipt |
+| GET | `/api/v1/cashier/report` | api.v1.cashier.report | cashier.operate / cashier.report | api | Cashier@report |
 | GET | `/api/v1/online-payments` | api.v1.online-payments.index | payments.online | api | OnlinePayment@index |
 | POST | `/api/v1/online-payments/{onlinePayment}/check` | api.v1.online-payments.check | payments.online | api, sensitive | OnlinePayment@check |
 | GET | `/api/v1/payments` | api.v1.payments.all | payments.view / reports.view | api | Payment@all |
@@ -665,11 +670,17 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/api/v1/collection/sync/status` | api.v1.collection.sync.status | collection.view / collection.approve-payment | api | CollectionSync@status |
 | GET | `/api/v1/collection/villages` | api.v1.collection.villages.index | collection.view | api | Collection@villages |
 | POST | `/api/v1/collection/villages/pic` | api.v1.collection.villages.pic | collection.assign | api, action | Collection@setVillagePic |
+| GET | `/api/v1/mobile/profile` | api.v1.mobile.profile | _token admin / API key_ | api | Mobile@profile |
+| POST | `/api/v1/receipts/print` | api.v1.receipts.print | _token admin / API key_ | api, action | Mobile@printReceipt |
+| POST | `/api/v1/receipts/reprint-requests` | api.v1.receipts.reprint-requests.store | _token admin / API key_ | api, action | Mobile@reprintRequest |
 
 ### Lain-lain
 
 | Method | URL | Nama route | Permission | Throttle | Controller@method |
 |---|---|---|---|---|---|
+| GET | `/api/v1/customer-ratings` | api.v1.customer-ratings.index | customer-ratings.view | api | CustomerRating@index |
+| GET | `/api/v1/customer-ratings/raffle-candidates` | api.v1.customer-ratings.raffle-candidates | customer-ratings.view | api | CustomerRating@raffleCandidates |
+| GET | `/api/v1/customers/{customer}/rating` | api.v1.customers.rating | customer-ratings.view | api | CustomerRating@show |
 | GET | `/api/v1/opening-balances` | api.v1.opening-balances.index | billing.opening-balance | api | OpeningBalance@index |
 | POST | `/api/v1/opening-balances` | api.v1.opening-balances.store | billing.opening-balance | api, sensitive | OpeningBalance@store |
 | POST | `/api/v1/opening-balances/preview` | api.v1.opening-balances.preview | billing.opening-balance | api, action | OpeningBalance@preview |

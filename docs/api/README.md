@@ -6,6 +6,7 @@ Kontrak API dibagi ke beberapa dokumen. File utamanya tetap di `docs/API.md` kar
 |---|---|
 | Autentikasi (Bearer token Gudang, `X-API-Key`), konvensi status code, format error, pagination, tipe data, contoh request/respons | [../API.md](../API.md) bagian 1–2 dan 12 |
 | Customer, periode, tagihan, pembayaran, notifikasi, hak akses & audit, Duitku, MikroTik, keuangan, portal pelanggan | [../API.md](../API.md) bagian 3–11b |
+| Rating pelanggan semu 1–10 (prioritas gangguan untuk web teknisi, kandidat undian) | [../API.md](../API.md) bagian 11f dan [../modules/CUSTOMER-RATING.md](../modules/CUSTOMER-RATING.md) |
 | Penagihan kolektif, termasuk API offline-first dan endpoint PWA `/kolektif/app/api/*` | [../COLLECTION.md](../COLLECTION.md) bagian 9 |
 | Verifikasi, kelola info, dan daftar pembayaran (`payments.*`) | [../PAYMENTS.md](../PAYMENTS.md) dan [../API.md](../API.md) bagian 6 |
 | Landing page: publik dan admin konten | [../LANDING.md](../LANDING.md) bagian 9 |
