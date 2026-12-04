@@ -339,6 +339,7 @@ Keputusan bisnis dikonfirmasi user sebelum implementasi (D1–D14 + jawaban lanj
 
 ## No. HP & NPWP customer unik (2026-11-27)
 
+- **Diubah 2026-12-04:** No. HP tidak lagi wajib maupun unik (lihat "No. HP customer boleh kosong & boleh sama" di bawah). Aturan NPWP tetap.
 - No. HP dan NPWP wajib unik (termasuk arsip), dibandingkan ternormalisasi (`App\Rules\UniqueCustomerContact`):
   No. HP lewat `NotificationService::normalizePhone` ("0857…" = "62857…" = "+62 857…"), NPWP angkanya saja.
   NPWP "-" diperlakukan kosong. Indeks unik `customers.phone` & `customers.npwp` sebagai pengaman terakhir.
@@ -540,3 +541,9 @@ Detail: [NOTIFICATION_CENTER.md](NOTIFICATION_CENTER.md) bagian 13–14.
 - Belum ada UI admin, override manual, atau sinyal dari tiket gangguan. Aplikasi teknisi belum mengirim data ke Billing.
 
 Detail: [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md).
+
+## No. HP customer boleh kosong & boleh sama (2026-12-04)
+
+**Masalah.** Di lapangan satu nomor WhatsApp sering dipakai beberapa pelanggan (satu keluarga, pemilik beberapa rumah/kios, pengelola), dan sebagian pelanggan tidak punya nomor. Aturan wajib + unik memaksa admin memakai nomor palsu.
+
+**Keputusan.** `phone` di form, API, dan impor Excel menjadi opsional dan tidak dicek unik. Migration `2026_12_12_100000_make_customer_phone_optional_and_not_unique` menghapus indeks unik `customers.phone` dan membuat kolomnya nullable. NIK dan NPWP tetap unik. Dampak: pelanggan tanpa No. HP tidak menerima WhatsApp dan tidak bisa diundang ke portal; login portal dengan No. HP yang dipakai lebih dari satu akun ditolak (pakai kode pelanggan). Nilai `DUMMY-<id>` dari pembersihan 2026-11-30 tidak diubah otomatis; admin bisa mengisi nomor aslinya (nilai lama ada di audit log).

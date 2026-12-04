@@ -19,7 +19,7 @@ Pengaturan bisnis yang bisa diubah admin ada di tabel `configurations` (menu Kon
 |---|---|
 | Kode customer `CUS000001`, nomor layanan `SVC000001` (prefix **tetap** di kode; `config:service_prefix` ada di menu Konfigurasi tetapi tidak dipakai) | `app/Helpers/CodeGenerator`, `CustomerServiceService` |
 | Status customer: `prospect`, `active`, `inactive`. Hapus customer = **arsip** (soft delete); riwayat tagihan tetap ada | `Customer`, `CustomerService` (service) |
-| `nik`, `phone`, `npwp` unik, termasuk customer yang diarsipkan | migration unique + `Rules/UniqueCustomerContact` |
+| `nik`, `npwp` unik, termasuk customer yang diarsipkan (`phone` boleh kosong & boleh sama sejak 2026-12-04) | migration unique + `Rules/UniqueCustomerContact` |
 | **1 customer = 1 layanan**. Ganti layanan dilakukan dengan ubah paket | `CustomerServiceService` |
 | Status layanan: `pending`, `active`, `suspended`, `terminated`. Setiap perubahan status tercatat di audit; riwayat "siapa suspend/putus/aktif" dibaca dari `audit_logs` | `ServiceStatusHistory` |
 | Termin bayar: `prepaid` (bayar di awal) atau `postpaid` (bayar di akhir, selalu dihitung per hari pemakaian) | `CustomerService::TERM_*` |

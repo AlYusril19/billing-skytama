@@ -40,7 +40,7 @@
 <x-card title="Kontak" class="mb-4">
     <div class="row">
         <div class="col-md-6">
-            <x-form.input name="phone" label="Nomor HP / WhatsApp" type="tel" :value="$c->phone" required placeholder="08xxxxxxxxxx" />
+            <x-form.input name="phone" label="Nomor HP / WhatsApp" type="tel" :value="$c->phone" placeholder="08xxxxxxxxxx" />
         </div>
         <div class="col-md-6">
             <x-form.input name="email" label="Email" type="email" :value="$c->email" />

@@ -165,9 +165,9 @@ Validasi (`422`):
 
 ```json
 {
-  "message": "Nomor telepon wajib diisi. (and 1 more error)",
+  "message": "Nama customer wajib diisi. (and 1 more error)",
   "errors": {
-    "phone": ["Nomor telepon wajib diisi."],
+    "name": ["Nama customer wajib diisi."],
     "address": ["Alamat wajib diisi."]
   }
 }
@@ -258,7 +258,7 @@ Body (validasi sama dengan form web; field wajib harus selalu dikirim, juga pada
 | Field | Aturan |
 |---|---|
 | `name` | **wajib**, maks 255 |
-| `phone` | **wajib**, maks 20, unik ternormalisasi (0857… = +62 857…), termasuk arsip |
+| `phone` | opsional, maks 20. Boleh kosong dan boleh sama dengan customer lain (sejak 2026-12-04) |
 | `address` | **wajib** |
 | `status` | **wajib**: `prospect` \| `active` \| `inactive` |
 | `company`, `pic` | opsional, maks 255 |
@@ -279,7 +279,7 @@ Customer yang dibuat/diubah lewat **Bearer token** mencatat user tersebut sebaga
 ### Import customer dari Excel (`customers.create`)
 
 Hanya data customer (tanpa layanan). Alur 3 langkah, **semua atau tidak sama sekali**: bila satu baris
-tidak valid, tidak ada yang disimpan. Aturan validasi sama dengan `POST /customers` (NIK, No. HP, NPWP unik,
+tidak valid, tidak ada yang disimpan. Aturan validasi sama dengan `POST /customers` (NIK & NPWP unik,
 juga terhadap customer arsip dan baris lain di file).
 
 | Endpoint | Keterangan |

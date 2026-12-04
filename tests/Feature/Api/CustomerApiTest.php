@@ -168,7 +168,8 @@ class CustomerApiTest extends TestCase
         $this->withHeaders(['X-API-Key' => self::KEY, 'Accept' => 'text/html'])
             ->post('/api/v1/customers', ['name' => ''])
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['name', 'phone', 'address', 'status']);
+            ->assertJsonValidationErrors(['name', 'address', 'status'])
+            ->assertJsonMissingValidationErrors('phone');
     }
 
     public function test_update_changes_customer_but_not_archived_ones(): void

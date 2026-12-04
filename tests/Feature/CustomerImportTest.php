@@ -74,7 +74,7 @@ class CustomerImportTest extends TestCase
         $reader->close();
 
         $this->assertSame(['Data Customer', 'Petunjuk'], array_keys($sheets));
-        foreach (['Nama *', 'NIK *', 'No. HP *', 'Alamat *', 'Link Google Maps *', 'Status *'] as $header) {
+        foreach (['Nama *', 'NIK *', 'No. HP', 'Alamat *', 'Link Google Maps *', 'Status *'] as $header) {
             $this->assertContains($header, $sheets['Data Customer'][0]);
         }
 
@@ -121,7 +121,7 @@ class CustomerImportTest extends TestCase
         $preview = $this->preview($this->xlsx([
             $this->row('Valid', '3507000000000210', '081234560210'),
             $this->row('NIK dipakai', '3507000000000201', '081234560211'),
-            $this->row('HP dipakai', '3507000000000212', '+62 812-9999-0000'),
+            $this->row('HP sama boleh', '3507000000000212', '+62 812-9999-0000'),
             $this->row('Duplikat file', '3507000000000210', '081234560213'),
             $this->row('', '123', '081234560214', [6 => 'Langganan', 7 => '31/02/2026']),
         ]));
@@ -130,7 +130,7 @@ class CustomerImportTest extends TestCase
         $errors = $preview['errors'];
         $this->assertArrayNotHasKey(2, $errors);
         $this->assertContains('NIK sudah dipakai customer lain (termasuk arsip).', $errors[3]);
-        $this->assertContains('No. HP sudah dipakai customer lain (termasuk arsip).', $errors[4]);
+        $this->assertArrayNotHasKey(4, $errors, 'No. HP boleh sama dengan customer lain');
         $this->assertContains('NIK sama dengan baris 2.', $errors[5]);
         $this->assertContains('Nama customer wajib diisi.', $errors[6]);
         $this->assertContains('NIK harus 16 digit angka.', $errors[6]);
@@ -156,7 +156,7 @@ class CustomerImportTest extends TestCase
             ->assertSessionHasErrors('file');
 
         $this->post(route('customers.import.preview'), ['file' => $this->xlsx([['Andi']], ['Nama'])])
-            ->assertRedirect()->assertSessionHas('error', fn ($m) => str_contains($m, 'Kolom wajib tidak ditemukan: NIK, No. HP, Alamat, Link Google Maps, Status'));
+            ->assertRedirect()->assertSessionHas('error', fn ($m) => str_contains($m, 'Kolom wajib tidak ditemukan: NIK, Alamat, Link Google Maps, Status'));
     }
 
     public function test_preview_token_belongs_to_the_uploader(): void

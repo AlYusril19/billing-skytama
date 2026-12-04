@@ -51,7 +51,8 @@ class UpdateCustomerRequest extends FormRequest
             'npwp' => ['nullable', 'string', 'max:25', new UniqueCustomerContact('npwp', $this->customerId())],
 
             'email' => ['nullable', 'email', 'max:255'],
-            'phone' => ['required', 'string', 'max:20', new UniqueCustomerContact('phone', $this->customerId())],
+            // No. HP boleh kosong dan boleh sama (satu nomor bisa dipakai beberapa pelanggan).
+            'phone' => ['nullable', 'string', 'max:20'],
 
             'village' => ['nullable', 'string', 'max:100'],
             'address' => ['required', 'string'],
@@ -87,7 +88,6 @@ class UpdateCustomerRequest extends FormRequest
     {
         return [
             'name.required' => 'Nama customer wajib diisi.',
-            'phone.required' => 'Nomor telepon wajib diisi.',
             'nik.required' => 'NIK wajib diisi.',
             'nik.digits' => 'NIK harus 16 digit angka.',
             'nik.unique' => 'NIK sudah dipakai customer lain (termasuk arsip).',

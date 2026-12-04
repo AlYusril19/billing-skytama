@@ -54,7 +54,7 @@ class CustomerImportService
         'pic' => ['PIC', false, 'Nama penanggung jawab (pelanggan perusahaan).', 'Siti'],
         'nik' => ['NIK', true, '16 digit angka, unik. Ketik sebagai teks (kolom sudah berformat teks).', '3507123456780001'],
         'npwp' => ['NPWP', false, 'Opsional, unik. Kosongkan atau isi "-" bila tidak ada.', '01.234.567.8-901.000'],
-        'phone' => ['No. HP', true, 'Nomor WhatsApp aktif, unik (0857… dan +62857… dianggap sama).', '081234567890'],
+        'phone' => ['No. HP', false, 'Nomor WhatsApp aktif. Boleh kosong dan boleh sama dengan pelanggan lain.', '081234567890'],
         'email' => ['Email', false, 'Alamat email (bila ada).', 'budi@example.com'],
         'village' => ['Desa', false, 'Nama desa / kelurahan.', 'Kalikatir'],
         'address' => ['Alamat', true, 'Alamat lengkap pemasangan / tagihan.', 'Jl. Mawar No. 1 RT 02/RW 03'],
@@ -364,14 +364,13 @@ class CustomerImportService
             fn ($rule) => ! $rule instanceof Unique && ! $rule instanceof UniqueCustomerContact)), $request->rules());
         $attributes = array_map(fn ($c) => $c[0], self::COLUMNS);
 
-        $existing = Customer::withTrashed()->get(['nik', 'phone', 'npwp']);
+        $existing = Customer::withTrashed()->get(['nik', 'npwp']);
         $taken = [
             'nik' => $existing->pluck('nik')->filter()->flip()->all(),
-            'phone' => $existing->map(fn ($c) => UniqueCustomerContact::key('phone', $c->phone))->filter()->flip()->all(),
             'npwp' => $existing->map(fn ($c) => UniqueCustomerContact::key('npwp', $c->npwp))->filter()->flip()->all(),
         ];
-        $seen = ['nik' => [], 'phone' => [], 'npwp' => []];
-        $labels = ['nik' => 'NIK', 'phone' => 'No. HP', 'npwp' => 'NPWP'];
+        $seen = ['nik' => [], 'npwp' => []];
+        $labels = ['nik' => 'NIK', 'npwp' => 'NPWP'];
 
         $errors = [];
         foreach ($rows as $line => $row) {

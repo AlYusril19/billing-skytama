@@ -61,12 +61,17 @@ class WebFormsTest extends TestCase
             ->assertSessionHasErrors('nik');
     }
 
-    public function test_phone_and_npwp_must_be_unique_in_normalized_form(): void
+    public function test_npwp_must_be_unique_but_phone_may_be_empty_or_shared(): void
     {
         $this->makeCustomer(['phone' => '0857-1234-5678', 'npwp' => '01.234.567.8-901.000']);
 
+        // No. HP boleh sama (format apa pun) dan boleh kosong.
         $this->post(route('customers.store'), $this->customerPayload(['nik' => '3507000000000201', 'phone' => '+62 857 1234 5678']))
-            ->assertSessionHasErrors(['phone' => 'Nomor HP sudah dipakai customer lain (termasuk arsip).']);
+            ->assertSessionHasNoErrors();
+        $this->post(route('customers.store'), $this->customerPayload(['nik' => '3507000000000205', 'phone' => '']))
+            ->assertSessionHasNoErrors();
+        $this->assertNull(Customer::where('nik', '3507000000000205')->value('phone'));
+
         $this->post(route('customers.store'), $this->customerPayload(['nik' => '3507000000000202', 'npwp' => '012345678901000']))
             ->assertSessionHasErrors(['npwp' => 'NPWP sudah dipakai customer lain (termasuk arsip).']);
 
@@ -75,7 +80,7 @@ class WebFormsTest extends TestCase
             $this->post(route('customers.store'), $this->customerPayload(['nik' => $nik, 'phone' => '08130000000'.$i, 'npwp' => '-']))
                 ->assertSessionHasNoErrors();
         }
-        $this->assertSame(2, Customer::whereNull('npwp')->count());
+        $this->assertSame(2, Customer::whereIn('nik', ['3507000000000203', '3507000000000204'])->whereNull('npwp')->count());
     }
 
     public function test_customer_table_shows_package_and_service_page_puts_customer_detail_in_actions(): void
@@ -163,11 +168,11 @@ class WebFormsTest extends TestCase
         ]);
     }
 
-    public function test_customer_nik_phone_and_google_maps_url_are_required(): void
+    public function test_customer_nik_and_google_maps_url_are_required_but_phone_is_optional(): void
     {
         $this->post(route('customers.store'), $this->customerPayload([
             'nik' => '', 'phone' => '', 'google_maps_url' => '',
-        ]))->assertSessionHasErrors(['nik', 'phone', 'google_maps_url']);
+        ]))->assertSessionHasErrors(['nik', 'google_maps_url'])->assertSessionDoesntHaveErrors('phone');
 
         $customer = $this->makeCustomer();
         $this->put(route('customers.update', $customer), $this->customerPayload(['nik' => '', 'google_maps_url' => '']))

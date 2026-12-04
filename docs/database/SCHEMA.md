@@ -1,6 +1,6 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-04 09:02.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-04 10:30.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
 Total **72 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
@@ -22,7 +22,7 @@ Total **72 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-inde
 
 ### customers
 
-Data pelanggan (soft delete = arsip / blacklist). NIK, phone & NPWP unik.
+Data pelanggan (soft delete = arsip / blacklist). NIK & NPWP unik; phone boleh kosong & boleh sama.
 
 Model: `App\Models\Customer` · Soft delete (`deleted_at`)
 
@@ -37,7 +37,7 @@ Model: `App\Models\Customer` · Soft delete (`deleted_at`)
 | `nik` | varchar(20) |  |  | UNI |
 | `npwp` | varchar(25) | ya |  | UNI |
 | `email` | varchar(255) | ya |  |  |
-| `phone` | varchar(255) |  |  | UNI |
+| `phone` | varchar(255) | ya |  |  |
 | `village` | varchar(255) | ya |  |  |
 | `address` | text | ya |  |  |
 | `latitude` | decimal(10,7) | ya |  |  |
@@ -55,7 +55,7 @@ Model: `App\Models\Customer` · Soft delete (`deleted_at`)
 
 **Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
 
-**Index:** `customers_alias_index` (alias); `customers_created_by_foreign` (created_by); UNIQUE `customers_customer_code_unique` (customer_code); UNIQUE `customers_nik_unique` (nik); UNIQUE `customers_npwp_unique` (npwp); UNIQUE `customers_phone_unique` (phone); `customers_updated_by_foreign` (updated_by)
+**Index:** `customers_alias_index` (alias); `customers_created_by_foreign` (created_by); UNIQUE `customers_customer_code_unique` (customer_code); UNIQUE `customers_nik_unique` (nik); UNIQUE `customers_npwp_unique` (npwp); `customers_updated_by_foreign` (updated_by)
 
 ### customer_files
 
