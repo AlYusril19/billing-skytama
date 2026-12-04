@@ -199,7 +199,7 @@ class FieldService
     /** Kolom kunjungan dari sinkronisasi offline. */
     private static function visitMeta(array $meta): array
     {
-        return array_intersect_key($meta, array_flip(['client_uuid', 'client_receipt_code', 'device_recorded_at', 'server_received_at', 'channel']));
+        return array_intersect_key($meta, array_flip(['client_uuid', 'client_receipt_code', 'device_recorded_at', 'server_received_at', 'channel', 'latitude', 'longitude', 'location_accuracy', 'location_at']));
     }
 
     /** @param  array{billing_id: int, amount: numeric, received_at: string, payment_method: string, reference_number?: ?string, notes?: ?string}  $data */

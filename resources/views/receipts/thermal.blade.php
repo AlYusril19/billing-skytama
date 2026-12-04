@@ -7,6 +7,10 @@
 --}}
 @php
     $rp = fn ($v) => 'Rp'.number_format((float) $v, 0, ',', '.');
+    // Desain struk 58mm dari Konfigurasi → Desain Struk 58mm (sama dengan APK).
+    $design = app(\App\Services\Receipts\ReceiptDesignService::class)->get();
+    $L = $design['labels'];
+    $sepStyle = ['-' => 'dashed', '=' => 'double', '.' => 'dotted', '*' => 'dotted', '~' => 'dashed'][$design['separator']] ?? 'dashed';
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -28,7 +32,11 @@
         .b { font-weight: 700; }
         .big { font-size: 13px; }
         .sm { font-size: 9.5px; }
-        .hr { border: 0; border-top: 1px dashed #000; margin: 5px 0; }
+        .hr { border: 0; border-top: {{ $sepStyle === 'double' ? '3px double' : '1px '.$sepStyle }} #000; margin: 5px 0; }
+        .logo { display: block; margin: 0 auto 3px; max-width: 100%; image-rendering: pixelated; }
+        .band { background: #000; color: #fff; text-align: center; font-weight: 700; padding: 2px 0; margin: 4px -1mm 2px; letter-spacing: .04em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .title-large { font-size: 14px; }
+        .total-large { font-size: 15px; }
         .row { display: flex; justify-content: space-between; gap: 4px; }
         .row > :last-child { text-align: right; white-space: nowrap; }
         .item { margin: 3px 0; }
@@ -66,27 +74,35 @@
     <p class="noprint-msg">Kwitansi ini tidak dapat dicetak dari mode lihat. Gunakan tombol Cetak Ulang.</p>
 
     <main class="paper r" aria-label="Kwitansi {{ $number }}">
-        <div class="c b big">{{ strtoupper($company['name'] ?? 'SKYTAMA') }}</div>
-        @if($company['address'] ?? null)<div class="c sm">{{ $company['address'] }}</div>@endif
-        @if($company['phone'] ?? null)<div class="c sm">Telp/WA {{ $company['phone'] }}</div>@endif
-        <hr class="hr">
-        <div class="c b">KWITANSI PEMBAYARAN</div>
+        @if($design['logo_enabled'] && $design['logo_preview'])
+            <img src="{{ $design['logo_preview'] }}" alt="" class="logo" style="width: {{ round(($design['logo_raster']['width'] ?? 256) / 384 * 48, 1) }}mm">
+        @endif
+        <div class="c b {{ $design['shop_name_style'] === 'large' ? 'big' : '' }}" @if($design['shop_name_style'] === 'large') style="font-size:15px" @endif>{{ $design['shop_name'] }}</div>
+        @foreach(array_filter(explode("\n", (string) $design['header_lines'])) as $headerLine)
+            <div class="c sm">{{ $headerLine }}</div>
+        @endforeach
+        @if($design['title_style'] === 'inverted')
+            <div class="band">{{ $design['title'] }}</div>
+        @else
+            <hr class="hr">
+            <div class="c b {{ $design['title_style'] === 'large' ? 'title-large' : '' }}">{{ $design['title'] }}</div>
+        @endif
         <div class="c sm">No. {{ $number }}</div>
         @if($reprint)<div class="reprint">CETAK ULANG ke-{{ $reprint['count'] }}<br>{{ $reprint['at']->format('d/m/Y H:i') }} · {{ $reprint['by'] }}</div>@endif
         <hr class="hr">
 
-        <div class="row"><span>Tanggal</span><span>{{ $date->format('d/m/Y H:i') }}</span></div>
-        <div class="row"><span>Pelanggan</span><span>{{ $customer?->customer_code }}</span></div>
+        <div class="row"><span>{{ $L['date'] }}</span><span>{{ $date->format('d/m/Y H:i') }}</span></div>
+        <div class="row"><span>{{ $L['customer'] }}</span><span>{{ $customer?->customer_code }}</span></div>
         <div class="b">{{ $customer?->name }}</div>
         @if($customer?->alias)<div class="sm">({{ $customer->alias }})</div>@endif
-        <div class="row"><span>Cara bayar</span><span>{{ $method }}</span></div>
+        <div class="row"><span>{{ $L['method'] }}</span><span>{{ $method }}</span></div>
         <hr class="hr">
 
         @foreach($items as $item)
             <div class="item">
                 <div>Internet {{ $item['period'] ?? '' }}</div>
                 <div class="row sm"><span>{{ $item['invoice_number'] }}</span><span class="b" style="font-size:11px">{{ $rp($item['amount']) }}</span></div>
-                @if(! ($item['paid_off'] ?? true))<div class="sm">Sisa tagihan {{ $rp($item['outstanding_after']) }}</div>@endif
+                @if(! ($item['paid_off'] ?? true))<div class="sm">{{ $L['remaining'] }} {{ $rp($item['outstanding_after']) }}</div>@endif
             </div>
         @endforeach
         @if($deposit > 0)
@@ -94,10 +110,10 @@
         @endif
         <hr class="hr">
 
-        <div class="row b big"><span>TOTAL</span><span>{{ $rp($total + $deposit) }}</span></div>
+        <div class="row b {{ $design['total_style'] === 'large' ? 'total-large' : 'big' }}"><span>{{ $L['total'] }}</span><span>{{ $rp($total + $deposit) }}</span></div>
         @if($cash !== null)
-            <div class="row"><span>Tunai</span><span>{{ $rp($cash) }}</span></div>
-            <div class="row"><span>Kembali</span><span>{{ $rp($change) }}</span></div>
+            <div class="row"><span>{{ $L['cash'] }}</span><span>{{ $rp($cash) }}</span></div>
+            <div class="row"><span>{{ $L['change'] }}</span><span>{{ $rp($change) }}</span></div>
         @endif
         <div class="sm" style="margin-top:3px"><em>{{ ucfirst(trim(\App\Support\Terbilang::rupiah($total + $deposit))) }}</em></div>
 
@@ -112,7 +128,9 @@
             {{ $staffRole }} {{ $company['short_name'] ?? '' }}
         </div>
         <hr class="hr">
-        <div class="c sm">Terima kasih. Simpan kwitansi ini<br>sebagai bukti pembayaran yang sah.</div>
+        @foreach(array_filter(explode("\n", (string) $design['footer_lines'])) as $footerLine)
+            <div class="c sm">{{ $footerLine }}</div>
+        @endforeach
     </main>
 
     <script>

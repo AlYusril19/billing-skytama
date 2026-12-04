@@ -35,6 +35,7 @@ use App\Http\Controllers\Portal\AuthController as PortalAuthController;
 use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\PppoeMappingController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReceiptDesignController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ServiceCatalogController;
 use App\Http\Controllers\ServicePackageController;
@@ -483,6 +484,9 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         ->group(function () {
             Route::get('/', [ConfigurationController::class, 'index'])->name('index');
             Route::put('/', [ConfigurationController::class, 'update'])->name('update');
+            // Desain struk thermal 58mm (APK & struk web).
+            Route::get('struk', [ReceiptDesignController::class, 'edit'])->name('receipt');
+            Route::put('struk', [ReceiptDesignController::class, 'update'])->middleware('throttle:action')->name('receipt.update');
         });
 
     // ── Hak akses & audit (Phase 10) ──────────────────────────────────────

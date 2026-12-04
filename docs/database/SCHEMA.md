@@ -1,16 +1,16 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-03 11:43.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-04 09:02.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
-Total **70 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+Total **72 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
 
 ## Daftar isi
 
 - **Pelanggan & layanan**: [customers](#customers), [customer_files](#customer_files), [customer_ratings](#customer_ratings), [customer_services](#customer_services), [service_catalogs](#service_catalogs), [service_packages](#service_packages), [service_package_changes](#service_package_changes), [service_connections](#service_connections)
 - **Penagihan**: [billing_periods](#billing_periods), [billings](#billings), [collection_targets](#collection_targets), [compensation_applications](#compensation_applications), [customer_compensations](#customer_compensations), [receipt_prints](#receipt_prints), [receipt_reprint_requests](#receipt_reprint_requests), [cashier_receipts](#cashier_receipts), [opening_balance_batches](#opening_balance_batches)
 - **Pembayaran & saldo**: [payments](#payments), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
-- **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states)
+- **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states), [collection_duty_sessions](#collection_duty_sessions), [collection_locations](#collection_locations)
 - **Portal pelanggan**: [customer_accounts](#customer_accounts), [customer_account_tokens](#customer_account_tokens), [customer_change_requests](#customer_change_requests)
 - **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs)
 - **Notifikasi, konfigurasi & audit**: [notification_logs](#notification_logs), [user_notifications](#user_notifications), [comments](#comments), [comment_mentions](#comment_mentions), [chat_conversations](#chat_conversations), [chat_messages](#chat_messages), [configurations](#configurations), [audit_logs](#audit_logs)
@@ -856,6 +856,10 @@ Model: `App\Models\CollectionVisit`
 | `device_recorded_at` | datetime | ya |  |  |
 | `server_received_at` | datetime | ya |  |  |
 | `channel` | varchar(10) |  | `web` |  |
+| `latitude` | decimal(10,7) | ya |  |  |
+| `longitude` | decimal(10,7) | ya |  |  |
+| `location_accuracy` | int(10) unsigned | ya |  |  |
+| `location_at` | datetime | ya |  |  |
 | `created_at` | timestamp | ya |  |  |
 | `updated_at` | timestamp | ya |  |  |
 
@@ -983,6 +987,49 @@ Model: `App\Models\CollectionSyncState`
 **Foreign key:** `user_id` → `users.id` (on delete cascade)
 
 **Index:** UNIQUE `collection_sync_states_user_id_unique` (user_id)
+
+### collection_duty_sessions
+
+Sesi "bertugas" petugas (dimulai & diakhiri petugas di APK); lokasi berkala hanya dicatat di dalam sesi ini.
+
+Model: `App\Models\CollectionDutySession`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `client_uuid` | char(36) |  |  | UNI |
+| `user_id` | bigint(20) unsigned |  |  | MUL |
+| `started_at` | datetime |  |  |  |
+| `ended_at` | datetime | ya |  |  |
+| `end_reason` | varchar(20) | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `user_id` → `users.id` (on delete cascade)
+
+**Index:** UNIQUE `collection_duty_sessions_client_uuid_unique` (client_uuid); `collection_duty_sessions_user_id_started_at_index` (user_id,started_at)
+
+### collection_locations
+
+Titik lokasi berkala petugas saat bertugas (idempotent per UUID); dihapus otomatis setelah masa simpan (bawaan 90 hari).
+
+Model: `App\Models\CollectionLocation`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `client_uuid` | char(36) |  |  | UNI |
+| `user_id` | bigint(20) unsigned |  |  | MUL |
+| `duty_session_id` | bigint(20) unsigned | ya |  | MUL |
+| `latitude` | decimal(10,7) |  |  |  |
+| `longitude` | decimal(10,7) |  |  |  |
+| `accuracy` | int(10) unsigned | ya |  |  |
+| `recorded_at` | datetime |  |  | MUL |
+| `received_at` | datetime |  |  |  |
+
+**Foreign key:** `duty_session_id` → `collection_duty_sessions.id` (on delete cascade); `user_id` → `users.id` (on delete cascade)
+
+**Index:** UNIQUE `collection_locations_client_uuid_unique` (client_uuid); `collection_locations_duty_session_id_foreign` (duty_session_id); `collection_locations_recorded_at_index` (recorded_at); `collection_locations_user_id_recorded_at_index` (user_id,recorded_at)
 
 ## Portal pelanggan
 

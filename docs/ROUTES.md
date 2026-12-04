@@ -222,6 +222,8 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 |---|---|---|---|---|---|
 | GET | `/configurations` | configurations.index | configurations.manage |  | Configuration@index |
 | PUT | `/configurations` | configurations.update | configurations.manage |  | Configuration@update |
+| GET | `/configurations/struk` | configurations.receipt | configurations.manage |  | ReceiptDesign@edit |
+| PUT | `/configurations/struk` | configurations.receipt.update | configurations.manage | action | ReceiptDesign@update |
 
 ### Hak akses & audit
 
@@ -317,6 +319,8 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/kolektif/penugasan/{assignment}/keluarkan` | collection.assignments.exclude | collection.assign | action | Assignment@exclude |
 | POST | `/kolektif/penugasan/{assignment}/pindah` | collection.assignments.move | collection.reassign | action | Assignment@move |
 | POST | `/kolektif/periode/{billingPeriod}/generate` | collection.assignments.generate | collection.assign | action | Assignment@generate |
+| GET | `/kolektif/peta` | collection.locations.index | collection.location |  | LocationMap@index |
+| GET | `/kolektif/peta/data` | collection.locations.data | collection.location |  | LocationMap@data |
 | GET | `/kolektif/petugas` | collection.collectors.index | collection.view / collection.collectors |  | Collector@index |
 | POST | `/kolektif/petugas` | collection.collectors.store | collection.collectors |  | Collector@store |
 | PUT | `/kolektif/petugas/{collector}` | collection.collectors.update | collection.collectors |  | Collector@update |
@@ -650,6 +654,10 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 |---|---|---|---|---|---|
 | GET | `/api/v1/collection/assignments` | api.v1.collection.assignments.index | collection.view | api | Collection@assignments |
 | POST | `/api/v1/collection/assignments` | api.v1.collection.assignments.assign | collection.assign / collection.reassign | api, action | Collection@assign |
+| GET | `/api/v1/collection/locations` | api.v1.collection.locations.map | collection.location | api | CollectionLocation@map |
+| POST | `/api/v1/collection/my/duty/end` | api.v1.collection.my.duty.end | collection.tasks | api, collection-sync | CollectionLocation@endDuty |
+| POST | `/api/v1/collection/my/duty/start` | api.v1.collection.my.duty.start | collection.tasks | api, collection-sync | CollectionLocation@startDuty |
+| POST | `/api/v1/collection/my/locations` | api.v1.collection.my.locations | collection.tasks | api, collection-sync | CollectionLocation@storePoints |
 | POST | `/api/v1/collection/my/offline/heartbeat` | api.v1.collection.my.offline.heartbeat | collection.tasks | api, collection-sync | CollectionSync@heartbeat |
 | POST | `/api/v1/collection/my/offline/items` | api.v1.collection.my.offline.items | collection.tasks | api, collection-sync | CollectionSync@items |
 | GET | `/api/v1/collection/my/offline/snapshot` | api.v1.collection.my.offline.snapshot | collection.tasks | api | CollectionSync@snapshot |
@@ -670,6 +678,8 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/api/v1/collection/sync/status` | api.v1.collection.sync.status | collection.view / collection.approve-payment | api | CollectionSync@status |
 | GET | `/api/v1/collection/villages` | api.v1.collection.villages.index | collection.view | api | Collection@villages |
 | POST | `/api/v1/collection/villages/pic` | api.v1.collection.villages.pic | collection.assign | api, action | Collection@setVillagePic |
+| GET | `/api/v1/mobile/notifications` | api.v1.mobile.notifications | _token admin / API key_ | api | Mobile@notifications |
+| POST | `/api/v1/mobile/notifications/read` | api.v1.mobile.notifications.read | _token admin / API key_ | api | Mobile@markNotificationsRead |
 | GET | `/api/v1/mobile/profile` | api.v1.mobile.profile | _token admin / API key_ | api | Mobile@profile |
 | POST | `/api/v1/receipts/print` | api.v1.receipts.print | _token admin / API key_ | api, action | Mobile@printReceipt |
 | POST | `/api/v1/receipts/reprint-requests` | api.v1.receipts.reprint-requests.store | _token admin / API key_ | api, action | Mobile@reprintRequest |

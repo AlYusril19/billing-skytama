@@ -23,7 +23,7 @@ plugin Java `android/app/src/main/java/id/skytama/kolektif/KolektifNativePlugin.
 | `src/index.html` | Shell app (CSP ketat, tanpa CDN) |
 | `src/native.js` | Login Gudang, token di Keystore, enkripsi data lokal, PIN/sidik jari, kunci otomatis, cetak |
 | `src/cashier.js` | Mode kasir (online): cari pelanggan, pilih tagihan, uang diterima/kembalian/deposit, bayar, kwitansi, kas hari ini, printer |
-| `src/escpos.js` | Penyusun kwitansi ESC/POS 58mm (32 kolom): kolektif (`receipt`) & kasir (`cashierReceipt`) + QR opsional |
+| `public/assets/js/kolektif/escpos.js` (disalin ke `www/` saat build) | Penyusun struk ESC/POS 58mm (32 kolom): kolektif (`receipt`), kasir (`cashierReceipt`), tes cetak, logo raster, QR opsional; juga `render()` untuk pratinjau di web |
 | `scripts/build-web.mjs` | Menyusun `www/` (src + aset bersama dari `public/`) & `capacitor.config.json` |
 | `android/` | Proyek Android (Gradle). Plugin native, manifest, konfigurasi jaringan |
 
@@ -50,7 +50,17 @@ plugin Java `android/app/src/main/java/id/skytama/kolektif/KolektifNativePlugin.
 - **Kas hari ini**: transaksi & uang di laci milik kasir sendiri (pemegang `cashier.report` melihat semua kasir).
 - API: `GET /api/v1/cashier/customers?q=`, `GET /api/v1/cashier/customers/{id}`, `POST /api/v1/cashier/payments`, `GET /api/v1/cashier/receipts/{id}`, `GET /api/v1/cashier/report`.
 
+## Notifikasi & lokasi (mode kolektif)
+
+- **Notifikasi HP tanpa Firebase**: `NotificationPollWorker` (WorkManager, ±15 menit, juga saat app tertutup) dan cek tiap menit saat app dibuka → notifikasi Android kanal *Tugas & pemberitahuan*. Isinya dari Pusat Notifikasi server (penugasan, perpindahan pelanggan, PIC desa, persetujuan cetak ulang, dll.). Notifikasi tugas memicu sinkron otomatis. Di Xiaomi/MIUI: aktifkan **Autostart** & baterai **Tanpa batasan**.
+- **Geotag**: saat menyimpan laporan, app mengambil lokasi GPS (≤10 detik, posisi segar < 2 menit dipakai langsung) dan menyertakannya di transaksi. Bila GPS mati / izin ditolak, laporan tetap tersimpan tanpa koordinat.
+- **Bertugas**: kartu *Mulai bertugas* / *Selesai* di beranda. Selama bertugas, `DutyLocationService` (layanan latar depan, tipe lokasi) mengambil lokasi tiap N menit (dari server, bawaan 10), menyimpannya terenkripsi, dan mengirimnya saat online (urutan: mulai sesi → titik → akhir sesi; semua idempotent). Notifikasi "Bertugas — lokasi dibagikan" selalu tampil dan tidak bisa disembunyikan. Keluar dari app otomatis mengakhiri sesi bertugas.
+- Izin Android yang diminta saat pertama dipakai: Lokasi (saat simpan laporan / mulai bertugas), Notifikasi (Android 13+), Perangkat di sekitar (printer).
+
 ## Kwitansi cetak (58mm)
+
+- **Desain diatur admin di web**: *Sistem → Desain Struk 58mm* (`/configurations/struk`, izin `configurations.manage`): logo (diubah server menjadi gambar 1-bit untuk printer, lebar kecil/sedang/besar, mode foto), nama usaha & ukurannya, baris kop, judul & gayanya (blok hitam / besar / tebal), garis pemisah, gaya total, label (Tanggal, TOTAL, Tunai, Kembali, …), teks penutup, catatan kwitansi sementara. Pratinjau di halaman itu memakai penyusun ESC/POS yang sama dengan APK.
+- Desain ikut terkirim ke APK lewat snapshot kolektif & profil kasir (`receipt_design`, tanpa path file server) dan tersimpan di HP, jadi struk offline juga memakai desain terbaru. Desain yang sama dipakai struk 58mm web (loket kasir & kwitansi admin).
 
 - **Aturan cetak ulang sama dengan web** (`ReceiptPrintGuard`): cetak pertama bebas; cetak ulang maks. **3x di hari transaksi**, selebihnya **persetujuan admin** (APK menawarkan kirim permintaan + alasan). APK minta izin lewat `POST /api/v1/receipts/print` sebelum mencetak; permintaan lewat `POST /api/v1/receipts/reprint-requests`. Semua cetak tercatat di riwayat cetak & audit yang sama dengan web.
 - **Kasir**: setiap cetak (termasuk pertama) lewat izin server.

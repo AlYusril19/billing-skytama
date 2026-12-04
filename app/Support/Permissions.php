@@ -132,6 +132,7 @@ final class Permissions
             'collection.collectors' => 'Tunjuk petugas kolektif & kelola tim',
             'collection.report' => 'Lihat laporan & target penagihan kolektif',
             'collection.target-manage' => 'Atur target petugas & tim kolektif',
+            'collection.location' => 'Lihat Peta Petugas: lokasi saat bertugas & geotag kunjungan (data pribadi, diaudit)',
         ]],
         // Phase 13: Konfigurasi Landing Page (modul landing/).
         'landing' => ['label' => 'Landing Page', 'permissions' => [
@@ -167,7 +168,7 @@ final class Permissions
             'landing.view', 'landing.settings', 'landing.banners', 'landing.services',
             'landing.posts', 'landing.gallery', 'landing.promos', 'landing.packages',
             'collection.view', 'collection.assign', 'collection.reassign', 'collection.collectors',
-            'collection.approve-payment', 'collection.target-manage', 'collection.report',
+            'collection.approve-payment', 'collection.target-manage', 'collection.report', 'collection.location',
             'payments.view', 'payments.verify', 'payments.manage', 'payments.reconcile',
             'cashier.operate', 'cashier.report', 'receipts.reprint',
         ],

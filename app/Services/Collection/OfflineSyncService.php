@@ -64,6 +64,11 @@ class OfflineSyncService
             'app_version' => ['nullable', 'string', 'max:30'],
             // Nomor kwitansi yang dicetak APK saat offline (KS<user>-<yymmdd>-<acak>).
             'client_receipt_code' => ['nullable', 'string', 'max:40', 'regex:/^KS[0-9]+-[0-9]{6}-[0-9A-Z]{4,8}$/'],
+            // Geotag dari HP saat mencatat (opsional: GPS bisa mati / izin ditolak).
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'location_accuracy' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'location_at' => ['nullable', 'date'],
         ] + array_diff_key(MyCollectionController::reportRules(), [
             // Tanggal dicek terhadap tanggal pencatatan di perangkat (lihat checkDates()).
             'received_at' => 1, 'promised_date' => 1,
@@ -155,6 +160,11 @@ class OfflineSyncService
             // Untuk kwitansi cetak APK & batas kerja offline.
             'company' => array_intersect_key(app(PublicCatalogService::class)->company(), array_flip(['name', 'address', 'phone', 'whatsapp'])),
             'offline_max_hours' => (int) config('services.collection.offline_max_hours', 24),
+            // Desain struk 58mm dari web admin (dipakai juga saat mencetak offline).
+            'receipt_design' => app(\App\Services\Receipts\ReceiptDesignService::class)->forDevice(),
+            // Lokasi berkala saat bertugas (APK).
+            'location_interval_minutes' => (int) config('services.collection.location_interval_minutes', 10),
+            'duty' => app(LocationService::class)->openSession($user)?->only('client_uuid', 'started_at'),
             'options' => [
                 'methods' => CollectionReceipt::METHODS,
                 'not_paid_statuses' => CollectionVisit::NOT_PAID_STATUSES,
@@ -195,6 +205,14 @@ class OfflineSyncService
             'channel' => 'offline',
             'visited_at' => $visitedAt,
         ];
+        if (filled($data['latitude'] ?? null) && filled($data['longitude'] ?? null)) {
+            $meta += [
+                'latitude' => round((float) $data['latitude'], 7),
+                'longitude' => round((float) $data['longitude'], 7),
+                'location_accuracy' => isset($data['location_accuracy']) ? (int) $data['location_accuracy'] : null,
+                'location_at' => filled($data['location_at'] ?? null) ? CarbonImmutable::parse($data['location_at'])->setTimezone(config('app.timezone')) : $recorded,
+            ];
+        }
         if (($data['outcome'] ?? null) === 'paid' && filled($data['client_receipt_code'] ?? null)) {
             $code = strtoupper((string) $data['client_receipt_code']);
             if (! str_starts_with($code, 'KS'.$user->id.'-')) {
@@ -208,6 +226,7 @@ class OfflineSyncService
         $payload = array_intersect_key($data, array_flip([
             'assignment_id', 'outcome', 'amount', 'received_at', 'payment_method', 'status', 'reason', 'promised_date', 'notes',
             'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'client_receipt_code',
+            'latitude', 'longitude', 'location_accuracy', 'location_at',
         ]));
 
         try {

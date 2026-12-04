@@ -7,12 +7,9 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothSocket;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
 import android.util.Base64;
 
 import androidx.biometric.BiometricManager;
@@ -32,15 +29,9 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 import java.io.File;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
-import java.security.KeyStore;
 import java.util.Set;
 import java.util.UUID;
 
-import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
 
 /**
  * Fitur native APK Skytama Kolektif:
@@ -49,39 +40,25 @@ import javax.crypto.spec.GCMParameterSpec;
  *  - deviceSecurity : deteksi root / emulator / build debug.
  *  - biometricAvailable / biometricAuth : sidik jari (BIOMETRIC_STRONG).
  *  - printers / print : printer thermal Bluetooth (SPP/RFCOMM), data ESC/POS mentah (base64).
+ *  - getLocation : geotag sekali ambil (bukti kunjungan/setoran; GPS jalan tanpa internet).
+ *  - startDuty / stopDuty / dutyStatus / flushLocations : sesi bertugas & lokasi berkala
+ *    (DutyLocationService, notifikasi "Lokasi dibagikan" selalu tampil).
+ *  - enableNotifications / disableNotifications / pollNotifications : notifikasi dari server
+ *    (cek berkala WorkManager ±15 menit tanpa Firebase, plus langsung saat app dibuka).
  */
 @CapacitorPlugin(
     name = "KolektifNative",
     permissions = {
-        @Permission(strings = { Manifest.permission.BLUETOOTH_CONNECT }, alias = "bluetooth")
+        @Permission(strings = { Manifest.permission.BLUETOOTH_CONNECT }, alias = "bluetooth"),
+        @Permission(strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, alias = "location"),
+        @Permission(strings = { Manifest.permission.POST_NOTIFICATIONS }, alias = "notifications")
     }
 )
 public class KolektifNativePlugin extends Plugin {
 
-    private static final String KEY_ALIAS = "skytama_kolektif_master";
-    private static final String PREFS = "kolektif_secure";
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
 
     // ───────────── penyimpanan rahasia (Android Keystore) ─────────────
-
-    private SecretKey masterKey() throws Exception {
-        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-        ks.load(null);
-        if (ks.containsAlias(KEY_ALIAS)) {
-            return ((KeyStore.SecretKeyEntry) ks.getEntry(KEY_ALIAS, null)).getSecretKey();
-        }
-        KeyGenerator gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-        gen.init(new KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setKeySize(256)
-            .build());
-        return gen.generateKey();
-    }
-
-    private SharedPreferences prefs() {
-        return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-    }
 
     @PluginMethod
     public void setSecret(PluginCall call) {
@@ -89,14 +66,7 @@ public class KolektifNativePlugin extends Plugin {
         String value = call.getString("value");
         if (key == null || value == null) { call.reject("key & value wajib"); return; }
         try {
-            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.ENCRYPT_MODE, masterKey());
-            byte[] iv = c.getIV();
-            byte[] ct = c.doFinal(value.getBytes(StandardCharsets.UTF_8));
-            byte[] all = new byte[iv.length + ct.length];
-            System.arraycopy(iv, 0, all, 0, iv.length);
-            System.arraycopy(ct, 0, all, iv.length, ct.length);
-            prefs().edit().putString(key, Base64.encodeToString(all, Base64.NO_WRAP)).commit();
+            SecureStore.set(getContext(), key, value);
             call.resolve();
         } catch (Exception e) {
             call.reject("Gagal menyimpan data aman: " + e.getMessage());
@@ -107,14 +77,9 @@ public class KolektifNativePlugin extends Plugin {
     public void getSecret(PluginCall call) {
         String key = call.getString("key");
         JSObject ret = new JSObject();
-        String stored = key == null ? null : prefs().getString(key, null);
-        if (stored == null) { ret.put("value", null); call.resolve(ret); return; }
+        if (key == null) { ret.put("value", null); call.resolve(ret); return; }
         try {
-            byte[] all = Base64.decode(stored, Base64.NO_WRAP);
-            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.DECRYPT_MODE, masterKey(), new GCMParameterSpec(128, all, 0, 12));
-            byte[] pt = c.doFinal(all, 12, all.length - 12);
-            ret.put("value", new String(pt, StandardCharsets.UTF_8));
+            ret.put("value", SecureStore.get(getContext(), key));
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Gagal membaca data aman: " + e.getMessage());
@@ -124,7 +89,7 @@ public class KolektifNativePlugin extends Plugin {
     @PluginMethod
     public void removeSecret(PluginCall call) {
         String key = call.getString("key");
-        if (key != null) prefs().edit().remove(key).commit();
+        if (key != null) SecureStore.remove(getContext(), key);
         call.resolve();
     }
 
@@ -208,6 +173,159 @@ public class KolektifNativePlugin extends Plugin {
         });
     }
 
+    // ───────────── lokasi & bertugas ─────────────
+
+    private boolean locationGranted() {
+        return getPermissionState("location") == PermissionState.GRANTED;
+    }
+
+    @PluginMethod
+    public void getLocation(PluginCall call) {
+        if (!locationGranted()) { requestPermissionForAlias("location", call, "getLocationAfterPermission"); return; }
+        doGetLocation(call);
+    }
+
+    @PermissionCallback
+    private void getLocationAfterPermission(PluginCall call) {
+        if (!locationGranted()) { JSObject r = new JSObject(); r.put("available", false); r.put("reason", "denied"); call.resolve(r); return; }
+        doGetLocation(call);
+    }
+
+    private void doGetLocation(PluginCall call) {
+        long timeout = call.getInt("timeoutMs", 10000);
+        new Thread(() -> {
+            android.location.Location l = MobileSync.currentLocation(getContext(), timeout);
+            JSObject r = new JSObject();
+            if (l == null) { r.put("available", false); r.put("reason", "no_fix"); call.resolve(r); return; }
+            r.put("available", true);
+            r.put("latitude", l.getLatitude());
+            r.put("longitude", l.getLongitude());
+            r.put("accuracy", Math.round(l.getAccuracy()));
+            r.put("time", MobileSync.iso(l.getTime()));
+            call.resolve(r);
+        }).start();
+    }
+
+    /** Mulai bertugas: simpan sesi, minta izin lokasi & notifikasi, jalankan layanan latar depan. */
+    @PluginMethod
+    public void startDuty(PluginCall call) {
+        if (!locationGranted()) { requestPermissionForAlias("location", call, "startDutyAfterPermission"); return; }
+        doStartDuty(call);
+    }
+
+    @PermissionCallback
+    private void startDutyAfterPermission(PluginCall call) {
+        if (!locationGranted()) { call.reject("Izin lokasi ditolak. Bertugas membutuhkan izin lokasi (Pengaturan → Aplikasi → Skytama Kolektif → Izin → Lokasi)."); return; }
+        doStartDuty(call);
+    }
+
+    private void doStartDuty(PluginCall call) {
+        String session = call.getString("sessionUuid");
+        if (session == null) { call.reject("sessionUuid wajib"); return; }
+        int interval = call.getInt("intervalMinutes", 10);
+        long now = System.currentTimeMillis();
+        try {
+            SecureStore.set(getContext(), "duty_session", session);
+            SecureStore.set(getContext(), "duty_interval_min", String.valueOf(interval));
+            SecureStore.set(getContext(), "duty_started_ms", String.valueOf(now));
+            SecureStore.set(getContext(), "duty_start_pending", new org.json.JSONObject()
+                .put("client_uuid", session).put("started_at", MobileSync.iso(now)).toString());
+            DutyLocationService.start(getContext());
+            JSObject r = new JSObject();
+            r.put("sessionUuid", session);
+            r.put("startedAt", MobileSync.iso(now));
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("Gagal memulai bertugas: " + e.getMessage());
+        }
+    }
+
+    /** Selesai bertugas: hentikan layanan, catat akhir sesi (dikirim saat online). reason: manual | logout */
+    @PluginMethod
+    public void stopDuty(PluginCall call) {
+        String session = SecureStore.getQuiet(getContext(), "duty_session");
+        DutyLocationService.stop(getContext());
+        try {
+            if (session != null) {
+                SecureStore.set(getContext(), "duty_end_pending", new org.json.JSONObject()
+                    .put("client_uuid", session).put("ended_at", MobileSync.iso(System.currentTimeMillis()))
+                    .put("reason", call.getString("reason", "manual")).toString());
+            }
+            SecureStore.remove(getContext(), "duty_session");
+            SecureStore.remove(getContext(), "duty_started_ms");
+        } catch (Exception ignored) { }
+        new Thread(() -> MobileSync.flush(getContext())).start();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void dutyStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        String session = SecureStore.getQuiet(getContext(), "duty_session");
+        String started = SecureStore.getQuiet(getContext(), "duty_started_ms");
+        r.put("active", session != null);
+        r.put("sessionUuid", session);
+        r.put("startedAt", started == null ? null : MobileSync.iso(Long.parseLong(started)));
+        r.put("pendingPoints", MobileSync.pendingPoints(getContext()));
+        r.put("locationGranted", locationGranted());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void flushLocations(PluginCall call) {
+        new Thread(() -> {
+            MobileSync.flush(getContext());
+            JSObject r = new JSObject();
+            r.put("pendingPoints", MobileSync.pendingPoints(getContext()));
+            call.resolve(r);
+        }).start();
+    }
+
+    // ───────────── notifikasi dari server ─────────────
+
+    /** Izinkan notifikasi (Android 13+) & jadwalkan cek berkala. init: catat id terakhir tanpa menampilkan. */
+    @PluginMethod
+    public void enableNotifications(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", call, "enableNotificationsAfterPermission");
+            return;
+        }
+        doEnableNotifications(call);
+    }
+
+    @PermissionCallback
+    private void enableNotificationsAfterPermission(PluginCall call) { doEnableNotifications(call); }
+
+    private void doEnableNotifications(PluginCall call) {
+        MobileSync.ensureChannels(getContext());
+        NotificationPollWorker.schedule(getContext());
+        boolean init = Boolean.TRUE.equals(call.getBoolean("init", false));
+        new Thread(() -> {
+            if (init && SecureStore.getQuiet(getContext(), "notif_last_id") == null) MobileSync.pollNotifications(getContext(), false, true);
+            JSObject r = new JSObject();
+            r.put("granted", Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED);
+            call.resolve(r);
+        }).start();
+    }
+
+    @PluginMethod
+    public void disableNotifications(PluginCall call) {
+        NotificationPollWorker.cancel(getContext());
+        SecureStore.remove(getContext(), "notif_last_id");
+        call.resolve();
+    }
+
+    /** Ambil notifikasi baru sekarang (app di depan): dikembalikan ke JS untuk ditampilkan di app. */
+    @PluginMethod
+    public void pollNotifications(PluginCall call) {
+        boolean showSystem = Boolean.TRUE.equals(call.getBoolean("showSystem", false));
+        new Thread(() -> {
+            JSObject r = new JSObject();
+            r.put("items", MobileSync.pollNotifications(getContext(), showSystem, false));
+            call.resolve(r);
+        }).start();
+    }
+
     // ───────────── printer Bluetooth ─────────────
 
     private boolean needsBluetoothPermission() {
@@ -275,7 +393,12 @@ public class KolektifNativePlugin extends Plugin {
             BluetoothSocket socket = null;
             try {
                 BluetoothDevice device = a.getRemoteDevice(address);
-                a.cancelDiscovery();
+                // App tidak pernah memindai perangkat (printer dipilih dari daftar yang sudah di-pair).
+                // Di Android 12+ cancelDiscovery() butuh izin BLUETOOTH_SCAN yang tidak kita minta →
+                // SecurityException "Need ...BLUETOOTH_SCAN permission". Hanya dipanggil di Android 11 ke bawah.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                    try { a.cancelDiscovery(); } catch (SecurityException ignored) { }
+                }
                 try {
                     socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
                     socket.connect();
@@ -294,8 +417,10 @@ public class KolektifNativePlugin extends Plugin {
                 }
                 Thread.sleep(400 + bytes.length / 4);
                 call.resolve();
+            } catch (SecurityException e) {
+                call.reject("Izin Bluetooth belum diberikan. Buka Pengaturan HP → Aplikasi → Skytama Kolektif → Izin → Perangkat di sekitar → Izinkan.");
             } catch (Exception e) {
-                call.reject("Printer tidak terhubung. Pastikan printer menyala & dekat. (" + e.getMessage() + ")");
+                call.reject("Printer tidak terhubung. Pastikan printer menyala, sudah di-pair, dan dekat. (" + e.getMessage() + ")");
             } finally {
                 if (socket != null) try { socket.close(); } catch (Exception ignored) { }
             }

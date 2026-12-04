@@ -65,6 +65,8 @@ $modules = [
         'collection_collector_targets' => 'Target khusus / snapshot target petugas & tim per periode.',
         'collection_sync_items' => 'Transaksi offline dari aplikasi petugas (idempotensi UUID, hasil & konflik).',
         'collection_sync_states' => 'Status sinkronisasi terakhir per petugas / perangkat.',
+        'collection_duty_sessions' => 'Sesi "bertugas" petugas (dimulai & diakhiri petugas di APK); lokasi berkala hanya dicatat di dalam sesi ini.',
+        'collection_locations' => 'Titik lokasi berkala petugas saat bertugas (idempotent per UUID); dihapus otomatis setelah masa simpan (bawaan 90 hari).',
     ],
     'Portal pelanggan' => [
         'customer_accounts' => 'Akun login portal pelanggan (guard customer).',
@@ -240,7 +242,7 @@ file_put_contents($root.'/docs/database/SCHEMA.md', implode("\n", $out));
 // ── ERD (Mermaid) per kelompok, dari foreign key aktual ──
 $erdGroups = [
     'Inti: pelanggan, layanan, tagihan, pembayaran' => ['customers', 'customer_services', 'service_packages', 'service_catalogs', 'service_package_changes', 'billing_periods', 'billings', 'payments', 'online_payments', 'customer_deposits', 'deposit_allocations', 'deposit_refunds', 'service_refunds', 'customer_compensations', 'compensation_applications', 'collection_targets', 'opening_balance_batches', 'cashier_receipts', 'receipt_prints', 'receipt_reprint_requests'],
-    'Penagihan kolektif' => ['users', 'collection_collectors', 'collection_teams', 'collection_village_pics', 'collection_assignments', 'collection_assignment_billings', 'collection_visits', 'collection_receipts', 'collection_collector_targets', 'collection_sync_items', 'collection_sync_states', 'billings', 'customers', 'payments', 'billing_periods'],
+    'Penagihan kolektif' => ['users', 'collection_collectors', 'collection_teams', 'collection_village_pics', 'collection_assignments', 'collection_assignment_billings', 'collection_visits', 'collection_receipts', 'collection_collector_targets', 'collection_sync_items', 'collection_sync_states', 'collection_duty_sessions', 'collection_locations', 'billings', 'customers', 'payments', 'billing_periods'],
     'Jaringan MikroTik' => ['customer_services', 'service_connections', 'network_routers', 'network_actions', 'network_action_logs', 'network_sync_logs'],
     'Portal pelanggan' => ['customers', 'customer_accounts', 'customer_account_tokens', 'customer_change_requests', 'online_payments'],
     'Landing page' => ['landing_package_displays', 'landing_promos', 'landing_promo_package', 'service_packages'],

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Collector;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Services\PublicCatalog\PublicCatalogService;
 use App\Services\Receipts\ReceiptPrintGuard;
 use Illuminate\Http\JsonResponse;
@@ -43,6 +44,7 @@ class MobileController extends Controller
                 'receipts_reprint' => $user->can('receipts.reprint'),
             ],
             'company' => array_intersect_key(app(PublicCatalogService::class)->company(), array_flip(['name', 'address', 'phone', 'whatsapp'])),
+            'receipt_design' => app(\App\Services\Receipts\ReceiptDesignService::class)->forDevice(),
             'server_time' => now()->toIso8601String(),
         ]]);
     }
@@ -99,6 +101,36 @@ class MobileController extends Controller
         $req = $this->guard->request($printable, $user, $data['reason']);
 
         return response()->json(['message' => 'Permintaan cetak ulang dikirim ke admin.', 'data' => $req->only('id', 'status', 'reason')], 201);
+    }
+
+    /**
+     * Notifikasi untuk HP (APK mengecek berkala & saat dibuka): notifikasi Pusat Notifikasi milik
+     * user ini yang belum dibaca, lebih baru dari after_id. Isinya sama dengan lonceng di web.
+     */
+    public function notifications(Request $request): JsonResponse
+    {
+        $request->validate(['after_id' => ['nullable', 'integer', 'min:0']]);
+        $user = $this->user($request);
+        $rows = UserNotification::query()->where('user_id', $user->id)
+            ->whereNull('read_at')->whereNull('archived_at')
+            ->where('id', '>', $request->integer('after_id'))
+            ->orderBy('id')->limit(20)
+            ->get(['id', 'type', 'module', 'priority', 'title', 'body', 'created_at']);
+
+        return response()->json(['data' => $rows->map(fn (UserNotification $n) => [
+            'id' => $n->id, 'type' => $n->type, 'module' => $n->module, 'priority' => $n->priority,
+            'title' => $n->title, 'body' => $n->body, 'created_at' => $n->created_at?->toIso8601String(),
+        ]), 'latest_id' => (int) UserNotification::where('user_id', $user->id)->max('id')])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    public function markNotificationsRead(Request $request): JsonResponse
+    {
+        $data = $request->validate(['ids' => ['required', 'array', 'max:100'], 'ids.*' => ['integer']]);
+        $count = UserNotification::query()->where('user_id', $this->user($request)->id)
+            ->whereIn('id', $data['ids'])->whereNull('read_at')->update(['read_at' => now()]);
+
+        return response()->json(['data' => ['marked' => $count]]);
     }
 
     private function user(Request $request): User

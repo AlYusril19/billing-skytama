@@ -2,6 +2,7 @@
 
 namespace App\Services\Collection;
 
+use App\Events\NotificationCenter\ActivityOccurred;
 use App\Models\Billing;
 use App\Models\BillingPeriod;
 use App\Models\CollectionAssignment;
@@ -13,6 +14,7 @@ use App\Services\Audit\AuditLogger;
 use DomainException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Penugasan penagihan kolektif.
@@ -71,6 +73,7 @@ class AssignmentService
     public function generate(BillingPeriod $period, User $actor): array
     {
         $created = $skipped = $unassigned = 0;
+        $perCollector = [];
         $listed = CollectionAssignment::where('billing_period_id', $period->id)
             ->where(fn ($q) => $q->whereNull('ended_at')->orWhere('end_reason', 'excluded'))
             ->pluck('customer_id')->flip();
@@ -98,6 +101,7 @@ class AssignmentService
             if ($assignment) {
                 $created++;
                 $assignment->collector_user_id === null && $unassigned++;
+                $assignment->collector_user_id && ($perCollector[$assignment->collector_user_id] = ($perCollector[$assignment->collector_user_id] ?? 0) + 1);
             } else {
                 $skipped++;
             }
@@ -107,6 +111,11 @@ class AssignmentService
 
         $this->audit->record('collection.list_generated', 'collection', $period, null,
             compact('created', 'skipped', 'unassigned'), 'Daftar penagihan '.$period->code);
+
+        foreach ($perCollector as $userId => $count) {
+            $this->notifyCollector((int) $userId, 'collection.assigned', $count.' pelanggan ditugaskan (periode '.$period->code.')',
+                'Daftar penagihan periode '.$period->code.' sudah dibuat. Buka app lalu sinkronkan untuk mengunduh tugas.', $actor, 'high');
+        }
 
         return compact('created', 'skipped', 'unassigned');
     }
@@ -126,9 +135,12 @@ class AssignmentService
         $this->ensureActiveCollector($collectorUserId);
         $assigned = 0;
         $skipped = [];
+        $names = [];
+        $movedFrom = [];
 
         foreach (Customer::whereIn('id', $customerIds)->get() as $customer) {
             $current = CollectionAssignment::active()->where('billing_period_id', $period->id)->where('customer_id', $customer->id)->first();
+            $previousCollector = $current?->collector_user_id;
 
             if ($current && $current->collector_user_id === $collectorUserId) {
                 $skipped[] = $customer->name.' (sudah ditugaskan ke petugas ini)';
@@ -139,7 +151,26 @@ class AssignmentService
             $isPic = $this->activePic(CollectionVillagePic::keyFor($customer->village))?->collector_user_id === $collectorUserId;
             $assignment = $this->open($period, $customer, $collectorUserId,
                 $isPic ? CollectionAssignment::SOURCE_VILLAGE : CollectionAssignment::SOURCE_INDIVIDUAL, $notes, $actor, 'reassigned');
-            $assignment ? $assigned++ : $skipped[] = $customer->name.' (tidak ada tagihan yang perlu ditagih)';
+            if ($assignment) {
+                $assigned++;
+                $names[] = $customer->name;
+                if ($previousCollector && $previousCollector !== $collectorUserId) {
+                    $movedFrom[$previousCollector][] = $customer->name;
+                }
+            } else {
+                $skipped[] = $customer->name.' (tidak ada tagihan yang perlu ditagih)';
+            }
+        }
+
+        if ($assigned > 0) {
+            $this->notifyCollector($collectorUserId, 'collection.assigned',
+                $assigned === 1 ? 'Tugas baru: '.$names[0] : $assigned.' pelanggan baru ditugaskan',
+                'Periode '.$period->code.': '.Str::limit(implode(', ', $names), 300).($notes ? '. Catatan: '.$notes : '').'. Sinkronkan app untuk mengunduh tugas.',
+                $actor, 'high');
+        }
+        foreach ($movedFrom as $userId => $moved) {
+            $this->notifyCollector((int) $userId, 'collection.unassigned', count($moved).' pelanggan dipindahkan dari tugas Anda',
+                'Periode '.$period->code.': '.Str::limit(implode(', ', $moved), 300).'. Catatan baru untuk pelanggan ini akan masuk pemeriksaan admin.', $actor);
         }
 
         return ['assigned' => $assigned, 'skipped' => $skipped];
@@ -185,6 +216,8 @@ class AssignmentService
     {
         $this->ensureActiveCollector($collectorUserId);
         $changed = $moved = 0;
+        $named = [];
+        $replaced = [];
 
         foreach ($villages as $village) {
             $key = CollectionVillagePic::keyFor($village);
@@ -192,10 +225,14 @@ class AssignmentService
                 continue;
             }
 
-            $moved += DB::transaction(function () use ($key, $village, $collectorUserId, $notes, $actor, &$changed) {
+            $moved += DB::transaction(function () use ($key, $village, $collectorUserId, $notes, $actor, &$changed, &$named, &$replaced) {
                 $current = CollectionVillagePic::where('village_key', $key)->whereNull('ended_at')->lockForUpdate()->first();
                 if ($current?->collector_user_id === $collectorUserId) {
                     return 0;
+                }
+                $named[] = trim($village);
+                if ($current?->collector_user_id) {
+                    $replaced[$current->collector_user_id][] = trim($village);
                 }
 
                 $current?->update(['ended_at' => now(), 'ended_by' => $actor->id]);
@@ -212,6 +249,16 @@ class AssignmentService
                 return $this->applyVillagePic($key, $collectorUserId, $actor)
                     + $this->claimVillageCustomers($key, $collectorUserId, $actor);
             });
+        }
+
+        if ($changed > 0) {
+            $this->notifyCollector($collectorUserId, 'collection.village_pic', 'Anda PIC desa '.Str::limit(implode(', ', $named), 100),
+                'Pelanggan di desa ini menjadi tugas tetap Anda'.($moved ? ' ('.$moved.' tugas aktif dipindahkan ke Anda)' : '').'. Sinkronkan app untuk mengunduh tugas.',
+                $actor, 'high');
+        }
+        foreach ($replaced as $userId => $vill) {
+            $this->notifyCollector((int) $userId, 'collection.village_pic_ended', 'PIC desa '.Str::limit(implode(', ', $vill), 100).' dialihkan',
+                'Desa ini sekarang dipegang petugas lain. Tugas di desa tersebut dipindahkan.', $actor);
         }
 
         return ['villages' => $changed, 'moved' => $moved];
@@ -303,7 +350,32 @@ class AssignmentService
                 });
             });
 
+        if ($pics > 0 || $released > 0) {
+            $this->notifyCollector($collectorUserId, 'collection.released', 'Tugas kolektif Anda dilepas',
+                $released.' penugasan aktif & '.$pics.' PIC desa dilepas oleh admin. Kirim semua catatan yang belum tersinkron.', $actor);
+        }
+
         return ['pics' => $pics, 'released' => $released];
+    }
+
+    /**
+     * Notifikasi ke petugas (Pusat Notifikasi web + HP lewat APK). Satu notifikasi per aksi admin,
+     * bukan per pelanggan.
+     */
+    private function notifyCollector(int $userId, string $type, string $title, string $body, User $actor, string $priority = 'normal'): void
+    {
+        ActivityOccurred::dispatch([$userId], [
+            'category' => 'activity',
+            'type' => $type,
+            'module' => 'collection',
+            'priority' => $priority,
+            'title' => $title,
+            'body' => $body,
+            'url' => route('collection.my.index'),
+            'actor_id' => $actor->id,
+            'actor_name' => $actor->name,
+            'dedupe_key' => $type.':'.Str::uuid(),
+        ]);
     }
 
     /**

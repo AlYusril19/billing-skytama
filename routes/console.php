@@ -30,6 +30,12 @@ Schedule::command('services:apply-package-changes')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping();
 
+// Lokasi petugas kolektif: hapus titik berkala yang melewati masa simpan (UU PDP).
+Schedule::command('collection:purge-locations')
+    ->dailyAt('02:30')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping();
+
 Schedule::command('billing:generate-monthly')
     ->dailyAt('01:00')
     ->timezone('Asia/Jakarta')

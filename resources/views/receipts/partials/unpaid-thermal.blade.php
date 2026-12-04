@@ -5,7 +5,7 @@
 @if($unpaid)
     <hr class="hr">
     @if($unpaid['count'] > 0)
-        <div class="c b" data-unpaid>TAGIHAN BELUM DIBAYAR</div>
+        <div class="c b" data-unpaid>{{ $L['unpaid'] ?? 'TAGIHAN BELUM DIBAYAR' }}</div>
         <div class="c sm">per {{ $unpaid['as_of']->format('d/m/Y H:i') }}</div>
         @foreach($unpaid['items'] as $u)
             <div class="item">

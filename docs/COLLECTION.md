@@ -307,6 +307,34 @@ Tambahan server untuk APK:
 - Snapshot membawa `company` (nama, alamat, telepon untuk kop kwitansi) dan `offline_max_hours` (`COLLECTION_OFFLINE_MAX_HOURS`, bawaan 24): lewat batas ini tanpa sinkron, app menolak input baru.
 - Heartbeat `display_mode` = `app` → lencana **APK** di `/kolektif/sinkronisasi`.
 
+### Notifikasi penugasan ke HP petugas
+
+Setiap aksi admin yang mengubah tugas petugas menulis **satu** notifikasi (bukan satu per pelanggan) ke Pusat Notifikasi petugas, yang juga tampil sebagai **notifikasi HP** di APK:
+
+| Aksi admin | Penerima | Contoh judul |
+|---|---|---|
+| Tugaskan / pindahkan pelanggan | Petugas baru (`collection.assigned`, prioritas tinggi) | "Tugas baru: Agus" / "12 pelanggan baru ditugaskan" (+ nama pelanggan & catatan admin) |
+| idem | Petugas lama (`collection.unassigned`) | "3 pelanggan dipindahkan dari tugas Anda" |
+| Tetapkan PIC desa | PIC baru (`collection.village_pic`) & PIC lama (`collection.village_pic_ended`) | "Anda PIC desa Kalikatir" |
+| Buat daftar penagihan periode | Tiap PIC yang mendapat pelanggan | "15 pelanggan ditugaskan (periode BP202612)" |
+| Lepas petugas | Petugas itu (`collection.released`) | "Tugas kolektif Anda dilepas" |
+
+Pengiriman ke HP **tanpa Firebase**: APK mengecek `GET /api/v1/mobile/notifications?after_id=` tiap ±15 menit lewat WorkManager (juga saat app tertutup; batas minimum Android) dan tiap menit saat app dibuka; notifikasi yang sudah tampil ditandai terbaca (`POST /api/v1/mobile/notifications/read`). Notifikasi tugas memicu sinkron otomatis agar tugas baru langsung terunduh. Di HP Xiaomi/MIUI, aktifkan **Autostart** dan hemat baterai **Tanpa batasan** untuk Skytama Kolektif agar cek berkala tidak dihentikan sistem.
+
+### Geotag & lokasi petugas (Peta Petugas)
+
+Data lokasi = **data pribadi** (UU PDP 27/2022): tujuan jelas, transparan, dan dibatasi.
+
+| Data | Kapan dicatat | Disimpan |
+|---|---|---|
+| **Geotag kunjungan/setoran** (`collection_visits.latitude/longitude/location_accuracy/location_at`) | Saat petugas menyimpan laporan (GPS jalan tanpa internet; dikirim bersama sinkron). Tidak menghalangi simpan bila GPS mati / izin ditolak. | Bersama transaksinya (bukti hadir) |
+| **Lokasi berkala** (`collection_locations`) | **Hanya** selama sesi bertugas: petugas menekan *Mulai bertugas* → tiap `COLLECTION_LOCATION_INTERVAL_MINUTES` (bawaan 10) menit → *Selesai*. Notifikasi "Bertugas — lokasi dibagikan" selalu tampil selama sesi (layanan latar depan). Titik di luar sesi ditolak server. | Dihapus otomatis setelah `COLLECTION_LOCATION_RETENTION_DAYS` (bawaan 90) hari, jadwal `collection:purge-locations` 02:30 WIB |
+| **Sesi bertugas** (`collection_duty_sessions`) | Mulai/selesai oleh petugas; logout mengakhiri sesi | Ikut dihapus bersama titiknya |
+
+- API petugas (idempotent per `client_uuid`, dikirim ulang aman): `POST /api/v1/collection/my/duty/start`, `.../my/duty/end`, `.../my/locations` (batch ≤500 titik). Antrean lokasi di HP disimpan terenkripsi (Keystore) dan dikirim oleh layanan/worker native walau app tertutup.
+- **Peta Petugas** `/kolektif/peta` (izin baru **`collection.location`**, bawaan admin; superadmin otomatis): posisi terakhir, status bertugas, jejak hari itu, titik kunjungan/setoran (Leaflet + OpenStreetMap). Setiap tampilan dicatat di audit `collection.location_viewed` (penyegaran otomatis tiap 2 menit tidak dicatat ulang). API: `GET /api/v1/collection/locations?date=&user_id=`.
+- Audit: `collection.duty_started`, `collection.duty_ended`, `collection.location_viewed`.
+
 ## 11. Test
 
 Lokasi: `tests/Feature/Collection/` (21 test). Cakupannya:
@@ -317,6 +345,7 @@ Lokasi: `tests/Feature/Collection/` (21 test). Cakupannya:
 - **Kunjungan dan setoran:** kunjungan tidak mengubah billing; setoran → pengesahan → Payment → lunas; batas setoran dan pencegahan ganda; petugas tidak bisa mengesahkan setoran sendiri; penolakan.
 - **Akses:** isolasi antarpetugas, user Gudang dengan role kolektif, user tanpa permission, pemisahan hak assign dan reassign.
 - **Halaman dan API:** halaman admin dan petugas tampil, API dengan isolasi dan pengesahan.
+- **Notifikasi & lokasi** (`LocationAndNotificationTest`, 6 test): satu notifikasi per aksi penugasan (petugas baru & lama), PIC desa & daftar periode, ambil & tandai terbaca lewat API HP; sesi bertugas & titik lokasi idempotent, titik di luar sesi ditolak, sesi petugas lain ditolak, bukan petugas 403; geotag kunjungan offline & validasi koordinat; Peta Petugas hanya `collection.location` + audit; hapus titik > 90 hari, geotag kunjungan tetap.
 - **Offline-first** (`OfflineSyncTest`, 19 test; mode kasir APK di `tests/Feature/Finance/MobileCashierApiTest.php`, 4 test): snapshot hanya untuk petugas aktif; setoran offline menjadi pending dengan waktu HP (billing tetap belum lunas sampai disahkan); kirim ulang idempotent (bayar & tidak bayar); UUID petugas lain ditolak; tanggal dinilai dari tanggal & zona waktu HP (WIB dini hari); jam HP terlalu cepat / transaksi terlalu lama; konflik (lunas lewat kanal lain, nominal > outstanding, dua kiriman, penugasan dipindah, petugas nonaktif); nomor kwitansi lapangan APK (prefiks petugas, unik, format); foto offline; kunjungan lama tidak menimpa yang baru; heartbeat & status admin; mode perangkat (aplikasi terpasang / tab browser tidak permanen); pemeriksaan konflik; shell/SW/manifest; API v1.
 
 ## 12. Catatan

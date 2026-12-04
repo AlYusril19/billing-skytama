@@ -107,6 +107,7 @@
           ['label' => 'Petugas & Tim', 'can' => 'collection.view|collection.collectors', 'route' => 'collection.collectors.index', 'active' => 'collection.collectors.*'],
           ['label' => 'Pengesahan Setoran', 'badge' => 'receipts_pending', 'can' => 'collection.view|collection.approve-payment', 'route' => 'collection.receipts.index', 'active' => 'collection.receipts.*'],
           ['label' => 'Sinkronisasi Offline', 'badge' => 'sync_conflicts', 'can' => 'collection.view|collection.approve-payment', 'route' => 'collection.sync.index', 'active' => 'collection.sync.*'],
+          ['label' => 'Peta Petugas', 'can' => 'collection.location', 'route' => 'collection.locations.index', 'active' => 'collection.locations.*'],
           ['label' => 'Laporan & Target', 'can' => 'collection.report', 'route' => 'collection.reports.index', 'active' => 'collection.reports.*'],
         ]],
 
@@ -143,7 +144,8 @@
 
         // Pengaturan aplikasi & saluran notifikasi.
         ['label' => 'Sistem', 'icon' => 'bx-cog', 'children' => [
-          ['label' => 'Konfigurasi', 'can' => 'configurations.manage', 'route' => 'configurations.index', 'active' => 'configurations.*'],
+          ['label' => 'Konfigurasi', 'can' => 'configurations.manage', 'route' => 'configurations.index', 'active' => 'configurations.index'],
+          ['label' => 'Desain Struk 58mm', 'can' => 'configurations.manage', 'route' => 'configurations.receipt', 'active' => 'configurations.receipt*'],
           ['label' => 'Notifikasi', 'can' => 'notifications.view', 'route' => 'notifications.index', 'active' => 'notifications.*'],
           ['label' => 'Kesehatan Server', 'superadmin' => true, 'route' => 'system.server-health', 'active' => 'system.server-health'],
         ]],

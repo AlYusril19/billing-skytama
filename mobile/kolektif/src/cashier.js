@@ -81,7 +81,7 @@
         if (!auth.allowed) { await askApproval(auth, receipt.id); return; }
         try {
             await A.printBytes(cfg.address, window.KolektifEscPos.cashierReceipt({
-                receipt: receipt, company: profile.company || {}, printer: cfg,
+                receipt: receipt, company: profile.company || {}, printer: cfg, design: profile.receipt_design,
                 reprintNo: auth.kind === 'reprint' ? auth.reprint_no : null,
             }));
             toast(auth.kind === 'reprint' ? 'Cetak ulang ke-' + auth.reprint_no + ' terkirim ke printer.' : 'Kwitansi terkirim ke printer.', 'success');
@@ -352,7 +352,7 @@
         document.getElementById('kc-qr').addEventListener('change', function (e) { cfg.qr = e.target.checked; savePrinterCfg(cfg); });
         document.getElementById('kc-test').addEventListener('click', async function () {
             if (!cfg.address) return toast('Pilih printer dulu.', 'warning');
-            try { await A.printBytes(cfg.address, window.KolektifEscPos.testPage(profile.company || {})); toast('Tes cetak terkirim.', 'success'); }
+            try { await A.printBytes(cfg.address, window.KolektifEscPos.testPage(profile.company || {}, profile.receipt_design)); toast('Tes cetak terkirim.', 'success'); }
             catch (e) { toast('Gagal mencetak: ' + (e && e.message ? e.message : e), 'danger'); }
         });
         var list = document.getElementById('kc-printers');
@@ -418,6 +418,10 @@
         window.addEventListener('online', probe);
         window.addEventListener('offline', function () { setOnline(false); });
         setInterval(function () { if (!state.online) probe(); }, 15000);
+        // Notifikasi dari kantor (mis. persetujuan cetak ulang) saat app dibuka.
+        window.addEventListener('kolektif:notifications', function (ev) {
+            (ev.detail || []).forEach(function (n) { toast(n.title, n.priority === 'high' ? 'warning' : 'info'); });
+        });
         window.addEventListener('hashchange', route);
         setOnline(navigator.onLine);
         route();

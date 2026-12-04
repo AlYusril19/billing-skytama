@@ -606,7 +606,7 @@
         }
         try {
             await A.print({
-                printer: cfg, item: q, company: (state.snap && state.snap.company) || {},
+                printer: cfg, item: q, company: (state.snap && state.snap.company) || {}, design: state.snap && state.snap.receipt_design,
                 methods: state.snap ? state.snap.options.methods : {}, reprint: reprintNo != null, reprintNo: reprintNo,
             });
             await updateQueue(q.uuid, { printCount: (q.printCount || 0) + 1 });
@@ -643,7 +643,7 @@
         document.getElementById('ka-qr').addEventListener('change', function (e) { save({ qr: e.target.checked }); });
         document.getElementById('ka-testprint').addEventListener('click', async function () {
             if (!cfg.address) return toast('Pilih printer dulu.', 'warning');
-            try { await A.testPrint(cfg, (state.snap && state.snap.company) || {}); toast('Tes cetak terkirim.', 'success'); }
+            try { await A.testPrint(cfg, (state.snap && state.snap.company) || {}, state.snap && state.snap.receipt_design); toast('Tes cetak terkirim.', 'success'); }
             catch (e) { toast('Gagal mencetak: ' + (e && e.message ? e.message : e), 'danger'); }
         });
         var list = document.getElementById('ka-printers');
@@ -771,7 +771,7 @@
             return true;
         });
 
-        var html = syncCard() + progressCard()
+        var html = syncCard() + (A.startDuty ? '<div id="ka-duty"></div>' : '') + progressCard()
             + '<div class="card mb-3"><div class="card-body p-3">'
             + '<div class="row g-2">'
             + '<div class="col-7"><input type="search" class="form-control" id="ka-q" placeholder="Cari nama / alias / kode" value="' + h(state.filter.q) + '" aria-label="Cari pelanggan"></div>'
@@ -801,6 +801,58 @@
         document.getElementById('ka-village').addEventListener('change', function (e) { state.filter.village = e.target.value; render(); });
         document.getElementById('ka-showpaid').addEventListener('change', function (e) { state.filter.showPaid = e.target.checked; render(); });
         document.getElementById('ka-sync-btn').addEventListener('click', function () { syncNow('manual', true); });
+        renderDuty();
+    }
+
+    // ───────────── bertugas (lokasi dibagikan, APK) ─────────────
+
+    /**
+     * Kartu "Bertugas": petugas sendiri yang memulai & mengakhiri. Selama bertugas, HP mengirim lokasi
+     * tiap N menit (layanan latar depan, notifikasi "Lokasi dibagikan" selalu tampil). Di luar itu
+     * tidak ada pelacakan.
+     */
+    async function renderDuty() {
+        var box = document.getElementById('ka-duty');
+        if (!box || !A.dutyStatus) return;
+        var st;
+        try { st = await A.dutyStatus(); } catch (e) { return; }
+        if (!document.getElementById('ka-duty')) return;
+        var interval = (state.snap && state.snap.location_interval_minutes) || 10;
+        box.innerHTML = '<div class="card mb-3 ' + (st.active ? 'border border-success' : '') + '"><div class="card-body p-3 d-flex align-items-center gap-3">'
+            + '<i class="bx ' + (st.active ? 'bx-current-location text-success' : 'bx-map-pin text-muted') + '" style="font-size:2rem"></i>'
+            + '<div class="flex-grow-1 small">' + (st.active
+                ? '<strong class="text-success">Bertugas</strong> sejak ' + fmtDateTime(st.startedAt).slice(11) + '<br>Lokasi dibagikan tiap ' + interval + ' menit' + (st.pendingPoints ? ' · ' + st.pendingPoints + ' titik menunggu kirim' : '')
+                : '<strong>Tidak bertugas</strong><br>Lokasi tidak dibagikan.') + '</div>'
+            + '<button type="button" class="btn btn-sm ' + (st.active ? 'btn-outline-danger' : 'btn-success') + '" id="ka-duty-btn">' + (st.active ? 'Selesai' : 'Mulai bertugas') + '</button>'
+            + '</div></div>';
+        document.getElementById('ka-duty-btn').addEventListener('click', async function () {
+            if (st.active) {
+                if (!confirm('Selesai bertugas? Lokasi berhenti dibagikan.')) return;
+                await A.stopDuty('manual');
+                toast('Selesai bertugas. Lokasi tidak dibagikan lagi.', 'info');
+            } else {
+                if (!confirm('Mulai bertugas?\n\nSelama bertugas, lokasi HP dikirim ke kantor tiap ' + interval + ' menit sampai Anda menekan Selesai. Notifikasi "Lokasi dibagikan" tampil selama itu.')) return;
+                try { await A.startDuty(interval); toast('Bertugas dimulai. Lokasi dibagikan.', 'success'); }
+                catch (e) { toast((e && e.message) || 'Gagal memulai bertugas.', 'danger'); }
+            }
+            renderDuty();
+        });
+    }
+
+    /** Geotag saat mencatat: APK (GPS native) atau browser. Tidak pernah menghalangi penyimpanan. */
+    async function captureLocation() {
+        try {
+            if (A.getLocation) {
+                var r = await A.getLocation(10000);
+                return r && r.available ? { latitude: r.latitude, longitude: r.longitude, location_accuracy: r.accuracy, location_at: r.time } : null;
+            }
+            if (!navigator.geolocation) return null;
+            return await new Promise(function (resolve) {
+                navigator.geolocation.getCurrentPosition(function (p) {
+                    resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude, location_accuracy: Math.round(p.coords.accuracy), location_at: new Date(p.timestamp).toISOString() });
+                }, function () { resolve(null); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 });
+            });
+        } catch (e) { return null; }
     }
     var renderTimer;
     function debounceRender() {
@@ -1084,6 +1136,12 @@
             var overdue = offlineOverdue();
             if (overdue) return showErr(overdue);
 
+            var saveBtn = form.querySelector('#ka-save');
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Mengambil lokasi…';
+            var loc = await captureLocation();
+            saveBtn.innerHTML = '<i class="bx bx-save me-1"></i>Simpan';
+            if (loc) Object.assign(payload, { latitude: loc.latitude, longitude: loc.longitude, location_accuracy: loc.location_accuracy, location_at: loc.location_at });
             var now = new Date();
             if (o === 'paid' && NATIVE) payload.client_receipt_code = receiptCode(now);
             var item = {
@@ -1249,6 +1307,11 @@
         }, 30000);
 
         document.getElementById('ka-toast').addEventListener('click', hideToast);
+        window.addEventListener('kolektif:notifications', function (ev) {
+            var items = ev.detail || [];
+            items.forEach(function (n) { toast(n.title, n.priority === 'high' ? 'warning' : 'info'); });
+            if (items.some(function (n) { return /^collection\./.test(n.type || ''); }) && navigator.onLine) syncNow('notification', true);
+        });
         var menuBtn = document.getElementById('ka-menu-btn');
         var menu = document.getElementById('ka-menu');
         menuBtn.addEventListener('click', function () { menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', String(!menu.hidden)); });

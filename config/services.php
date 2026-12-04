@@ -40,6 +40,9 @@ return [
     'collection' => [
         // Bila tidak sinkron lebih lama dari ini, app menolak input baru sampai sinkron.
         'offline_max_hours' => (int) env('COLLECTION_OFFLINE_MAX_HOURS', 24),
+        // Lokasi petugas saat bertugas (APK): interval titik & lama simpan (UU PDP: batasi seperlunya).
+        'location_interval_minutes' => (int) env('COLLECTION_LOCATION_INTERVAL_MINUTES', 10),
+        'location_retention_days' => (int) env('COLLECTION_LOCATION_RETENTION_DAYS', 90),
     ],
 
     'gudang' => [

@@ -39,12 +39,12 @@ MODULE = OrderedDict([
     ('ServiceRefund', 'Keuangan'), ('Finance', 'Keuangan'),
     ('Notification', 'Notifikasi'),
     ('NetworkRouter', 'Jaringan MikroTik'), ('PppoeMapping', 'Jaringan MikroTik'), ('NetworkAction', 'Jaringan MikroTik'),
-    ('Configuration', 'Konfigurasi'),
+    ('Configuration', 'Konfigurasi'), ('ReceiptDesign', 'Konfigurasi'),
     ('Role', 'Hak akses & audit'), ('UserAccess', 'Hak akses & audit'), ('Access', 'Hak akses & audit'), ('AuditLog', 'Hak akses & audit'),
     ('CustomerPortal', 'Admin portal pelanggan'), ('PortalAdmin', 'Admin portal pelanggan'),
     ('Portal', 'Portal pelanggan'),
     ('PublicCatalog', 'Landing page'),
-    ('Collection', 'Penagihan kolektif'), ('CollectionSync', 'Penagihan kolektif'), ('Mobile', 'Penagihan kolektif'), ('Cashier', 'Pembayaran'),
+    ('Collection', 'Penagihan kolektif'), ('CollectionSync', 'Penagihan kolektif'), ('Mobile', 'Penagihan kolektif'), ('Cashier', 'Pembayaran'), ('CollectionLocation', 'Penagihan kolektif'),
 ])
 
 def area(r):

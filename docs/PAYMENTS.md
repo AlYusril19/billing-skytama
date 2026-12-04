@@ -126,6 +126,15 @@ APK `mobile/kolektif` masuk **mode kasir** untuk akun dengan izin `cashier.opera
 
 `cashier_receipts.client_uuid` (unik, migrasi `2026_12_08_100000`) mencegah pelanggan tercatat bayar dua kali bila kasir menekan ulang setelah sinyal putus. Kiriman ulang dicatat di audit `cashier.payment_duplicate`; UUID milik kasir lain ditolak (422).
 
+### Desain struk 58mm
+
+*Sistem → Desain Struk 58mm* (`GET/PUT /configurations/struk`, izin `configurations.manage`) mengatur satu desain untuk **semua struk thermal 58mm**: APK (kolektif & kasir, ESC/POS Bluetooth) dan struk web (`receipts/thermal`, loket kasir & kwitansi admin). Disimpan di konfigurasi `receipt_design` (JSON) oleh `App\Services\Receipts\ReceiptDesignService`:
+
+- **Kop & logo**: logo PNG/JPG (≤2 MB) disimpan di disk `public` lalu diubah di server menjadi raster 1-bit (lebar kelipatan 8, ≤384 titik; kecil 160 / sedang 256 / besar 352, tinggi ≤200; opsi dithering untuk foto) + pratinjau PNG; nama usaha (besar/normal); baris kop (≤6).
+- **Judul & label**: judul + gaya (blok hitam / besar / tebal), garis pemisah, gaya total, 11 label (kosong = bawaan).
+- **Teks penutup** (≤6 baris) & catatan kwitansi sementara kolektif.
+- Pratinjau langsung = byte ESC/POS yang sama dengan APK (`public/assets/js/kolektif/escpos.js` → `render()`); APK menerima desain lewat `receipt_design` di snapshot kolektif & `GET /api/v1/mobile/profile`. Perubahan dicatat di audit `configuration.receipt_design_updated`.
+
 ## 6. Audit trail
 
 | Event | Isi |

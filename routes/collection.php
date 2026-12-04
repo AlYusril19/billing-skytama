@@ -10,6 +10,7 @@
 use App\Http\Controllers\Api\V1\CollectionSyncController;
 use App\Http\Controllers\Collection\AssignmentController;
 use App\Http\Controllers\Collection\CollectorController;
+use App\Http\Controllers\Collection\LocationMapController;
 use App\Http\Controllers\Collection\MyCollectionController;
 use App\Http\Controllers\Collection\OfflineAppController;
 use App\Http\Controllers\Collection\ReceiptController;
@@ -83,6 +84,12 @@ Route::prefix('kolektif')->name('collection.')->group(function () {
         Route::post('app/api/sync', [CollectionSyncController::class, 'store'])->middleware(['perm:collection.visit,collection.receive-payment', 'throttle:collection-sync'])->name('app.sync');
         Route::post('app/api/items', [CollectionSyncController::class, 'items'])->middleware('throttle:collection-sync')->name('app.items');
         Route::post('app/api/heartbeat', [CollectionSyncController::class, 'heartbeat'])->middleware('throttle:collection-sync')->name('app.heartbeat');
+    });
+
+    // ── Admin: Peta Petugas (lokasi saat bertugas & geotag kunjungan; data pribadi, diaudit) ──
+    Route::middleware('perm:collection.location')->group(function () {
+        Route::get('peta', [LocationMapController::class, 'index'])->name('locations.index');
+        Route::get('peta/data', [LocationMapController::class, 'data'])->name('locations.data');
     });
 
     // ── Admin / Finance: status sinkronisasi petugas & daftar konflik ──

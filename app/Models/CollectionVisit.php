@@ -15,7 +15,8 @@ class CollectionVisit extends Model
     public const AUDIT_MODULE = 'collection';
 
     protected $fillable = ['assignment_id', 'collector_user_id', 'status', 'visited_at', 'notes', 'reason', 'promised_date', 'receipt_number',
-        'client_uuid', 'client_receipt_code', 'device_recorded_at', 'server_received_at', 'channel'];
+        'client_uuid', 'client_receipt_code', 'device_recorded_at', 'server_received_at', 'channel',
+        'latitude', 'longitude', 'location_accuracy', 'location_at'];
 
     /** Status pilihan bila pelanggan TIDAK membayar (form laporan cepat). */
     public const NOT_PAID_STATUSES = [
@@ -34,6 +35,9 @@ class CollectionVisit extends Model
         'promised_date' => 'date',
         'device_recorded_at' => 'datetime',
         'server_received_at' => 'datetime',
+        'latitude' => 'float',
+        'longitude' => 'float',
+        'location_at' => 'datetime',
     ];
 
     public function assignment(): BelongsTo

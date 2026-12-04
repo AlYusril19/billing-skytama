@@ -40,6 +40,7 @@ const shared = [
     'assets/vendor/libs/dexie/dexie.min.js',
     'assets/css/kolektif-app.css',
     'assets/js/kolektif/app.js',
+    'assets/js/kolektif/escpos.js', // penyusun struk ESC/POS (sama dengan pratinjau Desain Struk di web)
 ];
 for (const rel of shared) {
     mkdirSync(dirname(join(www, rel)), { recursive: true });

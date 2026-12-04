@@ -45,6 +45,8 @@ class DiscussionAndChatTest extends CollectionTestCase
         $this->operator = User::factory()->withBillingRole(Permissions::OPERATOR)->create(['name' => 'Opi']);
         $this->cashier = User::factory()->withBillingRole(Permissions::CASHIER)->create(['name' => 'Kasi']);
         $this->assignments()->assign($this->nov, [$customer->id], $this->budi->id, null, $this->admin);
+        // Notifikasi penugasan dari setup (fitur notifikasi HP petugas) tidak ikut dihitung di test ini.
+        \App\Models\UserNotification::query()->delete();
         $this->task = CollectionAssignment::active()->sole();
         $this->billing = $this->billingOf($customer, $this->nov);
     }

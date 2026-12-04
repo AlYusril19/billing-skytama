@@ -1,9 +1,9 @@
 # Matriks Role & Permission (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-03 11:43 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-04 09:02 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
-Total **70 permission** dalam 21 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`.
+Total **71 permission** dalam 21 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`.
 
 Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk role sistem (`Permissions::DEFAULTS`). Superadmin juga lolos semua pengecekan lewat `Gate::before` (user dengan role Gudang `superadmin` atau role Billing `superadmin`).
 
@@ -154,7 +154,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
 |---|---|---|---|---|---|---|---|
-| `collection.tasks` | Buka Tugas Saya: daftar tugas, riwayat & pencapaian sendiri | ✓ | ✓ |  | ✓ D |  | 22 route |
+| `collection.tasks` | Buka Tugas Saya: daftar tugas, riwayat & pencapaian sendiri | ✓ | ✓ |  | ✓ D |  | 25 route |
 | `collection.visit` | Catat hasil kunjungan & janji bayar | ✓ | ✓ |  | ✓ D |  | 5 route |
 | `collection.receive-payment` | Catat setoran dari pelanggan (menunggu pengesahan) | ✓ | ✓ |  | ✓ D |  | 5 route |
 
@@ -168,6 +168,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `collection.collectors` | Tunjuk petugas kolektif & kelola tim | ✓ | ✓ D |  |  |  | 6 route |
 | `collection.report` | Lihat laporan & target penagihan kolektif | ✓ | ✓ D |  |  |  | 4 route |
 | `collection.target-manage` | Atur target petugas & tim kolektif | ✓ | ✓ D |  |  |  | 2 route |
+| `collection.location` | Lihat Peta Petugas: lokasi saat bertugas & geotag kunjungan (data pribadi, diaudit) | ✓ | ✓ D |  |  |  | 3 route |
 
 ## Landing Page
 

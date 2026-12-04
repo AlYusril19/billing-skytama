@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BillingController;
 use App\Http\Controllers\Api\V1\BillingPeriodController;
 use App\Http\Controllers\Api\V1\CollectionController;
+use App\Http\Controllers\Api\V1\CollectionLocationController;
 use App\Http\Controllers\Api\V1\CollectionSyncController;
 use App\Http\Controllers\Api\V1\CashierController as ApiCashierController;
 use App\Http\Controllers\Api\V1\MobileController;
@@ -322,6 +323,8 @@ Route::prefix('v1')
             Route::get('mobile/profile', [MobileController::class, 'profile'])->name('mobile.profile');
             Route::post('receipts/print', [MobileController::class, 'printReceipt'])->middleware('throttle:action')->name('receipts.print');
             Route::post('receipts/reprint-requests', [MobileController::class, 'reprintRequest'])->middleware('throttle:action')->name('receipts.reprint-requests.store');
+            Route::get('mobile/notifications', [MobileController::class, 'notifications'])->name('mobile.notifications');
+            Route::post('mobile/notifications/read', [MobileController::class, 'markNotificationsRead'])->name('mobile.notifications.read');
 
             // ── Loket kasir (APK mode kasir, wajib online) — sama dengan loket web ──
             Route::prefix('cashier')->name('cashier.')->group(function () {
@@ -351,7 +354,14 @@ Route::prefix('v1')
                     Route::post('my/offline/sync', [$s, 'store'])->middleware(['perm:collection.visit,collection.receive-payment', 'throttle:collection-sync'])->name('my.offline.sync');
                     Route::post('my/offline/items', [$s, 'items'])->middleware('throttle:collection-sync')->name('my.offline.items');
                     Route::post('my/offline/heartbeat', [$s, 'heartbeat'])->middleware('throttle:collection-sync')->name('my.offline.heartbeat');
+
+                    // Sesi bertugas & lokasi berkala (APK). Lokasi hanya dicatat di dalam sesi bertugas.
+                    $l = CollectionLocationController::class;
+                    Route::post('my/duty/start', [$l, 'startDuty'])->middleware('throttle:collection-sync')->name('my.duty.start');
+                    Route::post('my/duty/end', [$l, 'endDuty'])->middleware('throttle:collection-sync')->name('my.duty.end');
+                    Route::post('my/locations', [$l, 'storePoints'])->middleware('throttle:collection-sync')->name('my.locations');
                 });
+                Route::get('locations', [CollectionLocationController::class, 'map'])->middleware('perm:collection.location')->name('locations.map');
                 Route::get('sync/status', [CollectionSyncController::class, 'status'])->middleware('perm:collection.view,collection.approve-payment')->name('sync.status');
                 Route::get('sync/conflicts', [CollectionSyncController::class, 'conflicts'])->middleware('perm:collection.view,collection.approve-payment')->name('sync.conflicts');
                 Route::post('sync/conflicts/{item}/resolve', [CollectionSyncController::class, 'resolve'])->middleware(['perm:collection.approve-payment', 'throttle:action'])->name('sync.resolve');

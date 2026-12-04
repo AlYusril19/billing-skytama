@@ -283,6 +283,13 @@
             if (currentMode === 'collector' && window.KolektifApp) window.KolektifApp.sync();
         },
         logout: async function () {
+            // Akhiri sesi bertugas & hentikan cek notifikasi sebelum token dihapus.
+            try {
+                var duty = await Native.dutyStatus();
+                if (duty.active) await Native.stopDuty({ reason: 'logout' });
+                await Native.flushLocations();
+                await Native.disableNotifications();
+            } catch (e) { /* tetap keluar */ }
             try {
                 await fetch(session.server + '/api/v1/auth/logout', { method: 'POST', headers: { 'Accept': 'application/json', 'Authorization': 'Bearer ' + session.token }, credentials: 'omit' });
             } catch (e) { /* offline: token tetap dihapus dari HP */ }
@@ -291,6 +298,21 @@
             location.hash = '';
             location.reload();
         },
+        // ── lokasi & bertugas (APK) ──
+        /** Geotag sekali ambil. Tidak pernah melempar: {available:false} bila GPS/izin tidak ada. */
+        getLocation: async function (timeoutMs) {
+            try { return await Native.getLocation({ timeoutMs: timeoutMs || 10000 }); }
+            catch (e) { return { available: false, reason: 'error' }; }
+        },
+        startDuty: function (intervalMinutes) {
+            var id = (crypto.randomUUID && crypto.randomUUID()) || ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, function (c) {
+                return (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16);
+            });
+            return Native.startDuty({ sessionUuid: id, intervalMinutes: intervalMinutes || 10 });
+        },
+        stopDuty: function (reason) { return Native.stopDuty({ reason: reason || 'manual' }); },
+        dutyStatus: function () { return Native.dutyStatus(); },
+        flushLocations: function () { return Native.flushLocations(); },
         api: apiCall,
         apiOrThrow: apiOrThrow,
         firstError: firstError,
@@ -307,7 +329,7 @@
         printBytes: sendToPrinter,
         printers: async function () { return (await Native.printers()).devices || []; },
         print: function (ctx) { return sendToPrinter(ctx.printer.address, window.KolektifEscPos.receipt(ctx)); },
-        testPrint: function (printer, company) { return sendToPrinter(printer.address, window.KolektifEscPos.testPage(company)); },
+        testPrint: function (printer, company, design) { return sendToPrinter(printer.address, window.KolektifEscPos.testPage(company, design)); },
     };
 
     // ───────────── mode (kolektif / kasir) ─────────────
@@ -328,7 +350,7 @@
             }
             if (r && r.status === 200 && r.data.data) {
                 var p = r.data.data;
-                await sset('profile', JSON.stringify({ userId: session.user.id, mode: p.mode, company: p.company, permissions: p.permissions, message: p.message }));
+                await sset('profile', JSON.stringify({ userId: session.user.id, mode: p.mode, company: p.company, permissions: p.permissions, message: p.message, receipt_design: p.receipt_design }));
                 return p;
             }
             var cached = await sget('profile');
@@ -346,6 +368,26 @@
         showGate(brand(session.user ? session.user.name : '') + '<div class="alert alert-danger">' + h(message || 'Akun ini tidak punya akses aplikasi.') + '</div>'
             + '<button class="btn btn-outline-danger w-100" id="g-out">Keluar</button>');
         document.getElementById('g-out').addEventListener('click', function () { window.KolektifAdapter.logout(); });
+    }
+
+    // ───────────── notifikasi dari server ─────────────
+    /**
+     * Notifikasi Pusat Notifikasi → HP. Saat app tertutup: WorkManager (±15 menit) menampilkan
+     * notifikasi Android. Saat app dibuka: dicek tiap menit & saat kembali tampil, lalu
+     * diteruskan ke app (event "kolektif:notifications") untuk ditampilkan & memicu sinkron.
+     */
+    async function startNotifications() {
+        try { await Native.enableNotifications({ init: true }); } catch (e) { /* izin ditolak: tetap jalan tanpa notifikasi */ }
+        var poll = async function () {
+            if (document.visibilityState !== 'visible' || !gate.hidden) return;
+            try {
+                var r = await Native.pollNotifications({ showSystem: false });
+                if (r.items && r.items.length) window.dispatchEvent(new CustomEvent('kolektif:notifications', { detail: r.items }));
+            } catch (e) { /* offline */ }
+        };
+        poll();
+        setInterval(poll, 60000);
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(poll, 1500); });
     }
 
     // ───────────── alur awal ─────────────
@@ -374,6 +416,7 @@
         hideGate();
         started = true;
         currentMode = profile.mode;
+        startNotifications();
         if (profile.mode === 'cashier') {
             // Loket kasir (online). app.js kolektif tidak dijalankan (ready tidak pernah selesai).
             window.KolektifCashier.start({ adapter: window.KolektifAdapter, profile: profile, server: session.server });
