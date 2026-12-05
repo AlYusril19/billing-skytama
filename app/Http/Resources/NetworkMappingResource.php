@@ -33,6 +33,8 @@ class NetworkMappingResource extends JsonResource
             'ppp_online' => (bool) $connection?->ppp_online,
             'ppp_address' => $connection?->ppp_address,
             'ppp_uptime' => $connection?->ppp_uptime,
+            'online_checked_at' => $connection?->isMapped() ? $connection->router?->last_checked_at : null,
+            'online_status_stale' => (bool) $connection?->onlineStatusStale(),
             'mapped_at' => $connection?->mapped_at,
             'last_synced_at' => $connection?->last_synced_at,
         ];

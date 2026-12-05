@@ -547,3 +547,15 @@ Detail: [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md).
 **Masalah.** Di lapangan satu nomor WhatsApp sering dipakai beberapa pelanggan (satu keluarga, pemilik beberapa rumah/kios, pengelola), dan sebagian pelanggan tidak punya nomor. Aturan wajib + unik memaksa admin memakai nomor palsu.
 
 **Keputusan.** `phone` di form, API, dan impor Excel menjadi opsional dan tidak dicek unik. Migration `2026_12_12_100000_make_customer_phone_optional_and_not_unique` menghapus indeks unik `customers.phone` dan membuat kolomnya nullable. NIK dan NPWP tetap unik. Dampak: pelanggan tanpa No. HP tidak menerima WhatsApp dan tidak bisa diundang ke portal; login portal dengan No. HP yang dipakai lebih dari satu akun ditolak (pakai kode pelanggan). Nilai `DUMMY-<id>` dari pembersihan 2026-11-30 tidak diubah otomatis; admin bisa mengisi nomor aslinya (nilai lama ada di audit log).
+
+## Status Online/Offline PPPoE di Pemetaan (2026-12-05)
+
+**Masalah.** Pelanggan yang interface `<pppoe-NAMA>`-nya *running* di MikroTik tampil *Offline* di Jaringan → Pemetaan PPPoE. Penyebabnya: (1) saat layanan dipetakan, `ppp_online` di-set `false` dan baru diisi ulang oleh `network:health` (tiap 5 menit) atau `network:sync` (tiap 15 menit); (2) bila scheduler tidak berjalan (heartbeat kosong), status itu tidak pernah diperbarui dan halaman tidak memberi tanda bahwa datanya basi; (3) pencocokan nama sesi ↔ pemetaan harus persis sama.
+
+**Keputusan.**
+
+- Sumber status online tetap `/ppp/active` (setiap sesi aktif = satu interface dinamis `<pppoe-NAMA>` running), tidak membaca `/interface`. Field `name`, `address`, `uptime` sama di ROS6 dan ROS7.
+- `PppoeMappingService::map()` ikut membaca `/ppp/active` untuk secret itu (hanya baca) dan langsung mengisi `ppp_online`, `ppp_address`, `ppp_uptime`. Bila pembacaan sesi gagal, pemetaan tetap tersimpan dan status menunggu health check.
+- Pencocokan sesi: cocok persis dulu, lalu cocok longgar lewat `PppoeService::nameKey()` (trim, huruf kecil, buang pembungkus `<pppoe-…>`). Cocok persis selalu menang agar dua secret yang hanya beda huruf tidak tertukar.
+- `network:sync` kini juga mengisi `network_routers.last_checked_at` karena ikut menyegarkan status online.
+- Pemetaan PPPoE (web) menampilkan "Dicek dd/mm HH:MM" berwarna kuning bila health check router terakhir lebih dari 15 menit lalu; API mapping menambah `online_checked_at` dan `online_status_stale`. Tidak ada kolom baru.

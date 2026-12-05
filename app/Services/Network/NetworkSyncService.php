@@ -101,6 +101,7 @@ class NetworkSyncService
             'last_synced_at' => now(),
             'last_status' => NetworkRouter::STATUS_ONLINE,
             'last_seen_at' => now(),
+            'last_checked_at' => now(),
             'active_sessions' => count($active),
         ])->saveQuietly();
 

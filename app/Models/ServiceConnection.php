@@ -82,4 +82,15 @@ class ServiceConnection extends Model
 
         return $this->ppp_online ? 'online' : 'offline';
     }
+
+    /**
+     * Status online/offline terakhir dicek ke router (health check tiap 5 menit).
+     * Dianggap basi bila lebih dari 15 menit — biasanya scheduler tidak jalan.
+     */
+    public function onlineStatusStale(): bool
+    {
+        $checked = $this->router?->last_checked_at;
+
+        return $this->isMapped() && ($checked === null || $checked->lt(now()->subMinutes(15)));
+    }
 }

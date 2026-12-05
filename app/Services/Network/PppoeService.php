@@ -72,6 +72,46 @@ class PppoeService
         $this->client->run($router, '/ppp/active/remove', ['.id' => $activeId]);
     }
 
+    /**
+     * Kunci pencocokan nama PPPoE: tanpa spasi tepi, huruf kecil, dan tanpa
+     * pembungkus nama interface "<pppoe-NAMA>" (ROS6 & ROS7 sama).
+     */
+    public static function nameKey(?string $name): string
+    {
+        $name = trim((string) $name);
+
+        if (preg_match('/^<pppoe-(.*)>$/i', $name, $m)) {
+            $name = trim($m[1]);
+        }
+
+        return mb_strtolower($name);
+    }
+
+    /**
+     * Cari sesi aktif untuk sebuah username: cocok persis dulu, lalu cocok
+     * longgar (huruf besar-kecil / spasi / "<pppoe-…>").
+     *
+     * @param  list<array<string, string>>  $sessions
+     * @return array<string, string>|null
+     */
+    public static function matchSession(array $sessions, string $username): ?array
+    {
+        $loose = null;
+        $key = self::nameKey($username);
+
+        foreach ($sessions as $session) {
+            $name = $session['name'] ?? null;
+            if ($name === $username) {
+                return $session;
+            }
+            if ($loose === null && $name !== null && self::nameKey($name) === $key) {
+                $loose = $session;
+            }
+        }
+
+        return $loose;
+    }
+
     public static function isDisabled(array $secret): bool
     {
         return in_array(strtolower((string) ($secret['disabled'] ?? 'false')), ['true', 'yes'], true);

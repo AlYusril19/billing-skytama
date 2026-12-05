@@ -72,6 +72,11 @@
                     @if($connection?->ppp_online && $connection->ppp_address)
                         <small class="text-muted d-block">{{ $connection->ppp_address }} · {{ $connection->ppp_uptime }}</small>
                     @endif
+                    @if($connection?->onlineStatusStale())
+                        <small class="text-warning d-block" title="Health check router belum berjalan lagi; pastikan scheduler aktif atau klik Cek sekarang di dashboard jaringan.">
+                            Dicek {{ $connection->router?->last_checked_at?->format('d/m H:i') ?? 'belum pernah' }}
+                        </small>
+                    @endif
                 </td>
                 <td class="small text-nowrap">{{ $connection?->last_synced_at?->format('d/m H:i') ?? '-' }}</td>
                 <td class="text-end text-nowrap">

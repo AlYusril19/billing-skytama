@@ -49,8 +49,25 @@ class PppoeMappingService
             ]);
         }
 
+        $session = null;
+        $sessionChecked = false;
+
         try {
             $secret = $this->pppoe->findSecret($router, $username);
+
+            // Langsung baca sesi aktif (hanya baca) agar status Online/Offline
+            // benar sejak dipetakan, tidak menunggu health check berikutnya.
+            if ($secret !== null) {
+                try {
+                    $session = PppoeService::matchSession(
+                        $this->pppoe->activeSessions($router, $secret['name'] ?? $username),
+                        $username
+                    );
+                    $sessionChecked = true;
+                } catch (RouterOsException) {
+                    // Status online akan diisi health check / sync berikutnya.
+                }
+            }
         } catch (RouterOsException $e) {
             throw ValidationException::withMessages(['network_router_id' => 'Router tidak dapat dicek: '.$e->getMessage()]);
         } finally {
@@ -63,7 +80,7 @@ class PppoeMappingService
             ]);
         }
 
-        return DB::transaction(function () use ($service, $router, $username, $notes, $secret) {
+        return DB::transaction(function () use ($service, $router, $username, $notes, $secret, $session, $sessionChecked) {
             $connection = ServiceConnection::firstOrNew(['customer_service_id' => $service->id]);
             $old = $connection->exists
                 ? ['network_router_id' => $connection->network_router_id, 'pppoe_username' => $connection->pppoe_username]
@@ -84,6 +101,12 @@ class PppoeMappingService
                 $connection->ppp_online = false;
                 $connection->ppp_address = null;
                 $connection->ppp_uptime = null;
+            }
+
+            if ($sessionChecked) {
+                $connection->ppp_online = $session !== null;
+                $connection->ppp_address = $session['address'] ?? null;
+                $connection->ppp_uptime = $session['uptime'] ?? null;
             }
 
             $this->sync->applySecret($connection, $router, $secret);

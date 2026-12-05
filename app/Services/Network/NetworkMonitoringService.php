@@ -95,10 +95,14 @@ class NetworkMonitoringService
      */
     public function refreshOnline(NetworkRouter $router, array $active): void
     {
+        // Cocok persis dulu; bila tidak ada, cocok longgar (huruf besar-kecil,
+        // spasi tepi, atau nama berformat interface "<pppoe-NAMA>").
         $byName = [];
+        $byKey = [];
         foreach ($active as $session) {
-            if (isset($session['name'])) {
-                $byName[$session['name']] = $session;
+            if (filled($session['name'] ?? null)) {
+                $byName[$session['name']] ??= $session;
+                $byKey[PppoeService::nameKey($session['name'])] ??= $session;
             }
         }
 
@@ -106,8 +110,10 @@ class NetworkMonitoringService
             ->where('network_router_id', $router->id)
             ->whereNotNull('pppoe_username')
             ->get(['id', 'pppoe_username', 'ppp_online', 'ppp_address', 'ppp_uptime'])
-            ->each(function (ServiceConnection $connection) use ($byName) {
-                $session = $byName[$connection->pppoe_username] ?? null;
+            ->each(function (ServiceConnection $connection) use ($byName, $byKey) {
+                $session = $byName[$connection->pppoe_username]
+                    ?? $byKey[PppoeService::nameKey($connection->pppoe_username)]
+                    ?? null;
                 $values = [
                     'ppp_online' => $session !== null,
                     'ppp_address' => $session['address'] ?? null,
