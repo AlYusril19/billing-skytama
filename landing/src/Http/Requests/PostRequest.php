@@ -11,6 +11,7 @@ class PostRequest extends LandingRequest
     protected function prepareForValidation(): void
     {
         $this->booleanField('remove_image');
+        $this->richFields('body');
     }
 
     public function rules(): array
@@ -20,7 +21,7 @@ class PostRequest extends LandingRequest
             'slug' => ['nullable', 'string', 'max:200', 'alpha_dash:ascii'],
             'category' => ['required', Rule::in(array_keys(Post::CATEGORIES))],
             'excerpt' => ['nullable', 'string', 'max:400'],
-            'body' => ['required', 'string', 'max:50000'],
+            'body' => ['required', 'string', 'max:100000'],
             'image' => ImageStore::rules(),
             'remove_image' => ['boolean'],
             'status' => ['required', Rule::in(array_keys(Post::STATUSES))],

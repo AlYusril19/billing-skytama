@@ -12,6 +12,7 @@ class AddonServiceRequest extends LandingRequest
     {
         $this->booleanField('is_active', ! $this->route('landingService'));
         $this->booleanField('remove_image');
+        $this->richFields('description');
     }
 
     public function rules(): array
@@ -21,7 +22,7 @@ class AddonServiceRequest extends LandingRequest
             'slug' => ['nullable', 'string', 'max:150', 'alpha_dash:ascii'],
             'category' => ['required', 'string', 'max:100'],
             'summary' => ['nullable', 'string', 'max:300'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:30000'],
             'image' => ImageStore::rules(),
             'remove_image' => ['boolean'],
             'contact_target' => ['required', Rule::in(array_keys(AddonService::TARGETS))],

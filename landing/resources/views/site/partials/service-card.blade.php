@@ -8,7 +8,7 @@
     <div class="card-body">
         <div class="card-meta">{{ $service->category }}</div>
         <h3 class="card-title"><a href="{{ route('landing.site.service', $service->slug) }}">{{ $service->name }}</a></h3>
-        <p class="card-text">{{ $service->summary ?: \Illuminate\Support\Str::limit((string) $service->description, 140) }}</p>
+        <p class="card-text">{{ $service->summary ?: \Illuminate\Support\Str::limit(\Landing\Support\RichText::plainText($service->description), 140) }}</p>
         @if($wa)
             <div class="card-foot">
                 <a href="{{ $wa }}" class="btn btn-wa" target="_blank" rel="noopener">{{ $service->button_label ?: 'Hubungi '.(\Landing\Models\AddonService::TARGETS[$service->contact_target] ?? 'Admin') }}</a>

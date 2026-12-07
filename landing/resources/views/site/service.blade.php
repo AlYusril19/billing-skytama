@@ -9,9 +9,7 @@
     <div class="container detail">
         <div class="prose">
             @if($service->image_url)<div class="cover"><img src="{{ $service->image_url }}" alt="{{ $service->name }}" width="1280" height="800"></div>@endif
-            @foreach(preg_split('/\R{2,}/', (string) $service->description) as $para)
-                @if(trim($para) !== '')<p>{!! nl2br(e(trim($para))) !!}</p>@endif
-            @endforeach
+            <div class="rich">{{ \Landing\Support\RichText::render($service->description) }}</div>
         </div>
         <aside class="detail-aside">
             <div class="form-card">

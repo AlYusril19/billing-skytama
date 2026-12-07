@@ -25,9 +25,7 @@
                     @if($post->event_location)<li><span>Lokasi</span><strong>{{ $post->event_location }}</strong></li>@endif
                 </ul>
             @endif
-            @foreach($post->paragraphs() as $para)
-                <p>{!! nl2br(e($para)) !!}</p>
-            @endforeach
+            <div class="rich">{!! $post->bodyHtml() !!}</div>
         </article>
         <aside class="detail-aside">
             @if($related->isNotEmpty())

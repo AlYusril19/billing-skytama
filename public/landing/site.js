@@ -3,6 +3,34 @@
   'use strict';
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // Logo gagal dimuat (URL salah / file hilang) → tampilkan nama brand.
+  document.querySelectorAll('img[data-logo]').forEach(function (img) {
+    var fallback = function () {
+      var alt = img.nextElementSibling;
+      img.hidden = true;
+      img.style.display = 'none';
+      if (alt && alt.classList.contains('brand-fallback')) alt.hidden = false;
+    };
+    if (img.complete && img.naturalWidth === 0) fallback(); else img.addEventListener('error', fallback);
+  });
+
+  // Animasi muncul saat di-scroll (tanpa JS / reduced-motion: langsung tampil).
+  if (!reduceMotion && 'IntersectionObserver' in window) {
+    var targets = document.querySelectorAll('.section-head, .about-text, .about-visual, .packages, .grid, .promo-card, .coverage > *, .contact > *, .gallery-grid');
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('is-visible'); io.unobserve(en.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    targets.forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight) return; // sudah terlihat saat dimuat: jangan disembunyikan
+      el.setAttribute('data-reveal', '');
+      io.observe(el);
+    });
+    document.documentElement.classList.add('js-reveal');
+  }
+
   // Header: bayangan saat di-scroll.
   var header = document.querySelector('[data-header]');
   var onScroll = function () { if (header) header.classList.toggle('is-scrolled', window.scrollY > 8); };

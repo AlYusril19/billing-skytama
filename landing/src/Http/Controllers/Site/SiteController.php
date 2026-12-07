@@ -12,6 +12,7 @@ use Landing\Http\Requests\RegistrationRequest;
 use Landing\Models\Post;
 use Landing\Services\RegistrationService;
 use Landing\Services\SiteContent;
+use Landing\Support\RichText;
 
 /** Halaman publik SKYTAMA (render server / Blade). */
 class SiteController extends Controller
@@ -56,7 +57,7 @@ class SiteController extends Controller
         $promo = $this->content->promo($slug);
         abort_if($promo === null, 404);
 
-        return $this->page('promo', $promo, $promo['promo']->title, Str::limit((string) $promo['promo']->description, 155), $promo['promo']->image_url);
+        return $this->page('promo', $promo, $promo['promo']->title, Str::limit(RichText::plainText($promo['promo']->description), 155), $promo['promo']->image_url);
     }
 
     public function services(): View

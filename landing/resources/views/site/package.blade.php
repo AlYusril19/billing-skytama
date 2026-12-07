@@ -33,7 +33,7 @@
 
             @if($package['extra_info'])
                 <h2>Informasi tambahan</h2>
-                @foreach(preg_split('/\R{2,}/', $package['extra_info']) as $para)<p>{{ trim($para) }}</p>@endforeach
+                <div class="rich">{!! $package['extra_info_html'] ?? e($package['extra_info']) !!}</div>
             @endif
         </div>
 

@@ -127,11 +127,19 @@ class PublicSiteTest extends LandingTestCase
         }
     }
 
-    public function test_post_body_is_escaped(): void
+    public function test_post_body_safe_html_is_rendered_and_dangerous_html_removed(): void
     {
-        Post::create(['title' => 'XSS', 'slug' => 'xss', 'category' => 'berita', 'body' => '<script>alert(1)</script>', 'status' => 'published', 'published_at' => now()->subHour()]);
+        Post::create(['title' => 'XSS', 'slug' => 'xss', 'category' => 'berita', 'status' => 'published', 'published_at' => now()->subHour(),
+            'body' => '<p>Info <strong>penting</strong></p><script>alert(1)</script><img src="x" onerror="alert(2)"><a href="javascript:alert(3)">klik</a>']);
+        Post::create(['title' => 'Teks', 'slug' => 'teks', 'category' => 'berita', 'status' => 'published', 'published_at' => now()->subHour(),
+            'body' => "Teks lama dengan <tag> palsu\n\nParagraf kedua"]);
 
-        $this->get('/site/berita/xss')->assertOk()->assertDontSee('<script>alert(1)</script>', false)->assertSee('&lt;script&gt;', false);
+        $this->get('/site/berita/xss')->assertOk()
+            ->assertSee('<p>Info <strong>penting</strong></p>', false)
+            ->assertDontSee('alert(1)', false)->assertDontSee('onerror', false)->assertDontSee('javascript:', false);
+
+        $this->get('/site/berita/teks')->assertOk()
+            ->assertSee('<p>Teks lama dengan &lt;tag&gt; palsu</p>', false)->assertSee('<p>Paragraf kedua</p>', false);
     }
 
     public function test_public_apis_expose_only_public_fields(): void

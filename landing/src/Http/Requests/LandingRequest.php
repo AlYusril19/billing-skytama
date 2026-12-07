@@ -3,6 +3,7 @@
 namespace Landing\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Landing\Support\RichText;
 
 /**
  * Dasar FormRequest landing. Hak akses dicek middleware `perm:` di route,
@@ -22,6 +23,16 @@ abstract class LandingRequest extends FormRequest
     protected function booleanField(string $key, bool $default = false): void
     {
         $this->merge([$key => $this->has($key) ? filter_var($this->input($key), FILTER_VALIDATE_BOOLEAN) : $default]);
+    }
+
+    /** Konten editor kaya → HTML yang sudah disanitasi (lihat RichText). */
+    protected function richFields(string ...$keys): void
+    {
+        foreach ($keys as $key) {
+            if ($this->has($key) && is_string($this->input($key))) {
+                $this->merge([$key => RichText::clean($this->input($key))]);
+            }
+        }
     }
 
     /** Textarea satu-item-per-baris atau array → list string bersih. */

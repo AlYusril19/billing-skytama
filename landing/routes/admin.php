@@ -9,6 +9,7 @@
 use Illuminate\Support\Facades\Route;
 use Landing\Http\Controllers\Admin\AddonServiceController;
 use Landing\Http\Controllers\Admin\BannerController;
+use Landing\Http\Controllers\Admin\EditorImageController;
 use Landing\Http\Controllers\Admin\GalleryController;
 use Landing\Http\Controllers\Admin\OverviewController;
 use Landing\Http\Controllers\Admin\PackageController;
@@ -17,6 +18,10 @@ use Landing\Http\Controllers\Admin\PromoController;
 
 Route::get('/', [OverviewController::class, 'index'])->middleware('perm:landing.view')->name('index');
 Route::put('settings', [OverviewController::class, 'update'])->middleware(['perm:landing.settings', 'throttle:action'])->name('settings.update');
+
+// Gambar dari editor teks kaya (berita, layanan, promo, info paket)
+Route::post('editor-images', [EditorImageController::class, 'store'])
+    ->middleware(['perm:landing.posts,landing.services,landing.promos,landing.packages', 'throttle:action'])->name('editor-images.store');
 
 // Slider / banner
 Route::get('banners', [BannerController::class, 'index'])->middleware('perm:landing.view')->name('banners.index');

@@ -12,6 +12,7 @@ class PromoRequest extends LandingRequest
     protected function prepareForValidation(): void
     {
         $this->booleanField('remove_image');
+        $this->richFields('description');
     }
 
     public function rules(): array
@@ -19,7 +20,7 @@ class PromoRequest extends LandingRequest
         return [
             'title' => ['required', 'string', 'max:150'],
             'slug' => ['nullable', 'string', 'max:150', 'alpha_dash:ascii'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:30000'],
             'image' => ImageStore::rules(),
             'remove_image' => ['boolean'],
             'starts_at' => ['required', 'date'],

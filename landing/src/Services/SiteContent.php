@@ -11,6 +11,7 @@ use Landing\Models\PackageDisplay;
 use Landing\Models\Post;
 use Landing\Models\Promo;
 use Landing\Support\LandingSettings;
+use Landing\Support\RichText;
 use Landing\Support\WhatsAppLink;
 
 /**
@@ -184,6 +185,7 @@ class SiteContent
             'facilities' => array_values(array_filter($display->facilities ?? [])),
             'usage_note' => $display->usage_note,
             'extra_info' => $display->extra_info,
+            'extra_info_html' => (string) RichText::render($display->extra_info),
             'sort_order' => $display->sort_order,
             'promo' => $promo ? ['title' => $promo->title, 'slug' => $promo->slug, 'ends_at' => $promo->ends_at?->toIso8601String()] : null,
         ];

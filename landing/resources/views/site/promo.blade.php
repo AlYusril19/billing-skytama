@@ -11,9 +11,7 @@
         <div class="detail">
             <div class="prose">
                 @if($promo->image_url)<div class="cover"><img src="{{ $promo->image_url }}" alt="{{ $promo->title }}" width="1280" height="720"></div>@endif
-                @foreach(preg_split('/\R{2,}/', (string) $promo->description) as $para)
-                    @if(trim($para) !== '')<p>{{ trim($para) }}</p>@endif
-                @endforeach
+                <div class="rich">{{ \Landing\Support\RichText::render($promo->description) }}</div>
             </div>
             <aside class="detail-aside">
                 <div class="form-card">

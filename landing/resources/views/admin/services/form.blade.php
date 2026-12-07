@@ -31,7 +31,7 @@
                     </div>
                     <div class="col-12">
                         <x-form.input name="summary" label="Ringkasan (tampil di kartu)" :value="$service->summary" maxlength="300" />
-                        <x-form.textarea name="description" label="Deskripsi lengkap" rows="6">{{ $service->description }}</x-form.textarea>
+                        @include('landing::admin.partials.rich-editor', ['name' => 'description', 'label' => 'Deskripsi lengkap', 'value' => $service->description, 'rows' => 8, 'height' => 400])
                         <x-form.input name="slug" label="Slug URL" :value="$service->slug" help="Kosong = dibuat dari nama." />
                     </div>
                 </div>

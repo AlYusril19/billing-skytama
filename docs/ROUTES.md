@@ -265,6 +265,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | PUT | `/landing-page/banners/{landingBanner}` | landing.admin.banners.update | landing.banners |  | Banner@update |
 | DELETE | `/landing-page/banners/{landingBanner}` | landing.admin.banners.destroy | landing.banners |  | Banner@destroy |
 | GET | `/landing-page/banners/{landingBanner}/edit` | landing.admin.banners.edit | landing.banners |  | Banner@edit |
+| POST | `/landing-page/editor-images` | landing.admin.editor-images.store | landing.posts / services / promos / packages |  | EditorImage@store |
 | GET | `/landing-page/gallery` | landing.admin.gallery.index | landing.view |  | Gallery@index |
 | POST | `/landing-page/gallery` | landing.admin.gallery.store | landing.gallery |  | Gallery@store |
 | PUT | `/landing-page/gallery/{landingGalleryItem}` | landing.admin.gallery.update | landing.gallery |  | Gallery@update |
@@ -621,6 +622,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 
 | Method | URL | Nama route | Permission | Throttle | Controller@method |
 |---|---|---|---|---|---|
+| POST | `/api/v1/landing/editor-images` | api.v1.landing.editor-images.store | landing.posts / services / promos / packages | api | EditorImage@store |
 | GET | `/api/v1/landing/banners` | api.v1.landing.banners.index | landing.view | api | AdminContent@banners |
 | POST | `/api/v1/landing/banners` | api.v1.landing.banners.store | landing.banners | api | AdminContent@storeBanner |
 | PUT/POST | `/api/v1/landing/banners/{landingBanner}` | api.v1.landing.banners.update | landing.banners | api | AdminContent@updateBanner |

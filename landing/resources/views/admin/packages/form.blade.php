@@ -62,11 +62,11 @@
                             @error($field.'*')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                     @endforeach
-                    <div class="col-md-6">
+                    <div class="col-12">
                         <x-form.textarea name="usage_note" label="Keterangan penggunaan" rows="3">{{ $display->usage_note }}</x-form.textarea>
                     </div>
-                    <div class="col-md-6">
-                        <x-form.textarea name="extra_info" label="Informasi tambahan" rows="3">{{ $display->extra_info }}</x-form.textarea>
+                    <div class="col-12">
+                        @include('landing::admin.partials.rich-editor', ['name' => 'extra_info', 'label' => 'Informasi tambahan', 'value' => $display->extra_info, 'rows' => 6, 'height' => 300])
                     </div>
                 </div>
                 <x-slot:footer>

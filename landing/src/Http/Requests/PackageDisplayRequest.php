@@ -12,6 +12,7 @@ class PackageDisplayRequest extends LandingRequest
     {
         $this->linesField('highlights');
         $this->linesField('facilities');
+        $this->richFields('extra_info');
     }
 
     public function rules(): array
@@ -26,7 +27,7 @@ class PackageDisplayRequest extends LandingRequest
             'facilities' => ['nullable', 'array', 'max:20'],
             'facilities.*' => ['string', 'max:150'],
             'usage_note' => ['nullable', 'string', 'max:2000'],
-            'extra_info' => ['nullable', 'string', 'max:2000'],
+            'extra_info' => ['nullable', 'string', 'max:20000'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:65535'],
         ];
     }

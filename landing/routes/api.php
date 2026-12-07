@@ -10,6 +10,7 @@
 */
 
 use Illuminate\Support\Facades\Route;
+use Landing\Http\Controllers\Admin\EditorImageController;
 use Landing\Http\Controllers\Api\AdminContentController;
 use Landing\Http\Controllers\Api\PublicContentController;
 
@@ -32,6 +33,10 @@ Route::middleware(['api.auth', 'throttle:api'])->group(function () {
 
     Route::get('settings', [$c, 'settings'])->middleware('perm:landing.view')->name('settings');
     Route::put('settings', [$c, 'updateSettings'])->middleware('perm:landing.settings')->name('settings.update');
+
+    // Gambar untuk konten editor kaya (multipart field "file") → {"location": url}
+    Route::post('editor-images', [EditorImageController::class, 'store'])
+        ->middleware('perm:landing.posts,landing.services,landing.promos,landing.packages')->name('editor-images.store');
 
     Route::get('banners', [$c, 'banners'])->middleware('perm:landing.view')->name('banners.index');
     Route::middleware('perm:landing.banners')->group(function () use ($c) {

@@ -21,7 +21,7 @@
             <x-card title="Informasi Promo">
                 <x-form.input name="title" label="Judul promo" :value="$promo->title" required maxlength="150" />
                 <x-form.input name="slug" label="Slug URL" :value="$promo->slug" help="Kosong = dibuat dari judul." />
-                <x-form.textarea name="description" label="Deskripsi" rows="4">{{ $promo->description }}</x-form.textarea>
+                @include('landing::admin.partials.rich-editor', ['name' => 'description', 'label' => 'Deskripsi', 'value' => $promo->description, 'rows' => 6, 'height' => 340])
                 @include('landing::admin.partials.image-field', ['label' => 'Gambar / banner promo', 'current' => $promo->image_url, 'removable' => true])
             </x-card>
         </div>

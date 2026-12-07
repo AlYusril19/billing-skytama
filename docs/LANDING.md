@@ -49,11 +49,26 @@ landing/
     │   ├── SiteContent.php            # data situs publik + cache
     │   ├── ContentService.php         # simpan konten admin (gambar, slug, promo)
     │   └── RegistrationService.php    # form daftar + WhatsApp
-    ├── Support/                       # LandingSettings, ImageStore, WhatsAppLink, Slug
+    ├── Support/                       # LandingSettings, ImageStore, WhatsAppLink, Slug, RichText (sanitasi HTML editor)
     └── Http/                          # Controllers (Site, Admin, Api), Requests, Present (bentuk JSON)
 public/landing/site.css, site.js       # aset situs publik (tanpa build step)
+public/landing/admin-editor.js         # inisialisasi editor TinyMCE di dashboard
+public/vendor/tinymce/                 # TinyMCE 7 community self-hosted (GPL-2.0-or-later)
 tests/Feature/Landing/                 # test Phase 13
 ```
+
+### Tampilan situs publik (refresh 7 Des 2026)
+
+Tetap Blade + CSS/JS polos tanpa build step. Lapisan "Refresh tampilan" di akhir `site.css` menimpa gaya dasar:
+
+- **Hero tanpa banner:** pola titik halus dan kartu paket unggulan (nama, kecepatan, harga dari Billing) dengan ikon sinyal di desktop; disembunyikan di ≤960 px.
+- **Mobile (≤640 px):** tombol hero dua kolom, strip keunggulan 2×2, kartu paket/layanan/berita/testimoni digeser horizontal (scroll-snap, kartu berikutnya mengintip), footer dua kolom, dan **bar aksi bawah** (Paket, WhatsApp, Daftar Sekarang) menggantikan tombol WA melayang.
+- **Menu** diringkas ke tombol hamburger mulai ≤1100 px agar tidak sesak.
+- **Logo:** jika URL logo gagal dimuat, otomatis diganti nama brand.
+- **Profil tanpa foto:** kotak statistik (jumlah paket, area, kecepatan tertinggi, jam layanan gangguan) menggantikan kotak gradien kosong.
+- **Berita tanpa gambar:** sampul gradien dengan label kategori.
+- **Konten editor** (`.rich`): gaya judul, daftar, kutipan, tabel (bisa digeser di mobile), gambar membulat.
+- **Animasi muncul** saat di-scroll (IntersectionObserver), mati otomatis bila `prefers-reduced-motion`; tanpa JS konten tetap tampil.
 
 ## 3. Sumber data
 
@@ -116,8 +131,31 @@ Menu sidebar **Konfigurasi Landing Page** berisi:
 - **Tampilan Paket:** daftar paket Billing beserta status di landing. Admin bisa mengatur publikasi dan info pemasaran.
 - **Promo:** pilih paket Aktif, judul, deskripsi, gambar, periode, status draft/aktif/arsip.
 - **Layanan Tambahan:** katalog informasi dengan tombol Hubungi Admin/Sales. Tidak ada transaksi.
-- **Berita & Acara:** draft, publikasi (bisa terjadwal), arsip. Isi berupa teks biasa yang di-escape.
+- **Berita & Acara:** draft, publikasi (bisa terjadwal), arsip. Isi ditulis dengan editor teks kaya (lihat 6a).
 - **Galeri:** upload banyak foto sekaligus, kategori, urutan, sembunyikan, arsip, pulihkan, hapus permanen (hanya untuk foto yang sudah diarsipkan).
+
+### 6a. Editor teks kaya (TinyMCE)
+
+Isian panjang memakai editor **TinyMCE 7.9.3 community**, disajikan dari server sendiri di `public/vendor/tinymce/` (tanpa CDN, tanpa API key). Lisensi: **GPL-2.0-or-later** (`license_key: 'gpl'`, salinan lisensi di `public/vendor/tinymce/license.md`). Hanya plugin yang dipakai yang disalin (advlist, autolink, lists, link, image, table, code, wordcount, autoresize, fullscreen), ±1,8 MB.
+
+| Form | Field |
+|---|---|
+| Berita & Acara | `body` (Isi) |
+| Layanan Tambahan | `description` (Deskripsi lengkap) |
+| Promo | `description` |
+| Tampilan Paket | `extra_info` (Informasi tambahan) |
+
+Field pendek (ringkasan, tagline, keterangan penggunaan, pesan WhatsApp, deskripsi galeri/banner) tetap teks biasa. Nama, kecepatan, dan harga paket tetap dari Billing, tidak bisa diisi lewat editor.
+
+- **Toolbar:** paragraf/judul (H2–H4), tebal, miring, garis bawah, coret, daftar berpoin/bernomor, kutipan, rata kiri/tengah/kanan, tautan, gambar, tabel, garis, hapus format, kode HTML, layar penuh.
+- **Gambar dari editor** (tombol gambar, tempel, atau seret) diunggah ke `POST /landing-page/editor-images` (web, CSRF) atau `POST /api/v1/landing/editor-images` (API), field `file`. Aturan sama dengan `ImageStore` (JPG/PNG/WEBP, maks. 2 MB, 4000 px, nama acak, diperkecil bila GD aktif), disimpan di `storage/app/public/landing/editor/<tahun>/<bulan>/`. Respons `201 {"location": "/storage/...", "path": "..."}`. URL dibuat relatif (`/storage/...`) supaya benar di domain Billing maupun `LANDING_DOMAIN`. Permission: salah satu dari `landing.posts`, `landing.services`, `landing.promos`, `landing.packages`. Gambar editor yang tidak jadi dipakai tidak dihapus otomatis.
+- **Sanitasi server** (`Landing\Support\RichText`, memakai **HTMLPurifier** `ezyang/htmlpurifier`, LGPL-2.1-or-later):
+  - Dijalankan saat menyimpan (FormRequest web & API, `richFields()`) **dan** saat menampilkan, jadi data lama/impor yang tidak lewat form tetap aman.
+  - Whitelist tag: `p br h2 h3 h4 strong b em i u s sub sup blockquote ul ol li hr a img table thead tbody tr th td caption span`. Atribut: `href title target rel` (tautan), `src alt width height title` (gambar), `colspan rowspan`, `start`, dan `style` yang hanya boleh `text-align`, `width`, `height`, `border-collapse`.
+  - Dibuang: `script`, `style`, `iframe`, `form`/`input`, semua atribut `on*`, URL selain `http`, `https`, `mailto`, `tel` dan path relatif (jadi `javascript:` dan `data:` ditolak). Tautan `target="_blank"` otomatis diberi `rel="noreferrer noopener"`.
+  - Isi yang setelah disanitasi kosong (mis. hanya `<script>`) dianggap kosong, sehingga Isi berita yang wajib ditolak dengan pesan validasi.
+  - **Konten lama berupa teks biasa** (tanpa tag HTML) tetap didukung: ditampilkan sebagai paragraf dengan escaping penuh, dan saat dibuka di editor diubah jadi paragraf `<p>`.
+- **API:** `body`/`description`/`extra_info` tetap dikirim apa adanya (HTML yang sudah disanitasi, atau teks lama). Tambahan untuk frontend: `body_html` (berita), `description_html` (layanan, promo), `extra_info_html` (paket) yang aman langsung dirender; `paragraphs` (berita) kini berisi teks polos per paragraf.
 
 ### Permission
 
@@ -149,6 +187,7 @@ Aturannya ada di `ImageStore`:
 - Jika ekstensi **GD** aktif, gambar diperkecil (banner maks. 1920 px, lainnya 1280 px) dan di-encode ulang, sehingga metadata EXIF ikut terbuang. GD sudah aktif di XAMPP dev. Di server Debian, pasang `php-gd`. Tanpa GD, file disimpan apa adanya.
 - File lama dihapus otomatis saat gambar diganti atau konten dihapus.
 - Butuh `php artisan storage:link`. Folder `public/storage` sudah ada.
+- Gambar dari editor teks kaya memakai aturan yang sama, disimpan di folder `editor` (lihat 6a).
 
 ## 8. Routing, domain, dan cache
 
@@ -178,18 +217,21 @@ Detail per route ada di [ROUTES.md](ROUTES.md) bagian Landing page.
 **Admin** (Bearer token Gudang atau `X-API-Key`, dengan permission yang sama seperti web):
 
 - Endpoint: `/api/v1/landing/settings`, `banners`, `packages`, `promos`, `services`, `posts` (`+/{id}/status`), dan `gallery` (`+/{id}/restore`).
+- `POST /api/v1/landing/editor-images` (multipart `file`): unggah gambar untuk konten editor, respons `{"location": "/storage/..."}` (lihat 6a). Field `body` / `description` / `extra_info` yang dikirim berupa HTML disanitasi server sebelum disimpan.
 - Upload memakai `multipart/form-data`. Untuk mengubah data yang menyertakan file, kirim `POST /{resource}/{id}`, karena PHP tidak membaca file pada PUT multipart.
 - Update memakai semantik PUT: kirim semua field. Checkbox yang tidak dikirim (`is_active`) dianggap `false`.
 
 ## 10. Test
 
-Lokasi: `tests/Feature/Landing/` (34 test). Cakupannya:
+Lokasi: `tests/Feature/Landing/` (45 test). Cakupannya:
 
 - Halaman publik.
 - Harga dari Billing.
 - Status paket hidden, aktif, arsip, dan nonaktif di Billing, termasuk memastikan arsip tidak mengubah Billing.
 - Periode promo dan banner.
-- Status berita dan escaping isinya.
+- Status berita; HTML aman di isi berita tampil, yang berbahaya dibuang; teks lama tetap di-escape (`RichContentTest`, `PublicSiteTest`).
+- Sanitasi field editor di layanan, promo, dan info paket (web & tampilan publik & API `description_html`).
+- Upload gambar editor: lokasi & nama acak, tolak SVG/PHP/file besar/tanpa file, dan permission.
 - Field API publik.
 - Form daftar dengan gateway aktif, nonaktif, dan gagal.
 - Pencegahan injeksi pesan, honeypot, dan rate limit.

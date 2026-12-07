@@ -53,9 +53,10 @@
     <div class="container header-inner">
         <a href="{{ route('landing.site.home') }}" class="brand" aria-label="{{ $company['brand'] }} — beranda">
             @if($company['logo'])
-                <img src="{{ $company['logo'] }}" alt="{{ $company['brand'] }}" width="150" height="40" class="brand-logo">
+                <img src="{{ $company['logo'] }}" alt="{{ $company['brand'] }}" width="150" height="40" class="brand-logo" data-logo>
+                <span class="brand-fallback" hidden><span class="brand-mark" aria-hidden="true">{{ mb_substr($company['brand'], 0, 1) }}</span><span class="brand-text">{{ $company['brand'] }}</span></span>
             @else
-                <span class="brand-mark" aria-hidden="true">S</span><span class="brand-text">{{ $company['brand'] }}</span>
+                <span class="brand-mark" aria-hidden="true">{{ mb_substr($company['brand'], 0, 1) }}</span><span class="brand-text">{{ $company['brand'] }}</span>
             @endif
         </a>
 
@@ -84,7 +85,7 @@
 <footer class="site-footer">
     <div class="container footer-grid">
         <div>
-            <div class="footer-brand">{{ $company['brand'] }}</div>
+            <div class="footer-brand"><span class="brand-mark" aria-hidden="true">{{ mb_substr($company['brand'], 0, 1) }}</span>{{ $company['brand'] }}</div>
             <p class="footer-about">{{ $settings->get('hero_subtitle') }}</p>
             @php($social = array_filter(['Facebook' => $settings->get('social_facebook'), 'Instagram' => $settings->get('social_instagram'), 'TikTok' => $settings->get('social_tiktok'), 'YouTube' => $settings->get('social_youtube')]))
             @if($social)
@@ -119,6 +120,12 @@
         <span>© {{ now()->year }} {{ $company['name'] ?: $company['brand'] }}. Hak cipta dilindungi.</span>
     </div>
 </footer>
+
+<nav class="mobile-cta" aria-label="Aksi cepat">
+    <a href="{{ route('landing.site.packages') }}" class="mobile-cta-link">@include('landing::site.partials.icon', ['name' => 'tag'])<span>Paket</span></a>
+    @if($adminWhatsApp)<a href="{{ $adminWhatsApp }}" class="mobile-cta-link" target="_blank" rel="noopener">@include('landing::site.partials.icon', ['name' => 'chat'])<span>WhatsApp</span></a>@endif
+    <a href="{{ route('landing.site.register') }}" class="btn btn-primary mobile-cta-main">Daftar Sekarang</a>
+</nav>
 
 @if($adminWhatsApp)
     <a href="{{ $adminWhatsApp }}" class="wa-float" target="_blank" rel="noopener" aria-label="Chat WhatsApp Admin">

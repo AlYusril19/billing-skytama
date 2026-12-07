@@ -59,9 +59,10 @@
         @endif
     </section>
 @else
+    @php($heroPkg = $packages->firstWhere('slug', $featuredSlug) ?? $packages->first())
     <section class="hero hero-plain">
         <div class="slide">
-            <div class="container">
+            <div class="container hero-grid">
                 <div class="slide-body">
                     <span class="eyebrow">Internet Service Provider</span>
                     <h1 class="hero-title">{{ $settings->get('hero_title') }}</h1>
@@ -71,6 +72,19 @@
                         <a href="{{ route('landing.site.register') }}" class="btn btn-outline-light btn-lg">Daftar Sekarang</a>
                     </div>
                 </div>
+                @if($heroPkg)
+                    <div class="hero-visual" aria-hidden="true">
+                        <div class="signal"><span></span><span></span><span></span>@include('landing::site.partials.icon', ['name' => 'wifi', 'size' => 46])</div>
+                        <div class="hero-card">
+                            <span class="hero-card-label">{{ $heroPkg['name'] }}</span>
+                            @if($heroPkg['download_speed'])<strong class="hero-card-speed">{{ $heroPkg['download_speed'] }}<small>Mbps</small></strong>@endif
+                            <span class="hero-card-price">{{ $rp($heroPkg['monthly_price']) }} <small>/ bulan</small></span>
+                            <span class="hero-card-meta">@include('landing::site.partials.icon', ['name' => 'infinity', 'size' => 18]) Unlimited tanpa FUP</span>
+                        </div>
+                        <div class="hero-chip hero-chip-a">@include('landing::site.partials.icon', ['name' => 'headset', 'size' => 18]) {{ $settings->get('support_hours') }}</div>
+                        <div class="hero-chip hero-chip-b">@include('landing::site.partials.icon', ['name' => 'shield', 'size' => 18]) Teknisi lokal</div>
+                    </div>
+                @endif
             </div>
         </div>
     </section>
@@ -115,8 +129,17 @@
                 </div>
             @endif
         </div>
-        <div class="about-visual">
-            @if($aboutImage)<img src="{{ $aboutImage }}" alt="Dokumentasi {{ $company['brand'] }}" loading="lazy">@endif
+        <div class="about-visual {{ $aboutImage ? '' : 'is-empty' }}">
+            @if($aboutImage)
+                <img src="{{ $aboutImage }}" alt="Dokumentasi {{ $company['brand'] }}" loading="lazy">
+            @else
+                <ul class="about-stats">
+                    <li><strong>{{ $packages->count() ?: '—' }}</strong><span>Pilihan paket</span></li>
+                    <li><strong>{{ count($areas) ?: '—' }}</strong><span>Area terjangkau</span></li>
+                    <li><strong>{{ $packages->max('download_speed') ? $packages->max('download_speed').' Mbps' : '∞' }}</strong><span>Kecepatan hingga</span></li>
+                    <li><strong class="is-text">{{ $settings->get('support_hours') }}</strong><span>Penanganan gangguan</span></li>
+                </ul>
+            @endif
             <div class="about-badge">{{ $company['name'] ?: $company['brand'] }}<small>{{ \Illuminate\Support\Str::limit((string) $company['address'], 48) ?: 'Internet untuk desa' }}</small></div>
         </div>
     </div>
@@ -138,6 +161,7 @@
                     @include('landing::site.partials.package-card', ['p' => $p, 'featured' => $p['slug'] === $featuredSlug])
                 @endforeach
             </div>
+            @if($packages->take(4)->count() > 1)<p class="scroll-hint">Geser untuk melihat paket lainnya →</p>@endif
             @if($packages->count() > 4)
                 <div class="section-foot"><a href="{{ route('landing.site.packages') }}" class="btn btn-ghost">Lihat semua paket</a></div>
             @endif
@@ -160,7 +184,7 @@
                     <div class="promo-body">
                         <span class="promo-period">{{ $promo->ends_at ? 'Berlaku s/d '.$promo->ends_at->translatedFormat('d F Y') : 'Berlaku sekarang' }}</span>
                         <h3 class="section-title" style="font-size:1.6rem">{{ $promo->title }}</h3>
-                        @if($promo->description)<p class="section-lead">{{ \Illuminate\Support\Str::limit($promo->description, 220) }}</p>@endif
+                        @if($promo->description)<p class="section-lead">{{ \Illuminate\Support\Str::limit(\Landing\Support\RichText::plainText($promo->description), 220) }}</p>@endif
                         <div class="promo-packages">
                             @foreach($row['packages'] as $p)
                                 <div class="promo-chip"><strong>{{ $p['name'] }}</strong>{{ $rp($p['monthly_price']) }}/bulan</div>
@@ -210,7 +234,7 @@
                 <h2 class="section-title">Solusi jaringan & teknologi untuk Anda</h2>
                 <p class="section-lead">Selain internet rumah, kami juga melayani kebutuhan bisnis, sekolah, dan instansi.</p>
             </div>
-            <div class="grid grid-3">
+            <div class="grid grid-3 scroll-x">
                 @foreach($services as $service)
                     @include('landing::site.partials.service-card', ['service' => $service])
                 @endforeach
@@ -225,7 +249,7 @@
     <section class="section section-soft">
         <div class="container">
             <div class="section-head"><span class="eyebrow">Testimoni</span><h2 class="section-title">Kata pelanggan kami</h2></div>
-            <div class="grid grid-3">
+            <div class="grid grid-3 scroll-x">
                 @foreach($testimonials as [$name, $location, $text])
                     <blockquote class="quote">
                         <p>“{{ $text ?: $location }}”</p>
@@ -245,7 +269,7 @@
                 <span class="eyebrow">Berita & Informasi</span>
                 <h2 class="section-title">Kabar terbaru dari {{ $company['brand'] }}</h2>
             </div>
-            <div class="grid grid-3">
+            <div class="grid grid-3 scroll-x">
                 @foreach($posts as $post)
                     @include('landing::site.partials.post-card', ['post' => $post])
                 @endforeach

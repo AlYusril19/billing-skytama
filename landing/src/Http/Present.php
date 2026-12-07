@@ -7,6 +7,7 @@ use Landing\Models\Banner;
 use Landing\Models\GalleryItem;
 use Landing\Models\Post;
 use Landing\Models\Promo;
+use Landing\Support\RichText;
 
 /**
  * Bentuk JSON konten landing (API publik & admin). Admin mendapat kolom
@@ -41,6 +42,7 @@ final class Present
             'category' => $s->category,
             'summary' => $s->summary,
             'description' => $s->description,
+            'description_html' => (string) RichText::render($s->description),
             'image_url' => $s->image_url,
             'contact_target' => $s->contact_target,
             'button_label' => $s->button_label ?: 'Hubungi '.(AddonService::TARGETS[$s->contact_target] ?? 'Admin'),
@@ -61,7 +63,7 @@ final class Present
             'published_at' => $p->published_at?->toIso8601String(),
             'event_date' => $p->event_date?->toDateString(),
             'event_location' => $p->event_location,
-        ] + ($withBody ? ['body' => $p->body, 'paragraphs' => $p->paragraphs()] : [])
+        ] + ($withBody ? ['body' => $p->body, 'body_html' => $p->bodyHtml(), 'paragraphs' => $p->paragraphs()] : [])
           + ($admin ? ['status' => $p->status, 'raw_excerpt' => $p->excerpt] : []);
     }
 
@@ -83,6 +85,7 @@ final class Present
             'title' => $p->title,
             'slug' => $p->slug,
             'description' => $p->description,
+            'description_html' => (string) RichText::render($p->description),
             'image_url' => $p->image_url,
             'starts_at' => $p->starts_at?->toIso8601String(),
             'ends_at' => $p->ends_at?->toIso8601String(),

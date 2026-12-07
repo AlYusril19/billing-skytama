@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Landing\Models\Concerns\LandingContent;
+use Landing\Support\RichText;
 
 /** Berita, acara, dan info karir perusahaan. */
 class Post extends Model
@@ -60,12 +61,18 @@ class Post extends Model
 
     public function summary(int $limit = 160): string
     {
-        return $this->excerpt ?: Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($this->body))), $limit);
+        return $this->excerpt ?: Str::limit((string) preg_replace('/\s+/', ' ', RichText::plainText($this->body)), $limit);
     }
 
-    /** Paragraf isi berita (teks biasa, dipisah baris kosong). Di-escape saat ditampilkan. */
+    /** Paragraf isi berita dalam teks polos (untuk API / klien non-HTML). */
     public function paragraphs(): array
     {
-        return array_values(array_filter(array_map('trim', preg_split("/\R{2,}/", (string) $this->body))));
+        return RichText::paragraphs($this->body);
+    }
+
+    /** Isi berita sebagai HTML aman (konten editor disanitasi; teks lama jadi paragraf). */
+    public function bodyHtml(): string
+    {
+        return (string) RichText::render($this->body);
     }
 }
