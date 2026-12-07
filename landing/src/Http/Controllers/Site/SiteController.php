@@ -17,7 +17,7 @@ use Landing\Support\RichText;
 /** Halaman publik SKYTAMA (render server / Blade). */
 class SiteController extends Controller
 {
-    public function __construct(private SiteContent $content) {}
+    public function __construct(protected SiteContent $content) {}
 
     public function home(): View
     {
@@ -150,7 +150,7 @@ class SiteController extends Controller
     }
 
     /** Render halaman dengan data bersama layout (perusahaan, menu, kontak, SEO). */
-    private function page(string $view, array $data, ?string $title, ?string $description, ?string $image = null, string $type = 'website'): View
+    protected function page(string $view, array $data, ?string $title, ?string $description, ?string $image = null, string $type = 'website'): View
     {
         $s = $this->content->settings();
         $company = $this->content->company();

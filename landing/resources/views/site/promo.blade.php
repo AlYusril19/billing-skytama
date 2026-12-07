@@ -21,7 +21,9 @@
                             <li><a href="{{ route('landing.site.package', $p['slug']) }}">{{ $p['name'] }}</a><strong>Rp{{ number_format($p['monthly_price'], 0, ',', '.') }}</strong></li>
                         @endforeach
                     </ul>
-                    <a href="{{ route('landing.site.register', ['paket' => $packages->first()['slug']]) }}" class="btn btn-accent btn-lg btn-block" style="margin-top:22px">Ambil Promo</a>
+                    @if($packages->isNotEmpty())
+                        <a href="{{ route('landing.site.register', ['paket' => $packages->first()['slug']]) }}" class="btn btn-accent btn-lg btn-block" style="margin-top:22px">Ambil Promo</a>
+                    @endif
                 </div>
             </aside>
         </div>

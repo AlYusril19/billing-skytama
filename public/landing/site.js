@@ -127,6 +127,34 @@
     });
   }
 
+  // Pratinjau admin: simulasi layar HP (iframe 390 px berisi halaman yang sama, media query ikut berlaku).
+  var mobileBtn = document.querySelector('[data-preview-mobile]');
+  if (mobileBtn && window.self === window.top) {
+    var overlay = null;
+    var snapshot = '<!DOCTYPE html>' + document.documentElement.outerHTML.replace('<html', '<html data-preview-frame');
+    mobileBtn.addEventListener('click', function () {
+      if (overlay) { overlay.remove(); overlay = null; mobileBtn.setAttribute('aria-pressed', 'false'); mobileBtn.textContent = 'Lihat di HP'; return; }
+      overlay = document.createElement('div');
+      overlay.className = 'preview-device';
+      var frame = document.createElement('iframe');
+      frame.title = 'Pratinjau tampilan HP';
+      frame.srcdoc = snapshot;
+      overlay.appendChild(frame);
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'preview-device-close';
+      closeBtn.textContent = '× Tutup tampilan HP';
+      closeBtn.addEventListener('click', function () { mobileBtn.click(); });
+      overlay.appendChild(closeBtn);
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) mobileBtn.click(); });
+      overlay.addEventListener('keydown', function (e) { if (e.key === 'Escape') mobileBtn.click(); });
+      document.body.appendChild(overlay);
+      closeBtn.focus();
+      mobileBtn.setAttribute('aria-pressed', 'true');
+      mobileBtn.textContent = 'Tampilan desktop';
+    });
+  }
+
   // Halaman terima kasih: buka chat WA otomatis (fallback gateway).
   var auto = document.querySelector('[data-auto-open]');
   if (auto) { setTimeout(function () { window.location.href = auto.getAttribute('href'); }, 1800); }

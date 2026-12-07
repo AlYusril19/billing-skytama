@@ -4,7 +4,11 @@
     $rp = fn ($v) => 'Rp'.number_format((float) $v, 0, ',', '.');
     $featuredSlug = optional($packages->first(fn ($p) => filled($p['badge'])) ?? $packages->get(intdiv($packages->count(), 2)))['slug'] ?? null;
     $minPrice = $packages->min('monthly_price');
-    $aboutImage = optional($gallery->first())->image_url ?? optional($banners->first())->image_url;
+    // Foto profil: maksimal 3 foto galeri (kolase), atau gambar banner pertama.
+    $aboutPhotos = $gallery->take(3)->map(fn ($g) => ['src' => $g->image_url, 'alt' => $g->title ?: $g->category])->values();
+    if ($aboutPhotos->isEmpty() && $banners->isNotEmpty()) {
+        $aboutPhotos = collect([['src' => $banners->first()->image_url, 'alt' => $banners->first()->title]]);
+    }
     $mapsUrl = $settings->get('maps_embed_url');
 @endphp
 
@@ -47,13 +51,15 @@
         @if($banners->count() > 1)
             <div class="slider-controls">
                 <div class="container">
-                    <button type="button" class="slider-arrow" data-prev aria-label="Slide sebelumnya">‹</button>
-                    <div class="slider-dots">
-                        @foreach($banners as $i => $banner)
-                            <button type="button" data-dot aria-label="Tampilkan slide {{ $i + 1 }}" aria-current="{{ $i === 0 ? 'true' : 'false' }}"></button>
-                        @endforeach
+                    <div class="slider-nav">
+                        <button type="button" class="slider-arrow" data-prev aria-label="Slide sebelumnya"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                        <div class="slider-dots">
+                            @foreach($banners as $i => $banner)
+                                <button type="button" data-dot aria-label="Tampilkan slide {{ $i + 1 }}" aria-current="{{ $i === 0 ? 'true' : 'false' }}"></button>
+                            @endforeach
+                        </div>
+                        <button type="button" class="slider-arrow" data-next aria-label="Slide berikutnya"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                     </div>
-                    <button type="button" class="slider-arrow" data-next aria-label="Slide berikutnya">›</button>
                 </div>
             </div>
         @endif
@@ -129,9 +135,12 @@
                 </div>
             @endif
         </div>
-        <div class="about-visual {{ $aboutImage ? '' : 'is-empty' }}">
-            @if($aboutImage)
-                <img src="{{ $aboutImage }}" alt="Dokumentasi {{ $company['brand'] }}" loading="lazy">
+        <div class="about-side">
+        <div class="about-visual {{ $aboutPhotos->isNotEmpty() ? 'collage collage-'.$aboutPhotos->count() : 'is-empty' }}">
+            @if($aboutPhotos->isNotEmpty())
+                @foreach($aboutPhotos as $photo)
+                    <figure class="collage-item"><img src="{{ $photo['src'] }}" alt="{{ $photo['alt'] ?: 'Dokumentasi '.$company['brand'] }}" loading="lazy" width="800" height="600"></figure>
+                @endforeach
             @else
                 <ul class="about-stats">
                     <li><strong>{{ $packages->count() ?: '—' }}</strong><span>Pilihan paket</span></li>
@@ -140,7 +149,11 @@
                     <li><strong class="is-text">{{ $settings->get('support_hours') }}</strong><span>Penanganan gangguan</span></li>
                 </ul>
             @endif
-            <div class="about-badge">{{ $company['name'] ?: $company['brand'] }}<small>{{ \Illuminate\Support\Str::limit((string) $company['address'], 48) ?: 'Internet untuk desa' }}</small></div>
+        </div>
+        <div class="about-caption">
+            <span class="about-caption-icon">@include('landing::site.partials.icon', ['name' => 'pin', 'size' => 20])</span>
+            <div><strong>{{ $company['name'] ?: $company['brand'] }}</strong>@if($company['address'])<span>{{ $company['address'] }}</span>@endif</div>
+        </div>
         </div>
     </div>
 </section>
@@ -253,7 +266,10 @@
                 @foreach($testimonials as [$name, $location, $text])
                     <blockquote class="quote">
                         <p>“{{ $text ?: $location }}”</p>
-                        <footer>{{ $name }}@if($text && $location)<span>{{ $location }}</span>@endif</footer>
+                        <footer>
+                            <span class="quote-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(trim($name), 0, 1)) }}</span>
+                            <span class="quote-who">{{ $name }}@if($text && $location)<small>{{ $location }}</small>@endif</span>
+                        </footer>
                     </blockquote>
                 @endforeach
             </div>

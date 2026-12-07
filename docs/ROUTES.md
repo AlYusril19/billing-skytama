@@ -265,6 +265,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | PUT | `/landing-page/banners/{landingBanner}` | landing.admin.banners.update | landing.banners |  | Banner@update |
 | DELETE | `/landing-page/banners/{landingBanner}` | landing.admin.banners.destroy | landing.banners |  | Banner@destroy |
 | GET | `/landing-page/banners/{landingBanner}/edit` | landing.admin.banners.edit | landing.banners |  | Banner@edit |
+| POST, PUT | `/landing-page/{posts,services,promos}/preview`, `.../{id}/preview`, `/landing-page/packages/{servicePackage}/preview` | landing.admin.{posts,services,promos}.preview(.edit), landing.admin.packages.preview | landing.posts / services / promos / packages |  | Preview@previewPost / previewService / previewPromo / previewPackage |
 | POST | `/landing-page/editor-images` | landing.admin.editor-images.store | landing.posts / services / promos / packages |  | EditorImage@store |
 | GET | `/landing-page/gallery` | landing.admin.gallery.index | landing.view |  | Gallery@index |
 | POST | `/landing-page/gallery` | landing.admin.gallery.store | landing.gallery |  | Gallery@store |

@@ -58,6 +58,14 @@ trait LandingContent
             return null;
         }
 
-        return str_starts_with($path, 'http') ? $path : Storage::disk(config('landing.upload.disk'))->url($path);
+        if (str_starts_with($path, 'http') || str_starts_with($path, 'data:image/')) {
+            return $path;
+        }
+
+        // Disk public: URL mengikuti host yang sedang dibuka (domain billing atau LANDING_DOMAIN,
+        // keduanya melayani folder public/ yang sama), bukan APP_URL.
+        return config('landing.upload.disk') === 'public'
+            ? asset('storage/'.ltrim($path, '/'))
+            : Storage::disk(config('landing.upload.disk'))->url($path);
     }
 }

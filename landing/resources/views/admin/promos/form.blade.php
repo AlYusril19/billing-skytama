@@ -49,6 +49,7 @@
                 <x-slot:footer>
                     <div class="d-flex justify-content-end gap-2">
                         <x-button.cancel :href="route('landing.admin.promos.index')" />
+                        @include('landing::admin.partials.preview-button', ['url' => $editing ? route('landing.admin.promos.preview.edit', $promo) : route('landing.admin.promos.preview')])
                         <x-button.save />
                     </div>
                 </x-slot:footer>

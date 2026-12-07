@@ -159,6 +159,21 @@ class SiteContent
         return $this->promos()->first(fn (array $row) => $row['promo']->slug === $slug);
     }
 
+    /**
+     * Paket untuk pratinjau admin: info pemasaran dari $display (boleh belum disimpan),
+     * data Billing tetap dari Billing. null bila paket tidak aktif di Billing.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function previewPackage(PackageDisplay $display): ?array
+    {
+        $billing = $this->billing->packages();
+
+        return isset($billing[$display->service_package_id])
+            ? $this->presentPackage($display, $billing[$display->service_package_id], $this->runningPromos())
+            : null;
+    }
+
     /** @return Collection<int, PackageDisplay> */
     private function displays(): Collection
     {

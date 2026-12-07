@@ -69,6 +69,10 @@ Tetap Blade + CSS/JS polos tanpa build step. Lapisan "Refresh tampilan" di akhir
 - **Berita tanpa gambar:** sampul gradien dengan label kategori.
 - **Konten editor** (`.rich`): gaya judul, daftar, kutipan, tabel (bisa digeser di mobile), gambar membulat.
 - **Animasi muncul** saat di-scroll (IntersectionObserver), mati otomatis bila `prefers-reduced-motion`; tanpa JS konten tetap tampil.
+- **Slider banner** (revisi): ruang bawah hero memperhitungkan strip keunggulan yang menumpuk (`--quick-overlap`), sehingga tombol/titik slider tidak lagi tertutup. Kontrol berupa kapsul kaca; gambar aktif memakai efek zoom pelan, teks muncul bertahap. Di HP teks diletakkan di bawah, dekat kontrol.
+- **Profil** (revisi): foto berupa kolase 1–3 foto galeri (atau banner pertama), dan alamat perusahaan menjadi kartu terpisah di bawah foto, tidak lagi menutupi foto.
+- **Galeri**: tata letak masonry (kolom seimbang, tanpa baris bolong) dengan keterangan saat disorot; testimoni dengan inisial nama.
+- **URL gambar landing** dibentuk dari host yang sedang dibuka (`asset('storage/...')`), bukan `APP_URL`, sehingga benar di domain Billing maupun `LANDING_DOMAIN` (sama seperti logo di v0.1.8).
 
 ## 3. Sumber data
 
@@ -157,6 +161,16 @@ Field pendek (ringkasan, tagline, keterangan penggunaan, pesan WhatsApp, deskrip
   - **Konten lama berupa teks biasa** (tanpa tag HTML) tetap didukung: ditampilkan sebagai paragraf dengan escaping penuh, dan saat dibuka di editor diubah jadi paragraf `<p>`.
 - **API:** `body`/`description`/`extra_info` tetap dikirim apa adanya (HTML yang sudah disanitasi, atau teks lama). Tambahan untuk frontend: `body_html` (berita), `description_html` (layanan, promo), `extra_info_html` (paket) yang aman langsung dirender; `paragraphs` (berita) kini berisi teks polos per paragraf.
 
+### 6b. Pratinjau sebelum disimpan
+
+Form **Berita**, **Layanan Tambahan**, **Promo**, dan **Tampilan Paket** punya tombol **Pratinjau** di samping Simpan. Isian yang sedang diketik (belum disimpan) dikirim ke `landing.admin.*.preview` dan dibuka di tab baru `landing-preview`, memakai view situs publik yang sama, jadi hasilnya persis seperti yang akan tayang.
+
+- Tidak ada yang disimpan: model hanya dirangkai di memori. Gambar baru ditampilkan sebagai data URI (tidak ditulis ke disk), "hapus gambar" ikut disimulasikan, dan konten editor disanitasi sama seperti saat simpan.
+- Bar oranye **Mode pratinjau** di atas halaman, `noindex`, dan peringatan bila hasilnya tidak akan tampil (status paket bukan Aktif, promo belum punya paket Aktif).
+- Tombol **Lihat di HP** membuka bingkai 390 px berisi halaman yang sama (media query mobile ikut berlaku); tutup dengan tombol, klik di luar bingkai, atau Esc.
+- Harga, nama, dan kecepatan paket tetap dari Billing walau form mengirim nilai lain.
+- Permission sama dengan simpan (`landing.posts`, `landing.services`, `landing.promos`, `landing.packages`). Route: `POST|PUT /landing-page/{posts|services|promos}/preview`, `.../{id}/preview`, dan `/landing-page/packages/{id}/preview` (method PUT diterima karena form edit memakai `@method('PUT')`).
+
 ### Permission
 
 Permission dicek di route (`perm:`), tidak hanya dengan menyembunyikan menu.
@@ -223,7 +237,7 @@ Detail per route ada di [ROUTES.md](ROUTES.md) bagian Landing page.
 
 ## 10. Test
 
-Lokasi: `tests/Feature/Landing/` (45 test). Cakupannya:
+Lokasi: `tests/Feature/Landing/` (49 test). Cakupannya:
 
 - Halaman publik.
 - Harga dari Billing.
@@ -232,6 +246,7 @@ Lokasi: `tests/Feature/Landing/` (45 test). Cakupannya:
 - Status berita; HTML aman di isi berita tampil, yang berbahaya dibuang; teks lama tetap di-escape (`RichContentTest`, `PublicSiteTest`).
 - Sanitasi field editor di layanan, promo, dan info paket (web & tampilan publik & API `description_html`).
 - Upload gambar editor: lokasi & nama acak, tolak SVG/PHP/file besar/tanpa file, dan permission.
+- Pratinjau (`PreviewTest`): tidak menyimpan apa pun, memakai isian form, sanitasi, harga tetap dari Billing, permission, dan tombol di form.
 - Field API publik.
 - Form daftar dengan gateway aktif, nonaktif, dan gagal.
 - Pencegahan injeksi pesan, honeypot, dan rate limit.

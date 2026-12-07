@@ -14,6 +14,7 @@ use Landing\Http\Controllers\Admin\GalleryController;
 use Landing\Http\Controllers\Admin\OverviewController;
 use Landing\Http\Controllers\Admin\PackageController;
 use Landing\Http\Controllers\Admin\PostController;
+use Landing\Http\Controllers\Admin\PreviewController;
 use Landing\Http\Controllers\Admin\PromoController;
 
 Route::get('/', [OverviewController::class, 'index'])->middleware('perm:landing.view')->name('index');
@@ -22,6 +23,17 @@ Route::put('settings', [OverviewController::class, 'update'])->middleware(['perm
 // Gambar dari editor teks kaya (berita, layanan, promo, info paket)
 Route::post('editor-images', [EditorImageController::class, 'store'])
     ->middleware(['perm:landing.posts,landing.services,landing.promos,landing.packages', 'throttle:action'])->name('editor-images.store');
+
+// Pratinjau isian form (belum disimpan) memakai tampilan situs publik. POST/PUT mengikuti method form.
+Route::middleware('throttle:action')->group(function () {
+    Route::match(['post', 'put'], 'posts/preview', [PreviewController::class, 'previewPost'])->middleware('perm:landing.posts')->name('posts.preview');
+    Route::match(['post', 'put'], 'posts/{landingPost}/preview', [PreviewController::class, 'previewPost'])->middleware('perm:landing.posts')->name('posts.preview.edit');
+    Route::match(['post', 'put'], 'services/preview', [PreviewController::class, 'previewService'])->middleware('perm:landing.services')->name('services.preview');
+    Route::match(['post', 'put'], 'services/{landingService}/preview', [PreviewController::class, 'previewService'])->middleware('perm:landing.services')->name('services.preview.edit');
+    Route::match(['post', 'put'], 'promos/preview', [PreviewController::class, 'previewPromo'])->middleware('perm:landing.promos')->name('promos.preview');
+    Route::match(['post', 'put'], 'promos/{landingPromo}/preview', [PreviewController::class, 'previewPromo'])->middleware('perm:landing.promos')->name('promos.preview.edit');
+    Route::match(['post', 'put'], 'packages/{servicePackage}/preview', [PreviewController::class, 'previewPackage'])->middleware('perm:landing.packages')->name('packages.preview');
+});
 
 // Slider / banner
 Route::get('banners', [BannerController::class, 'index'])->middleware('perm:landing.view')->name('banners.index');

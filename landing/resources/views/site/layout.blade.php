@@ -49,6 +49,18 @@
 <body>
 <a class="skip-link" href="#konten">Lewati ke konten</a>
 
+@isset($preview)
+    <div class="preview-bar" role="status">
+        <div class="container preview-bar-inner">
+            <span class="preview-pill">Mode pratinjau</span>
+            <span class="preview-text">Ini simulasi dari isian form yang <strong>belum disimpan</strong>. Tautan & tombol di halaman ini tidak mengubah apa pun.@if($preview['warning'])<br><span class="preview-warn">{{ $preview['warning'] }}</span>@endif</span>
+            <span class="preview-actions">
+                <button type="button" class="preview-btn" data-preview-mobile aria-pressed="false">Lihat di HP</button>
+            </span>
+        </div>
+    </div>
+@endisset
+
 <header class="site-header" data-header>
     <div class="container header-inner">
         <a href="{{ route('landing.site.home') }}" class="brand" aria-label="{{ $company['brand'] }} — beranda">
