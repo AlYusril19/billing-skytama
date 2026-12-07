@@ -119,6 +119,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
 |---|---|---|---|---|---|---|---|
 | `network.view` | Lihat dashboard jaringan, router, status PPPoE & riwayat tindakan | ✓ | ✓ D | ✓ D |  |  | 13 route |
+| `network.monitoring.view` | Lihat monitoring client & router (halaman dan API, mis. web monitoring Telegram) | ✓ | ✓ D | ✓ D |  |  | 6 route (bersama `network.view`) |
 | `network.routers.manage` | Kelola router MikroTik (tambah, ubah, tes koneksi) | ✓ | ✓ D |  |  |  | 10 route |
 | `network.mapping` | Petakan layanan ke PPPoE secret & jalankan sinkronisasi | ✓ | ✓ D |  |  |  | 7 route |
 | `network.actions.request` | Ajukan suspend / restore jaringan | ✓ | ✓ D | ✓ D |  |  | 5 route |
@@ -215,7 +216,7 @@ Permission **petugas kolektif** (`collection.tasks`, `collection.visit`, `collec
 
 ## Permission API key (`X-API-Key`)
 
-Default hanya baca: semua `*.view` kecuali `audit.view`. Bisa diganti lewat env `BILLING_API_PERMISSIONS` (daftar dipisah koma). Saat ini: `customers.view`, `customer-ratings.view`, `services.view`, `catalog.view`, `billings.view`, `billing-periods.view`, `payments.view`, `deposits.view`, `compensations.view`, `collection-target.view`, `reports.view`, `notifications.view`, `network.view`, `portal.view`, `collection.view`, `landing.view`.
+Default hanya baca: semua `*.view` kecuali `audit.view`. Bisa diganti lewat env `BILLING_API_PERMISSIONS` (daftar dipisah koma). Saat ini: `customers.view`, `customer-ratings.view`, `services.view`, `catalog.view`, `billings.view`, `billing-periods.view`, `payments.view`, `deposits.view`, `compensations.view`, `collection-target.view`, `reports.view`, `notifications.view`, `network.view`, `network.monitoring.view`, `portal.view`, `collection.view`, `landing.view`.
 
 ## Pemeriksaan konsistensi
 

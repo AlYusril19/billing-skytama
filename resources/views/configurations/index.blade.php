@@ -20,24 +20,37 @@
         'notification_telegram_enabled' => ['0' => 'Nonaktif', '1' => 'Aktif'],
         'notify_invoice_issued' => ['0' => 'Tidak', '1' => 'Ya'],
         'notify_payment_received' => ['0' => 'Tidak', '1' => 'Ya'],
+        'customer_code_reset' => [
+            'never' => 'Tidak pernah — nomor terus berlanjut',
+            'yearly' => 'Setiap tahun — mulai lagi dari nomor awal',
+            'monthly' => 'Setiap bulan — mulai lagi dari nomor awal',
+        ],
     ];
 
     $fieldHelp = [
         'telegram_admin_chat_ids' => 'Dapatkan chat ID dengan mengirim pesan ke bot, lalu buka getUpdates. Pisahkan beberapa admin dengan koma.',
+        'telegram_network_chat_ids' => 'Grup teknisi/NOC penerima notifikasi router down, router pulih, dan gangguan massal. Kosongkan untuk memakai chat ID admin.',
         'notify_due_reminder_days' => 'Contoh "3,1" = H-3 dan H-1. Kosongkan untuk menonaktifkan.',
         'notify_overdue_days' => 'Contoh "1,7" = 1 dan 7 hari setelah jatuh tempo. Kosongkan untuk menonaktifkan.',
+        'customer_code_prefix' => 'Huruf/angka, maks. 10. Contoh: SKY, SMU, NET.',
+        'customer_code_format' => 'Gabungan token dan tanda - / . _ — wajib memuat {NOMOR}.',
+        'customer_code_digits' => '3–10 digit, diisi nol di depan. Contoh 4 → 0001.',
+        'customer_code_start' => 'Mis. 1001 agar kode tidak terlihat dimulai dari 1. Bila lebih kecil dari nomor terakhir, nomor terakhir dilanjutkan.',
     ];
 
     $numberRange = [
         'billing_day' => [1, 28],
         'auto_generate_day' => [1, 28],
         'suspend_after_days' => [0, 365],
+        'customer_code_digits' => [3, 10],
+        'customer_code_start' => [1, 999999999],
     ];
 
     $groups = [
         'Perusahaan' => [$companyConfigurations, 'Ditampilkan pada invoice.'],
         'Penagihan' => [$billingConfigurations, 'Aturan pembuatan tagihan dan suspend.'],
         'Notifikasi' => [$notificationConfigurations, 'WhatsApp ke pelanggan & Telegram ke admin. Token provider diatur di file .env.'],
+        'Kode Pelanggan' => [$customerConfigurations, 'Format ID pelanggan baru. Kode pelanggan yang sudah ada tidak berubah.'],
         'Layanan' => [$serviceConfigurations, null],
         'Umum' => [$generalConfigurations, null],
     ];
@@ -129,6 +142,25 @@
                 </div>
             @endif
 
+            @if($title === 'Kode Pelanggan')
+                <div class="alert alert-info small mb-0" role="note">
+                    <p class="mb-2">
+                        Kode pelanggan berikutnya: <strong class="font-monospace fs-6" id="customer-code-preview"
+                            data-saved="{{ $customerCodePreview }}" data-last='@json($customerCodeLast)'
+                            data-now='@json(['Y' => now('Asia/Jakarta')->format('Y'), 'y' => now('Asia/Jakarta')->format('y'), 'm' => now('Asia/Jakarta')->format('m')])'>{{ $customerCodePreview }}</strong>
+                        <span class="text-muted" id="customer-code-preview-note" hidden>(pratinjau, belum disimpan)</span>
+                    </p>
+                    <p class="mb-1"><strong>Token pola:</strong></p>
+                    <ul class="mb-2 ps-3 row row-cols-md-2">
+                        @foreach(\App\Services\Customer\CustomerCodeGenerator::TOKENS as $token => $meaning)
+                            <li class="col"><code>{{ $token }}</code> {{ $meaning }}</li>
+                        @endforeach
+                    </ul>
+                    <p class="mb-0">Contoh: prefix <code>SKY</code>, pola <code>{PREFIX}-{TH}{BULAN}-{NOMOR}</code>, 4 digit → <code>SKY-2612-0001</code>.
+                        Kode lama tetap dipakai untuk login portal, kwitansi, dan pencarian.</p>
+                </div>
+            @endif
+
             @if($title === 'Penagihan')
                 <div class="alert alert-info small mb-0" role="note">
                     <strong>Generate otomatis</strong> berjalan setiap hari pukul 01:00 WIB mulai tanggal generate.
@@ -146,3 +178,34 @@
 </form>
 
 @endsection
+
+@push('scripts')
+<script>
+    // Pratinjau kode pelanggan berikutnya saat pengaturan diubah (rumus sama dengan CustomerCodeGenerator).
+    (function () {
+        var out = document.getElementById('customer-code-preview');
+        if (!out) return;
+        var note = document.getElementById('customer-code-preview-note');
+        var last = JSON.parse(out.dataset.last || '{}'), now = JSON.parse(out.dataset.now || '{}');
+        var ids = ['prefix', 'format', 'digits', 'start', 'reset'];
+        var el = function (k) { return document.getElementById('cfg-customer_code_' + k); };
+
+        function render() {
+            var v = {};
+            ids.forEach(function (k) { v[k] = el(k) ? String(el(k).value || '').trim() : ''; });
+            var format = v.format.toUpperCase();
+            if (format.indexOf('{NOMOR}') < 0) { out.textContent = 'Pola wajib memuat {NOMOR}'; note.hidden = true; return; }
+            var digits = Math.max(1, Math.min(10, parseInt(v.digits, 10) || 6));
+            var start = Math.max(1, parseInt(v.start, 10) || 1);
+            var number = Math.max((last[v.reset] || 0) + 1, start);
+            var code = format.split('{PREFIX}').join(v.prefix.toUpperCase())
+                .split('{TAHUN}').join(now.Y).split('{TH}').join(now.y).split('{BULAN}').join(now.m)
+                .split('{NOMOR}').join(String(number).padStart(digits, '0'));
+            out.textContent = code;
+            note.hidden = code === out.dataset.saved;
+        }
+
+        ids.forEach(function (k) { if (el(k)) { el(k).addEventListener('input', render); el(k).addEventListener('change', render); } });
+    })();
+</script>
+@endpush

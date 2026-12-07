@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\NetworkMonitorEvent;
 use App\Models\NetworkSyncLog;
 use App\Services\System\ServerHealthService;
 use Illuminate\Foundation\Inspiring;
@@ -73,13 +74,13 @@ Schedule::command('payments:reconcile-online')
 
 /*
 | Phase 11 — MikroTik / PPPoE.
-| - network:health          : status router + online PPPoE (tiap 5 menit)
+| - network:health          : status router + online PPPoE + monitoring client (tiap 2 menit)
 | - network:sync            : sinkronisasi secret hanya-baca (tiap 15 menit)
 | - network:process-actions : retry tindakan yang menunggu / macet (tiap menit)
 | - Worker antrian "network": production Debian sebaiknya systemd/supervisor
 |   (NETWORK_SCHEDULER_WORKER=false); XAMPP memakai worker dari scheduler.
 */
-Schedule::command('network:health')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('network:health')->everyTwoMinutes()->withoutOverlapping(5);
 Schedule::command('network:sync')->everyFifteenMinutes()->withoutOverlapping(20);
 Schedule::command('network:process-actions')->everyMinute()->withoutOverlapping(5);
 
@@ -96,4 +97,4 @@ Schedule::command('customers:rate')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping(60);
 
-Schedule::command('model:prune', ['--model' => [NetworkSyncLog::class]])->dailyAt('02:30');
+Schedule::command('model:prune', ['--model' => [NetworkSyncLog::class, NetworkMonitorEvent::class]])->dailyAt('02:30');

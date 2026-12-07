@@ -29,6 +29,10 @@ class CollectorService
      */
     public static function ineligibleReason(User $user): ?string
     {
+        if (! $user->isActive()) {
+            return 'Akun '.$user->name.' nonaktif, sehingga tidak bisa ditunjuk / diberi tugas.';
+        }
+
         return $user->canAny(Permissions::PAYMENT_AUTHORITY)
             ? $user->name.' punya hak mencatat / mengesahkan / memverifikasi pembayaran (admin, operator, finance), sehingga tidak boleh menjadi petugas kolektif.'
             : null;

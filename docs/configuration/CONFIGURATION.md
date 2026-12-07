@@ -78,7 +78,10 @@ Callback Duitku dikirim ke `{APP_URL}/api/payments/duitku/callback` dan harus bi
 | `NETWORK_QUEUE` | `network` | Nama antrian job tindakan jaringan. |
 | `NETWORK_SCHEDULER_WORKER` | `true` | Scheduler ikut menjalankan worker antrian tiap menit. Matikan bila worker dijalankan oleh systemd/supervisor. |
 | `NETWORK_MAX_ATTEMPTS` | 3 | Jumlah percobaan bila router tidak bisa dihubungi. |
-| `NETWORK_OFFLINE_ALERT_MINUTES` | 10 | Router dianggap mati setelah sekian menit tidak terlihat. |
+| `NETWORK_OFFLINE_ALERT_MINUTES` | 10 | Router dianggap mati setelah sekian menit tidak terlihat (notifikasi web + Telegram). |
+| `NETWORK_CLIENT_DOWN_GRACE_MINUTES` | 5 | PPPoE pelanggan terputus selama ini baru dihitung down di Monitoring Client. |
+| `NETWORK_OUTAGE_MIN_CLIENTS` | 3 | Dugaan gangguan massal per desa / router: minimal jumlah client down. |
+| `NETWORK_OUTAGE_MIN_PERCENT` | 30 | ... dan minimal persentase client terpantau yang down. |
 | `NETWORK_REQUIRE_MAPPING` | `false` | `true` menolak suspend layanan yang belum dipetakan PPPoE. |
 
 ### Penagihan kolektif & landing page
@@ -109,6 +112,7 @@ Variabel bawaan Laravel lainnya (`MAIL_*`, `REDIS_*`, `AWS_*`, `CACHE_*`, `LOG_*
 | | `notify_due_reminder_days`, `notify_overdue_days` | Hari pengingat, dipisah koma |
 | | `telegram_admin_chat_ids` | Chat ID Telegram admin |
 | | `template_*` | Template pesan WhatsApp |
+| customer | `customer_code_prefix`, `customer_code_format`, `customer_code_digits`, `customer_code_start`, `customer_code_reset` | Format kode pelanggan baru. Token pola: `{PREFIX}`, `{TAHUN}`, `{TH}`, `{BULAN}`, `{NOMOR}` (wajib). Nomor urut di tabel `code_sequences`, bisa diulang tiap tahun/bulan. Kode lama tidak berubah; maks. 30 karakter |
 | service | `service_prefix` | ⚠️ Tersimpan, tetapi **tidak dipakai** kode. Nomor layanan selalu `SVC000001`. |
 
 Pengaturan landing page (banner, teks, nomor WhatsApp, dan lainnya) ada di tabel `landing_settings`, dikelola dari menu Landing Page. Lihat [../LANDING.md](../LANDING.md) bagian 6.

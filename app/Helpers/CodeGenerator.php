@@ -2,24 +2,18 @@
 
 namespace App\Helpers;
 
-use App\Models\Customer;
 use App\Models\CustomerService;
+use App\Services\Customer\CustomerCodeGenerator;
 
 class CodeGenerator
 {
     /**
-     * Generate Customer Code
-     * Contoh: CUS000001
+     * Kode customer sesuai format di Konfigurasi → Kode Pelanggan
+     * (bawaan CUS000001). Lihat CustomerCodeGenerator.
      */
     public static function customerCode(): string
     {
-        $lastCustomer = Customer::withTrashed()
-            ->orderByDesc('id')
-            ->first();
-
-        $number = $lastCustomer ? $lastCustomer->id + 1 : 1;
-
-        return 'CUS' . str_pad($number, 6, '0', STR_PAD_LEFT);
+        return app(CustomerCodeGenerator::class)->next();
     }
 
     /**

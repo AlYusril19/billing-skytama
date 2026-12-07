@@ -20,6 +20,23 @@ Data router dibaca otomatis **setiap 5 menit**. Mau tahu kondisi router saat ini
 
 > Router tiba-tiba merah? Cek dulu listrik dan koneksi (VPN) ke router, lalu tekan **Cek sekarang**. Admin juga otomatis mendapat pesan Telegram bila router mati lebih dari 10 menit.
 
+## Monitoring Client: siapa yang down
+
+Menu **Jaringan → Monitoring Client** (hak *Lihat monitoring client & router* atau *Lihat dashboard jaringan*). Halaman diperbarui otomatis tiap 30 detik; datanya dari pengecekan router tiap 2 menit.
+
+- Yang dipantau hanya pelanggan yang **sudah dipetakan** ke PPPoE, layanannya **aktif**, dan tidak sedang diisolir. Pelanggan suspend, isolir, pending, putus, atau terarsip tidak pernah dihitung down.
+- **Down** = PPPoE terputus 5 menit atau lebih. Di bawah itu tampil **Baru terputus** (biasanya hanya reconnect).
+- **Tidak diketahui** = router-nya sedang tidak merespons, jadi status client belum bisa dipastikan.
+- **Belum pernah online** = sejak dipetakan belum pernah terlihat tersambung.
+- Tombol **Router / Desa** mengelompokkan ringkasan per router atau per desa (dari isian Desa di data pelanggan). Klik nama router/desa untuk melihat client-nya. Filter Desa `-` menampilkan pelanggan yang desanya belum diisi.
+- Kotak kuning "Data monitoring belum diperbarui" berarti scheduler tidak berjalan; klik **Cek sekarang** di Dashboard Jaringan.
+
+Notifikasi (lonceng di web dan Telegram grup jaringan):
+
+- **Router tidak merespons** lebih dari 10 menit, lalu **Router kembali online** beserta lama gangguannya.
+- **Kemungkinan gangguan Desa X / router Y**: minimal 3 client dan minimal 30% client di desa/router itu down bersamaan, lalu kabar saat sudah pulih.
+- Client yang down sendirian tidak dikirim ke Telegram satu per satu.
+
 ## Memetakan pelanggan ke PPPoE
 
 Di **Jaringan → Pemetaan PPPoE**, hubungkan setiap layanan dengan **router dan username PPPoE**-nya. Setelah dipetakan:

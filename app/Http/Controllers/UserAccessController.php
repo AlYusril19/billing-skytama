@@ -24,10 +24,14 @@ class UserAccessController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'role' => ['nullable', 'string', 'max:50'],
+            'status' => ['nullable', 'in:aktif,nonaktif,semua'],
         ]);
 
         $users = User::query()
             ->with('roles')
+            // Bawaan hanya akun aktif; akun nonaktif tampil bila difilter.
+            ->when(($filters['status'] ?? 'aktif') === 'aktif', fn ($q) => $q->active())
+            ->when(($filters['status'] ?? null) === 'nonaktif', fn ($q) => $q->whereRaw('LOWER(TRIM(COALESCE(status, \'\'))) <> ?', [User::STATUS_ACTIVE]))
             ->when($filters['search'] ?? null, fn ($q, $search) => $q->where(fn ($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")))

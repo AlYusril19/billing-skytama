@@ -32,7 +32,8 @@ Di **Sistem → Konfigurasi** Anda mengatur:
 - generate otomatis;
 - target penagihan;
 - identitas perusahaan (tampil di invoice dan kwitansi);
-- notifikasi WhatsApp dan Telegram beserta template pesannya.
+- notifikasi WhatsApp dan Telegram beserta template pesannya;
+- **format kode pelanggan** (bagian *Kode Pelanggan*): prefix, pola, jumlah digit, nomor awal, dan apakah nomor diulang tiap tahun/bulan. Contoh prefix `SKY`, pola `{PREFIX}-{TH}{BULAN}-{NOMOR}`, 4 digit, mulai 1001 → `SKY-2612-1001`. Pratinjau kode berikutnya langsung berubah saat Anda mengetik. Hanya berlaku untuk pelanggan **baru**; kode lama tetap.
 
 > Mengubah aturan tagihan (prorata, tanggal tagih) memengaruhi **tagihan berikutnya**, bukan tagihan yang sudah terbit. Ubah di awal periode dan beri tahu tim.
 

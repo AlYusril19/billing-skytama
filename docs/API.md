@@ -40,7 +40,7 @@ Catatan perilaku token:
 
 - Token dikeluarkan oleh Gudang untuk aplikasi `billing` dan **tidak punya masa kedaluwarsa**; berakhir saat logout.
 - **Satu sesi per user:** login baru (dari web billing maupun frontend) **membatalkan token billing sebelumnya** milik user tersebut.
-- User yang dinonaktifkan di Gudang akan ditolak (401) paling lambat **5 menit** kemudian. Role Gudang ikut diperbarui saat itu.
+- User yang dinonaktifkan di Gudang akan ditolak (401) paling lambat **5 menit** kemudian (begitu status lokal sudah `nonaktif`, token langsung ditolak). Role Gudang ikut diperbarui saat itu.
 - User yang belum diberi role Billing tetap bisa login, tetapi semua endpoint data menjawab `403`.
 
 ### `POST /auth/login`
@@ -83,7 +83,7 @@ Body:
   (pakai untuk menampilkan/menyembunyikan menu & tombol di frontend).
 - `is_superadmin` = true bila role Billing `superadmin` **atau** role Gudang `superadmin` (semua akses).
 
-`401` — email/password salah atau user tidak aktif. `422` — field kosong/format salah.
+`401` — email/password salah. `403` — akun nonaktif (token Gudang yang terbit langsung dicabut). `422` — field kosong/format salah.
 `429` — terlalu banyak percobaan gagal. `503` — server Gudang tidak dapat dihubungi.
 
 ### `GET /auth/me`
@@ -568,8 +568,8 @@ Permission per endpoint API: baca data → `*.view`; `POST /customers` → `cust
 
 | Endpoint | Keterangan |
 |---|---|
-| `GET /users?search=&role=&per_page=` | user yang pernah login (dari Gudang) + `billing_roles` & `permissions` |
-| `PUT /users/{id}/roles` | body `{ "roles": ["operator"] }` — mengganti semua role user |
+| `GET /users?search=&role=&status=&per_page=` | user yang pernah login (dari Gudang) + `billing_roles` & `permissions`. `status`: `aktif` (bawaan), `nonaktif`, atau `semua` |
+| `PUT /users/{id}/roles` | body `{ "roles": ["operator"] }` — mengganti semua role user. Akun nonaktif hanya boleh dicabut role-nya; menambah role → `422` |
 
 `422` bila mengubah role sendiri, atau memberi/mencabut `superadmin` tanpa menjadi superadmin.
 Membutuhkan Bearer (API key → `403`).
@@ -745,6 +745,49 @@ Eksekusi berjalan di antrian (`network`): setelah `approve`, status `approved` l
 Frontend cukup polling `GET /network/actions/{id}` (mis. tiap 5 detik) sampai `succeeded`/`failed`/`cancelled`.
 Suspend dari **Review Suspend** web & arsip customer juga membuat tindakan ini (`source`:
 `suspension_review`, `restore_review`, `archive`, `manual`, `retry`).
+
+### Monitoring client & router (hanya baca)
+
+Untuk web monitoring / bot Telegram. Permission `network.monitoring.view` **atau** `network.view`.
+X-API-Key bawaan (`*.view`) otomatis mendapatkannya; untuk key khusus monitoring set
+`BILLING_API_PERMISSIONS=network.monitoring.view`. Data diperbarui oleh `network:health` (tiap 2 menit);
+API ini hanya membaca database, tidak menghubungi router. Tidak ada No. HP, NIK, alamat, atau kredensial router.
+
+| Method | Path | Isi |
+|---|---|---|
+| GET | `/network/monitoring/summary` | Jumlah client per status, router online/offline, `outages` (router down & dugaan gangguan massal yang masih terbuka), `stale` (data > 15 menit), `last_checked_at`, `down_grace_minutes` |
+| GET | `/network/monitoring/routers` | Per router: `status`, `last_seen_at`, `last_checked_at`, `down_since`, `clients{total,online,down,reconnecting,never_online,unknown}` |
+| GET | `/network/monitoring/groups?by=village\|router` | Ringkasan per desa (nama desa disamakan tanpa beda huruf/spasi; `key` "" = tanpa desa) atau per router, `down_percent`, `outage_since` |
+| GET | `/network/monitoring/clients` | Daftar client. Filter: `state` (default `down`; `online`, `reconnecting`, `never_online`, `unknown`, `not_monitored`, `monitored`, `all`), `router_id`, `village` (`-` = tanpa desa), `search`, `per_page` (≤ 500), `page` |
+| GET | `/network/monitoring/events` | Riwayat gangguan `kind` = `client` \| `router` \| `area`, filter `since` (ISO 8601, berdasarkan `updated_at`), `open=1`, `limit` (≤ 500). `meta.next_since` dipakai untuk polling berikutnya |
+
+Status client (`state`):
+
+| state | Arti |
+|---|---|
+| `online` | Ada di `/ppp/active` (interface `<pppoe-NAMA>` running) |
+| `reconnecting` | Terputus kurang dari `NETWORK_CLIENT_DOWN_GRACE_MINUTES` (default 5) |
+| `down` | Terputus ≥ masa tenggang |
+| `never_online` | Belum pernah terlihat online sejak dipantau |
+| `unknown` | Router-nya tidak merespons / nonaktif |
+| `not_monitored` | Layanan bukan aktif (suspend, pending, putus), pelanggan terarsip, atau secret hilang / disabled / profil isolir |
+
+Contoh `GET /network/monitoring/clients?state=down`:
+
+```json
+{
+  "data": [{
+    "service_id": 12, "service_number": "SVC000012",
+    "customer": {"id": 7, "code": "CUS000007", "name": "Sinta", "alias": null},
+    "village": "Dlimas", "router": {"id": 1, "name": "Home"},
+    "pppoe_username": "dlm14-sinta", "state": "down", "state_label": "Down",
+    "ppp_address": null, "ppp_uptime": null,
+    "last_seen_at": "2026-12-06T02:10:00.000000Z",
+    "down_since": "2026-12-06T02:12:00.000000Z", "down_minutes": 18
+  }],
+  "meta": {"total": 1, "page": 1, "per_page": 100, "last_page": 1, "state": "down", "stale": false}
+}
+```
 
 ---
 

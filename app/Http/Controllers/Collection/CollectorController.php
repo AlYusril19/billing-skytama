@@ -30,7 +30,7 @@ class CollectorController extends Controller
             'teams' => CollectionTeam::withCount(['collectors' => fn ($q) => $q->where('is_active', true)])->orderBy('name')->get(),
             // Admin / operator (bisa mencatat pembayaran langsung) tidak bisa ditunjuk.
             'candidates' => User::whereNotIn('id', $collectors->where('is_active', true)->pluck('user_id'))
-                ->where('status', 'aktif')->orderBy('name')->get(['id', 'name', 'email', 'role'])
+                ->active()->orderBy('name')->get(['id', 'name', 'email', 'role', 'status'])
                 ->reject(fn (User $u) => CollectorService::ineligibleReason($u) !== null)->values(),
         ]);
     }

@@ -115,6 +115,11 @@ return [
         'max_attempts' => (int) env('NETWORK_MAX_ATTEMPTS', 3),
         // Router dianggap mati & admin diberi tahu setelah tidak terlihat selama (menit).
         'offline_alert_minutes' => (int) env('NETWORK_OFFLINE_ALERT_MINUTES', 10),
+        // Monitoring client: PPPoE terputus lebih lama dari ini (menit) baru dihitung "down".
+        'client_down_grace_minutes' => (int) env('NETWORK_CLIENT_DOWN_GRACE_MINUTES', 5),
+        // Dugaan gangguan massal per desa / router: minimal N client down DAN ≥ persen client terpantau.
+        'outage_min_clients' => (int) env('NETWORK_OUTAGE_MIN_CLIENTS', 3),
+        'outage_min_percent' => (int) env('NETWORK_OUTAGE_MIN_PERCENT', 30),
         // Suspend layanan yang BELUM dipetakan: true = ditolak, false = hanya status Billing (perilaku lama).
         'require_mapping' => (bool) env('NETWORK_REQUIRE_MAPPING', false),
     ],

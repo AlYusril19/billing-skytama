@@ -56,6 +56,7 @@ class NotificationSettings
             ['notification_whatsapp_enabled', '0', 'boolean', 'Kirim notifikasi WhatsApp ke pelanggan'],
             ['notification_telegram_enabled', '0', 'boolean', 'Kirim notifikasi Telegram ke admin'],
             ['telegram_admin_chat_ids', '', 'string', 'Chat ID Telegram admin (pisahkan dengan koma)'],
+            ['telegram_network_chat_ids', '', 'string', 'Chat ID Telegram grup jaringan/NOC untuk router down & gangguan massal (kosong = chat admin)'],
             ['notify_invoice_issued', '1', 'boolean', 'WA saat tagihan baru dibuat'],
             ['notify_due_reminder_days', '3', 'string', 'Pengingat sebelum jatuh tempo (hari, pisahkan koma)'],
             ['notify_overdue_days', '1,7', 'string', 'Pengingat setelah jatuh tempo (hari, pisahkan koma)'],
@@ -87,6 +88,26 @@ class NotificationSettings
             'trim',
             explode(',', (string) $this->config->get('telegram_admin_chat_ids', ''))
         ), fn ($id) => $id !== ''));
+    }
+
+    /**
+     * Penerima Telegram notifikasi jaringan (router down/pulih, gangguan massal).
+     * Kosong → memakai chat ID admin.
+     *
+     * @return list<string>
+     */
+    public function telegramNetworkChatIds(): array
+    {
+        if (! $this->flag('notification_telegram_enabled', false)) {
+            return [];
+        }
+
+        $ids = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) $this->config->get('telegram_network_chat_ids', ''))
+        ), fn ($id) => $id !== ''));
+
+        return $ids !== [] ? $ids : $this->telegramAdminChatIds();
     }
 
     public function notifyInvoiceIssued(): bool

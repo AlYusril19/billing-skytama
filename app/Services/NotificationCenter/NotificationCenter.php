@@ -40,6 +40,12 @@ class NotificationCenter
             return 0;
         }
 
+        // User nonaktif tidak menerima notifikasi apa pun (semua notifikasi lewat sini).
+        $ids = User::query()->active()->whereIn('id', $ids->all())->pluck('id')->values();
+        if ($ids->isEmpty()) {
+            return 0;
+        }
+
         $base = array_intersect_key($payload, array_flip(self::ALLOWED)) + [
             'priority' => 'normal',
             'module' => 'system',
@@ -155,7 +161,7 @@ class NotificationCenter
      */
     public function usersWithPermission(string $permission): Collection
     {
-        $query = User::query()->where('status', 'aktif');
+        $query = User::query()->active();
 
         $exists = Permission::query()->where('name', $permission)->where('guard_name', 'web')->exists();
 

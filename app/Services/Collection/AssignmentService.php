@@ -308,7 +308,7 @@ class AssignmentService
     /** @return Collection<int, User> */
     public function activeCollectors(): Collection
     {
-        return User::whereIn('id', Collector::where('is_active', true)->pluck('user_id'))->orderBy('name')->get(['id', 'name', 'role'])
+        return User::active()->whereIn('id', Collector::where('is_active', true)->pluck('user_id'))->orderBy('name')->get(['id', 'name', 'role', 'status'])
             ->reject(fn (User $u) => CollectorService::ineligibleReason($u) !== null)->values();
     }
 

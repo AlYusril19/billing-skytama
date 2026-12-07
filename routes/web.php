@@ -17,6 +17,7 @@ use App\Http\Controllers\CustomerServiceController;
 use App\Http\Controllers\DepositController;
 use App\Http\Controllers\LiveController;
 use App\Http\Controllers\NetworkActionController;
+use App\Http\Controllers\NetworkMonitoringController;
 use App\Http\Controllers\NetworkRouterController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CommentController;
@@ -431,6 +432,10 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
 
     // ── Jaringan MikroTik / PPPoE (Phase 11) ──────────────────────────────
     Route::prefix('network')->name('network.')->group(function () {
+        // Monitoring client & router (hanya baca).
+        Route::get('monitoring', [NetworkMonitoringController::class, 'index'])
+            ->middleware('perm:network.view,network.monitoring.view')->name('monitoring.index');
+
         Route::middleware('perm:network.routers.manage')->group(function () {
             Route::get('routers/create', [NetworkRouterController::class, 'create'])->name('routers.create');
             Route::post('routers', [NetworkRouterController::class, 'store'])->name('routers.store');

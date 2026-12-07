@@ -93,7 +93,7 @@ class CommentSubjects
 
     public function canView(User $user, Model $subject): bool
     {
-        if (strtolower((string) $user->status) !== 'aktif' || ! $user->hasBillingAccess()) {
+        if (! $user->isActive() || ! $user->hasBillingAccess()) {
             return false;
         }
 
@@ -113,7 +113,7 @@ class CommentSubjects
             $ids = $ids->merge($this->center->usersWithPermission($permission));
         }
 
-        return User::query()->whereIn('id', $ids->unique()->all())->where('status', 'aktif')
+        return User::query()->whereIn('id', $ids->unique()->all())->active()
             ->pluck('id')->map(fn ($id) => (int) $id)->values();
     }
 

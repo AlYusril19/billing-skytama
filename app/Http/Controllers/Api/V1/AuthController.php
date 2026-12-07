@@ -8,6 +8,7 @@ use App\Http\Resources\UserResource;
 use App\Services\Auth\ApiAuthService;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\GudangRequestException;
+use App\Services\Auth\AccountInactiveException;
 use App\Services\Auth\GudangUnavailableException;
 use App\Services\Auth\LoginRateLimiter;
 use Illuminate\Http\Request;
@@ -48,6 +49,10 @@ class AuthController extends Controller
             return response()->json([
                 'message' => 'Server Gudang tidak dapat dihubungi. Coba lagi beberapa saat lagi.',
             ], 503);
+        } catch (AccountInactiveException $e) {
+            $this->audit->record('auth.failed', 'auth', meta: ['email' => $email, 'channel' => 'api', 'reason' => 'inactive']);
+
+            return response()->json(['message' => $e->getMessage()], 403);
         }
 
         if ($result === null) {

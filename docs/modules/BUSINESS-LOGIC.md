@@ -17,7 +17,7 @@ Pengaturan bisnis yang bisa diubah admin ada di tabel `configurations` (menu Kon
 
 | Aturan | Sumber |
 |---|---|
-| Kode customer `CUS000001`, nomor layanan `SVC000001` (prefix **tetap** di kode; `config:service_prefix` ada di menu Konfigurasi tetapi tidak dipakai) | `app/Helpers/CodeGenerator`, `CustomerServiceService` |
+| Kode customer sesuai format di Konfigurasi → Kode Pelanggan (bawaan `CUS000001`; prefix, pola, digit, nomor awal, reset tahunan/bulanan; nomor urut di `code_sequences`), nomor layanan `SVC000001` (prefix layanan **tetap** di kode; `config:service_prefix` ada di menu Konfigurasi tetapi tidak dipakai) | `Services/Customer/CustomerCodeGenerator`, `app/Helpers/CodeGenerator`, `CustomerServiceService` |
 | Status customer: `prospect`, `active`, `inactive`. Hapus customer = **arsip** (soft delete); riwayat tagihan tetap ada | `Customer`, `CustomerService` (service) |
 | `nik`, `npwp` unik, termasuk customer yang diarsipkan (`phone` boleh kosong & boleh sama sejak 2026-12-04) | migration unique + `Rules/UniqueCustomerContact` |
 | **1 customer = 1 layanan**. Ganti layanan dilakukan dengan ubah paket | `CustomerServiceService` |
@@ -188,7 +188,7 @@ Untuk periode M:
 - Layanan yang sudah dipetakan PPPoE diproses lewat `NetworkActionService::request()`, lalu job `ExecuteNetworkAction` di antrian `network`, lalu RouterOS API. Status Billing baru berubah **setelah profil di router terverifikasi**.
 - Layanan tanpa pemetaan: status diubah langsung di Billing. Ini ditolak bila `NETWORK_REQUIRE_MAPPING=true`.
 - Cara isolir diatur per router di kolom `network_routers.isolation_profile`: bila diisi, secret dipindah ke profil itu (router produksi memakai `expired`); bila kosong, secret di-*disable*.
-- Retry: `network:process-actions` jalan setiap menit. Kesehatan dan sinkronisasi router: `network:health` (5 menit) dan `network:sync` (15 menit).
+- Retry: `network:process-actions` jalan setiap menit. Kesehatan dan sinkronisasi router: `network:health` (2 menit, termasuk monitoring client) dan `network:sync` (15 menit).
 
 ---
 

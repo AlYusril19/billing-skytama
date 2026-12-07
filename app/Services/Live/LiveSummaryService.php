@@ -11,6 +11,7 @@ use App\Models\NetworkAction;
 use App\Models\NetworkRouter;
 use App\Models\OnlinePayment;
 use App\Models\ReceiptReprintRequest;
+use App\Models\ServiceConnection;
 use App\Models\User;
 
 /**
@@ -33,6 +34,8 @@ class LiveSummaryService
                 fn () => NetworkAction::where('status', NetworkAction::STATUS_FAILED)->where('updated_at', '>=', now()->subDay())->count()],
             'routers_offline' => [['network.view'], 'router tidak dapat dihubungi', 'network.dashboard',
                 fn () => NetworkRouter::where('is_active', true)->where('last_status', NetworkRouter::STATUS_OFFLINE)->count()],
+            'clients_down' => [['network.view', 'network.monitoring.view'], 'client PPPoE down', 'network.monitoring.index',
+                fn () => ServiceConnection::query()->monitoredDown()->count()],
             'receipts_pending' => [['collection.approve-payment'], 'setoran petugas menunggu pengesahan', 'collection.receipts.index',
                 fn () => CollectionReceipt::where('status', CollectionReceipt::STATUS_PENDING)->count()],
             'sync_conflicts' => [['collection.approve-payment', 'collection.view'], 'data offline petugas perlu diperiksa', 'collection.sync.index',

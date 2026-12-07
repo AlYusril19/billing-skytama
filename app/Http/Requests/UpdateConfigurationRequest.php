@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Services\Configuration\ConfigurationService;
+use App\Services\Customer\CustomerCodeGenerator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 use Illuminate\Validation\Rule;
 
 class UpdateConfigurationRequest extends FormRequest
@@ -37,6 +40,7 @@ class UpdateConfigurationRequest extends FormRequest
             'configurations.notify_invoice_issued' => ['sometimes', 'required', Rule::in(['0', '1'])],
             'configurations.notify_payment_received' => ['sometimes', 'required', Rule::in(['0', '1'])],
             'configurations.telegram_admin_chat_ids' => ['sometimes', 'nullable', 'string', 'max:255', 'regex:/^\s*-?\d+(\s*,\s*-?\d+)*\s*$/'],
+            'configurations.telegram_network_chat_ids' => ['sometimes', 'nullable', 'string', 'max:255', 'regex:/^\s*-?\d+(\s*,\s*-?\d+)*\s*$/'],
             'configurations.notify_due_reminder_days' => ['sometimes', 'nullable', 'string', 'max:50', 'regex:/^\s*\d{1,3}(\s*,\s*\d{1,3})*\s*$/'],
             'configurations.notify_overdue_days' => ['sometimes', 'nullable', 'string', 'max:50', 'regex:/^\s*\d{1,3}(\s*,\s*\d{1,3})*\s*$/'],
             'configurations.template_invoice_issued' => ['sometimes', 'required', 'string', 'max:2000'],
@@ -45,6 +49,12 @@ class UpdateConfigurationRequest extends FormRequest
             'configurations.template_payment_received' => ['sometimes', 'required', 'string', 'max:2000'],
 
             'configurations.service_prefix' => ['sometimes', 'required', 'alpha_num', 'max:10'],
+
+            'configurations.customer_code_prefix' => ['sometimes', 'nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9\-\/._]*$/'],
+            'configurations.customer_code_format' => ['sometimes', 'required', 'string', 'max:40'],
+            'configurations.customer_code_digits' => ['sometimes', 'required', 'integer', 'between:3,10'],
+            'configurations.customer_code_start' => ['sometimes', 'required', 'integer', 'between:1,999999999'],
+            'configurations.customer_code_reset' => ['sometimes', 'required', Rule::in(CustomerCodeGenerator::RESETS)],
             'configurations.timezone' => ['sometimes', 'required', 'timezone'],
         ];
     }
@@ -53,8 +63,10 @@ class UpdateConfigurationRequest extends FormRequest
     {
         return [
             'configurations.telegram_admin_chat_ids.regex' => 'Chat ID Telegram berupa angka, pisahkan dengan koma. Contoh: 123456789, -100987654321.',
+            'configurations.telegram_network_chat_ids.regex' => 'Chat ID Telegram berupa angka, pisahkan dengan koma. Contoh: -100987654321.',
             'configurations.notify_due_reminder_days.regex' => 'Isi angka hari dipisah koma, contoh: 3,1. Kosongkan untuk menonaktifkan.',
             'configurations.notify_overdue_days.regex' => 'Isi angka hari dipisah koma, contoh: 1,7. Kosongkan untuk menonaktifkan.',
+            'configurations.customer_code_prefix.regex' => 'Prefix hanya boleh huruf, angka, dan tanda - / . _',
         ];
     }
 
@@ -72,6 +84,7 @@ class UpdateConfigurationRequest extends FormRequest
             'configurations.auto_generate_day' => 'tanggal generate otomatis',
             'configurations.service_prefix' => 'prefix layanan',
             'configurations.telegram_admin_chat_ids' => 'chat ID Telegram admin',
+            'configurations.telegram_network_chat_ids' => 'chat ID Telegram jaringan',
             'configurations.notify_due_reminder_days' => 'hari pengingat sebelum jatuh tempo',
             'configurations.notify_overdue_days' => 'hari pengingat setelah jatuh tempo',
             'configurations.template_invoice_issued' => 'template tagihan baru',
@@ -79,6 +92,33 @@ class UpdateConfigurationRequest extends FormRequest
             'configurations.template_overdue_reminder' => 'template lewat jatuh tempo',
             'configurations.template_payment_received' => 'template bukti pembayaran',
             'configurations.timezone' => 'zona waktu',
+            'configurations.customer_code_prefix' => 'prefix kode pelanggan',
+            'configurations.customer_code_format' => 'pola kode pelanggan',
+            'configurations.customer_code_digits' => 'jumlah digit nomor urut',
+            'configurations.customer_code_start' => 'nomor urut awal',
+            'configurations.customer_code_reset' => 'pengulangan nomor urut',
         ];
+    }
+
+    /** Kombinasi pengaturan kode pelanggan harus menghasilkan kode yang sah. */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $input = (array) $this->input('configurations', []);
+            $keys = array_keys(CustomerCodeGenerator::DEFAULTS);
+            if (array_intersect($keys, array_keys($input)) === [] || $validator->errors()->hasAny(array_map(fn ($k) => "configurations.{$k}", $keys))) {
+                return;
+            }
+            $values = [];
+            foreach ($keys as $key) {
+                // Isian kosong (prefix) tetap dihitung sebagai kosong, bukan nilai tersimpan.
+                $values[$key] = array_key_exists($key, $input)
+                    ? $input[$key]
+                    : app(ConfigurationService::class)->get($key, CustomerCodeGenerator::DEFAULTS[$key]);
+            }
+            if ($problem = CustomerCodeGenerator::problem($values)) {
+                $validator->errors()->add('configurations.customer_code_format', $problem);
+            }
+        });
     }
 }

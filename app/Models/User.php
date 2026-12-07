@@ -19,6 +19,9 @@ class User extends Authenticatable
      *
      * @var list<string>
      */
+    /** Status akun dari Gudang. Hanya "aktif" yang boleh login dan menerima notifikasi. */
+    public const STATUS_ACTIVE = 'aktif';
+
     protected $fillable = [
         'master_user_id',
 
@@ -59,6 +62,17 @@ class User extends Authenticatable
      * Superadmin billing: role billing "superadmin", atau role Gudang
      * (kolom `role`, disinkronkan dari Gudang) "superadmin".
      */
+    public function isActive(): bool
+    {
+        return strtolower(trim((string) $this->status)) === self::STATUS_ACTIVE;
+    }
+
+    /** User berstatus "aktif" (pembanding tidak peka huruf besar-kecil). */
+    public function scopeActive(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->whereRaw('LOWER(TRIM(status)) = ?', [self::STATUS_ACTIVE]);
+    }
+
     public function isSuperAdmin(): bool
     {
         return strtolower((string) $this->role) === \App\Support\Permissions::SUPERADMIN

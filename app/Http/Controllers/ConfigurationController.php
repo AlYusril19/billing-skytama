@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateConfigurationRequest;
 use App\Services\Configuration\ConfigurationService;
+use App\Services\Customer\CustomerCodeGenerator;
 use App\Services\Notification\NotificationSettings;
 
 class ConfigurationController extends Controller
@@ -21,6 +22,11 @@ class ConfigurationController extends Controller
             'companyConfigurations' => $this->configurationService->getByGroup('company'),
             'billingConfigurations' => $this->configurationService->getByGroup('billing'),
             'serviceConfigurations' => $this->configurationService->getByGroup('service'),
+            'customerConfigurations' => $this->configurationService->getByGroup('customer')
+                ->sortBy(fn ($c) => array_search($c->key, array_keys(CustomerCodeGenerator::DEFAULTS)))
+                ->values(),
+            'customerCodePreview' => app(CustomerCodeGenerator::class)->preview(),
+            'customerCodeLast' => app(CustomerCodeGenerator::class)->lastNumbers(),
             'generalConfigurations' => $this->configurationService->getByGroup('general'),
             'notificationConfigurations' => $this->configurationService->getByGroup('notification')
                 ->sortBy(fn ($c) => array_search($c->key, array_column(NotificationSettings::defaults(), 'key')))

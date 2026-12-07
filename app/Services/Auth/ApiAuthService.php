@@ -39,6 +39,7 @@ class ApiAuthService
      * Login web (session). Perilaku sama seperti sebelumnya.
      *
      * @throws GudangUnavailableException
+     * @throws AccountInactiveException
      */
     public function attempt(string $email, string $password): bool
     {
@@ -64,6 +65,7 @@ class ApiAuthService
      * @return array{user: User, token: string}|null null = kredensial ditolak
      *
      * @throws GudangUnavailableException
+     * @throws AccountInactiveException kredensial benar tetapi akun nonaktif
      */
     public function authenticate(string $email, string $password): ?array
     {
@@ -80,6 +82,13 @@ class ApiAuthService
         $data = $response->json('data');
 
         $user = $this->syncUser($data['user']);
+
+        // Akun nonaktif tidak boleh login: token yang baru diterbitkan Gudang langsung dicabut.
+        if (! $user->isActive()) {
+            $this->revokeToken((string) ($data['token'] ?? ''));
+
+            throw new AccountInactiveException;
+        }
 
         return [
             'user' => $user,
@@ -131,7 +140,10 @@ class ApiAuthService
             return null;
         }
 
-        return User::where('master_user_id', $masterUserId)->first();
+        $user = User::where('master_user_id', $masterUserId)->first();
+
+        // Status lokal ikut dicek: akun yang dinonaktifkan tidak menunggu cache token habis.
+        return $user?->isActive() ? $user : null;
     }
 
     /**

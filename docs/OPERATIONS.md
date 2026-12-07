@@ -398,7 +398,7 @@ kecuali `NETWORK_REQUIRE_MAPPING=true`.
 ### 5. Worker antrian & jadwal
 
 Tindakan jaringan dijalankan oleh antrian `network` (`QUEUE_CONNECTION=database`).
-Jadwal (butuh `schedule:run` setiap menit): `network:health` tiap 5 menit, `network:sync` tiap
+Jadwal (butuh `schedule:run` setiap menit): `network:health` tiap 2 menit (juga monitoring client), `network:sync` tiap
 15 menit (hanya baca), `network:process-actions` tiap menit (retry/pemulihan), pangkas log sync > 90 hari.
 
 **Production (Debian)** — jalankan worker sebagai service systemd lalu set `NETWORK_SCHEDULER_WORKER=false`:
@@ -440,12 +440,18 @@ ROUTEROS_VERIFY_TLS=false          # true bila sertifikat router valid
 NETWORK_QUEUE=network
 NETWORK_SCHEDULER_WORKER=true      # false bila worker systemd sudah berjalan
 NETWORK_MAX_ATTEMPTS=3             # percobaan bila router tidak dapat dihubungi
-NETWORK_OFFLINE_ALERT_MINUTES=10   # Telegram ke admin bila router mati selama ini
+NETWORK_OFFLINE_ALERT_MINUTES=10   # notifikasi web + Telegram bila router mati selama ini
+NETWORK_CLIENT_DOWN_GRACE_MINUTES=5 # PPPoE terputus selama ini baru dihitung down
+NETWORK_OUTAGE_MIN_CLIENTS=3       # dugaan gangguan massal per desa/router: minimal N client down
+NETWORK_OUTAGE_MIN_PERCENT=30      # ... dan minimal sekian persen client terpantau
 NETWORK_REQUIRE_MAPPING=false      # true = layanan belum dipetakan tidak bisa disuspend
 ```
 
-Router mati ≥ 10 menit dan tindakan yang gagal dikirim ke admin lewat Telegram (bila notifikasi
-Telegram aktif, lihat bagian Notifikasi).
+Router mati ≥ 10 menit (dan saat pulih) serta dugaan gangguan massal per desa / router dikirim ke
+Pusat Notifikasi web dan Telegram. Penerima Telegram: **Konfigurasi → Notifikasi → Chat ID Telegram
+jaringan** (grup NOC/teknisi); bila kosong memakai chat ID admin. Client yang down sendiri tidak
+dikirim per orang, cukup tampil di **Jaringan → Monitoring Client** dan API monitoring.
+Tindakan yang gagal tetap dikirim ke chat admin.
 
 ## Portal pelanggan & pembayaran online mandiri (Phase 12)
 

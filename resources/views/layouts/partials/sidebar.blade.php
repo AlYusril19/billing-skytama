@@ -120,6 +120,7 @@
         // Infrastruktur MikroTik / PPPoE.
         ['label' => 'Jaringan', 'icon' => 'bx-network-chart', 'children' => [
           ['label' => 'Dashboard Jaringan', 'badge' => 'routers_offline', 'can' => 'network.view', 'route' => 'network.dashboard', 'active' => 'network.dashboard'],
+          ['label' => 'Monitoring Client', 'badge' => 'clients_down', 'can' => 'network.view|network.monitoring.view', 'route' => 'network.monitoring.index', 'active' => 'network.monitoring.*'],
           ['label' => 'Router MikroTik', 'can' => 'network.view', 'route' => 'network.routers.index', 'active' => 'network.routers.*'],
           ['label' => 'Pemetaan PPPoE', 'can' => 'network.view', 'route' => 'network.mappings.index', 'active' => 'network.mappings.*'],
           ['label' => 'Tindakan Jaringan', 'badge' => 'network_approval,network_failed', 'can' => 'network.view', 'route' => 'network.actions.index', 'active' => 'network.actions.*'],

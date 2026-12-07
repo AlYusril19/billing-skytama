@@ -83,8 +83,6 @@ class NetworkSyncService
             $connection->saveQuietly();
         }
 
-        $this->monitoring->refreshOnline($router, $active);
-
         $mappedNames = $connections->pluck('pppoe_username')->flip();
         $unmatched = [];
         foreach ($secretsByName as $name => $secret) {
@@ -104,6 +102,8 @@ class NetworkSyncService
             'last_checked_at' => now(),
             'active_sessions' => count($active),
         ])->saveQuietly();
+
+        $this->monitoring->refreshOnline($router, $active);
 
         return NetworkSyncLog::create([
             'network_router_id' => $router->id,

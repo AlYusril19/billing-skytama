@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\Audit\AuditLogger;
+use App\Services\Auth\AccountInactiveException;
 use App\Services\Auth\ApiAuthService;
 use App\Services\Auth\GudangUnavailableException;
 use Closure;
@@ -33,8 +34,8 @@ class EnsureGudangSessionValid
             return $next($request);
         }
 
-        if (strtolower((string) $user->status) !== 'aktif') {
-            return $this->forceLogout($request, 'Akun Anda tidak aktif.');
+        if (! $user->isActive()) {
+            return $this->forceLogout($request, AccountInactiveException::MESSAGE);
         }
 
         $token = (string) $request->session()->get('api_token', '');

@@ -202,14 +202,30 @@ class BillingNotifier
     /** Peringatan admin: router MikroTik tidak dapat dihubungi (Phase 11). */
     public function routerOffline(NetworkRouter $router): void
     {
-        $this->toAdmins(
-            'admin_network',
+        $this->networkTelegram(
             "🔴 Router {$router->name} tidak dapat dihubungi\n"
             .'Terakhir terlihat: '.($router->last_seen_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i') ?? '-')."\n"
             .(string) $router->last_error,
-            "router_offline:{$router->id}:".now()->format('YmdHi'),
-            []
+            "router_offline:{$router->id}:".now()->format('YmdHi')
         );
+    }
+
+    /**
+     * Telegram ke grup jaringan/NOC (telegram_network_chat_ids, kosong = chat admin):
+     * router down/pulih & dugaan gangguan massal.
+     */
+    public function networkTelegram(string $message, string $dedupeKey): void
+    {
+        foreach ($this->settings->telegramNetworkChatIds() as $chatId) {
+            $this->notifications->queue(
+                NotificationLog::CHANNEL_TELEGRAM,
+                'admin_network',
+                $chatId,
+                $message,
+                ['recipient_name' => 'Jaringan'],
+                "{$dedupeKey}:{$chatId}"
+            );
+        }
     }
 
     /** Peringatan admin: tindakan suspend / restore gagal (Phase 11). */

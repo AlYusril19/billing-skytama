@@ -333,7 +333,7 @@ Semua jadwal ada di `routes/console.php`. Server wajib menjalankan `php artisan 
 | `notifications:dispatch` | tiap menit, 07:00–21:00 | `DispatchNotifications` |
 | `payments:sync-online` | 30 menit | `SyncOnlinePayments` |
 | `payments:reconcile-online` | 03:15 | `ReconcileOnlinePayments` |
-| `network:health` / `network:sync` | 5 / 15 menit | `NetworkHealth`, `NetworkSync` |
+| `network:health` / `network:sync` | 2 / 15 menit | `NetworkHealth`, `NetworkSync` |
 | `network:process-actions` | tiap menit | `ProcessNetworkActions` |
 | `queue:work --queue=network` | tiap menit, kalau `services.routeros.scheduler_worker` aktif | – |
 | `model:prune` (NetworkSyncLog) | 02:30 | – |

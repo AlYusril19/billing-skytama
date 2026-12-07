@@ -27,6 +27,7 @@ $db = DB::getDatabaseName();
 $modules = [
     'Pelanggan & layanan' => [
         'customers' => 'Data pelanggan (soft delete = arsip / blacklist). NIK & NPWP unik; phone boleh kosong & boleh sama.',
+        'code_sequences' => 'Penghitung nomor urut kode (mis. customer_code) per periode reset; dikunci saat dipakai.',
         'customer_files' => 'Berkas lampiran customer.',
         'customer_ratings' => 'Rating pelanggan semu 1–10 (tabel turunan, dihitung harian `customers:rate`): skor, tier prioritas, kandidat undian, rincian komponen JSON, versi rumus. Pelanggan terarsip tidak dinilai.',
         'customer_services' => 'Layanan internet pelanggan (aturan: 1 customer = 1 layanan aktif). Status pending/active/suspended/terminated.',

@@ -21,6 +21,7 @@ class PppoeMappingService
     public function __construct(
         private PppoeService $pppoe,
         private NetworkSyncService $sync,
+        private ClientMonitoringService $monitor,
         private AuditLogger $audit,
     ) {}
 
@@ -101,12 +102,20 @@ class PppoeMappingService
                 $connection->ppp_online = false;
                 $connection->ppp_address = null;
                 $connection->ppp_uptime = null;
+                $connection->ppp_last_seen_at = null;
+                $connection->ppp_down_since = null;
+                $this->monitor->closeDownEvent($connection, 'unmapped');
             }
 
             if ($sessionChecked) {
                 $connection->ppp_online = $session !== null;
                 $connection->ppp_address = $session['address'] ?? null;
                 $connection->ppp_uptime = $session['uptime'] ?? null;
+                if ($session !== null) {
+                    $connection->ppp_last_seen_at = now();
+                    $connection->ppp_down_since = null;
+                    $this->monitor->closeDownEvent($connection, 'up');
+                }
             }
 
             $this->sync->applySecret($connection, $router, $secret);
@@ -135,6 +144,7 @@ class PppoeMappingService
 
         $old = ['network_router_id' => $connection->network_router_id, 'pppoe_username' => $connection->pppoe_username];
 
+        $this->monitor->closeDownEvent($connection, 'unmapped');
         $connection->forceFill([
             'network_router_id' => null,
             'secret_ref' => null,
@@ -145,6 +155,8 @@ class PppoeMappingService
             'ppp_online' => false,
             'ppp_address' => null,
             'ppp_uptime' => null,
+            'ppp_last_seen_at' => null,
+            'ppp_down_since' => null,
             'mapped_at' => null,
             'mapped_by' => null,
         ])->save();

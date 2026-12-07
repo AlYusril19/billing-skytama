@@ -40,7 +40,7 @@ class ChatService
     public function canChatWith(User $me, User $other): bool
     {
         return $me->id !== $other->id
-            && strtolower((string) $other->status) === 'aktif'
+            && $other->isActive()
             && $other->hasBillingAccess();
     }
 
@@ -51,7 +51,7 @@ class ChatService
 
         $q = trim($q);
 
-        return User::query()->with('roles:id,name')->where('status', 'aktif')->whereKeyNot($me->id)
+        return User::query()->with('roles:id,name')->active()->whereKeyNot($me->id)
             ->when($q !== '', fn ($w) => $w->where('name', 'like', '%'.$q.'%'))
             ->orderBy('name')->limit($limit * 3)->get()
             ->filter(fn (User $u) => $u->hasBillingAccess())->take($limit)->values();
@@ -337,6 +337,6 @@ class ChatService
     /** Chat hanya untuk user aktif yang punya akses Billing (akun nonaktif tidak bisa membaca lagi). */
     public function canUse(User $user): bool
     {
-        return strtolower((string) $user->status) === 'aktif' && $user->hasBillingAccess();
+        return $user->isActive() && $user->hasBillingAccess();
     }
 }

@@ -18,6 +18,14 @@
             @endforeach
         </select>
     </div>
+    <div class="col-md-2">
+        <label for="filter-status" class="form-label">Status</label>
+        <select id="filter-status" name="status" class="form-select">
+            <option value="aktif">Aktif</option>
+            <option value="nonaktif" @selected(request('status') === 'nonaktif')>Nonaktif</option>
+            <option value="semua" @selected(request('status') === 'semua')>Semua</option>
+        </select>
+    </div>
 </x-filter>
 
 <x-table>

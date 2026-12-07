@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\CustomerImportController;
 use App\Http\Controllers\Api\V1\CustomerRatingController;
 use App\Http\Controllers\Api\V1\FinanceController;
 use App\Http\Controllers\Api\V1\NetworkActionController;
+use App\Http\Controllers\Api\V1\NetworkMonitoringController;
 use App\Http\Controllers\Api\V1\NetworkRouterController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OnlinePaymentController;
@@ -179,6 +180,15 @@ Route::prefix('v1')
 
             // Jaringan MikroTik / PPPoE (Phase 11)
             Route::prefix('network')->name('network.')->group(function () {
+                // Monitoring client & router (hanya baca, untuk web monitoring / bot Telegram).
+                Route::prefix('monitoring')->name('monitoring.')->middleware('perm:network.monitoring.view,network.view')->group(function () {
+                    Route::get('summary', [NetworkMonitoringController::class, 'summary'])->name('summary');
+                    Route::get('routers', [NetworkMonitoringController::class, 'routers'])->name('routers');
+                    Route::get('groups', [NetworkMonitoringController::class, 'groups'])->name('groups');
+                    Route::get('clients', [NetworkMonitoringController::class, 'clients'])->name('clients');
+                    Route::get('events', [NetworkMonitoringController::class, 'events'])->name('events');
+                });
+
                 Route::get('dashboard', [NetworkRouterController::class, 'dashboard'])
                     ->middleware('perm:network.view')->name('dashboard');
                 Route::get('routers', [NetworkRouterController::class, 'index'])

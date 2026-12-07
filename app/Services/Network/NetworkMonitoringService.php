@@ -2,11 +2,11 @@
 
 namespace App\Services\Network;
 
+use App\Models\NetworkMonitorEvent;
 use App\Models\NetworkRouter;
 use App\Models\NetworkSyncLog;
 use App\Models\ServiceConnection;
 use App\Services\Network\RouterOs\RouterOsException;
-use App\Services\Notification\BillingNotifier;
 
 /**
  * Health check router: identity, versi, CPU/memori/uptime, jumlah sesi aktif.
@@ -19,7 +19,8 @@ class NetworkMonitoringService
 {
     public function __construct(
         private PppoeService $pppoe,
-        private BillingNotifier $notifier,
+        private ClientMonitoringService $clients,
+        private NetworkAlertService $alerts,
     ) {}
 
     /** @return array{ok: bool, error?: string, identity?: string|null, version?: string|null, active?: int, profiles?: list<string>} */
@@ -27,6 +28,7 @@ class NetworkMonitoringService
     {
         $startedAt = now();
         $previous = $router->last_status;
+        $wasAlerted = $router->offline_alerted_at !== null;
         $client = $this->pppoe->client();
 
         try {
@@ -57,6 +59,7 @@ class NetworkMonitoringService
             ])->saveQuietly();
 
             $this->refreshOnline($router, $active);
+            $this->closeRouterEvent($router, $wasAlerted);
 
             if ($previous !== NetworkRouter::STATUS_ONLINE) {
                 $this->log($router, 'succeeded', $startedAt, $userId, count($active));
@@ -97,6 +100,7 @@ class NetworkMonitoringService
     {
         // Cocok persis dulu; bila tidak ada, cocok longgar (huruf besar-kecil,
         // spasi tepi, atau nama berformat interface "<pppoe-NAMA>").
+        $now = now();
         $byName = [];
         $byKey = [];
         foreach ($active as $session) {
@@ -109,23 +113,41 @@ class NetworkMonitoringService
         ServiceConnection::query()
             ->where('network_router_id', $router->id)
             ->whereNotNull('pppoe_username')
-            ->get(['id', 'pppoe_username', 'ppp_online', 'ppp_address', 'ppp_uptime'])
-            ->each(function (ServiceConnection $connection) use ($byName, $byKey) {
+            ->with([
+                'customerService:id,customer_id,service_number,status',
+                'customerService.customer' => fn ($q) => $q->withTrashed()->select('id', 'name', 'alias', 'village', 'deleted_at'),
+            ])
+            ->get()
+            ->each(function (ServiceConnection $connection) use ($router, $byName, $byKey, $now) {
+                $connection->setRelation('router', $router);
                 $session = $byName[$connection->pppoe_username]
                     ?? $byKey[PppoeService::nameKey($connection->pppoe_username)]
                     ?? null;
-                $values = [
-                    'ppp_online' => $session !== null,
-                    'ppp_address' => $session['address'] ?? null,
-                    'ppp_uptime' => $session['uptime'] ?? null,
-                ];
 
-                $connection->forceFill($values);
-
-                if ($connection->isDirty()) {
-                    $connection->saveQuietly();
-                }
+                $this->clients->observe($connection, $session, $now);
             });
+
+        $this->clients->detectAreaOutages();
+    }
+
+    /** Router merespons lagi: tutup riwayat down & kabari bila sebelumnya sudah diumumkan down. */
+    private function closeRouterEvent(NetworkRouter $router, bool $wasAlerted): void
+    {
+        $event = NetworkMonitorEvent::query()->open()
+            ->where('kind', NetworkMonitorEvent::KIND_ROUTER)
+            ->where('network_router_id', $router->id)
+            ->latest('id')
+            ->first();
+
+        if (! $event) {
+            return;
+        }
+
+        $event->close('up');
+
+        if ($wasAlerted) {
+            $this->alerts->routerRecovered($router, $event);
+        }
     }
 
     /** Beri tahu admin sekali saat router tidak terlihat melewati batas menit. */
@@ -143,7 +165,18 @@ class NetworkMonitoringService
         }
 
         $router->forceFill(['offline_alerted_at' => now()])->saveQuietly();
-        $this->notifier->routerOffline($router);
+
+        $event = NetworkMonitorEvent::create([
+            'kind' => NetworkMonitorEvent::KIND_ROUTER,
+            'network_router_id' => $router->id,
+            'group_type' => 'router',
+            'group_key' => (string) $router->id,
+            'label' => $router->name,
+            'started_at' => $since ?? now(),
+            'details' => array_filter(['host' => $router->host, 'error' => $router->last_error]),
+        ]);
+
+        $this->alerts->routerDown($router, $event);
     }
 
     private function log(NetworkRouter $router, string $status, $startedAt, ?int $userId, ?int $active, ?string $error = null): void

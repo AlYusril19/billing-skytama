@@ -7,6 +7,7 @@ use App\Http\Middleware\LogoutIdleSession;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\ApiAuthService;
+use App\Services\Auth\AccountInactiveException;
 use App\Services\Auth\GudangUnavailableException;
 use App\Services\Auth\LoginRateLimiter;
 use Illuminate\Http\JsonResponse;
@@ -49,6 +50,10 @@ class AuthenticatedSessionController extends Controller
             return back()->withInput($request->only('email'))->withErrors([
                 'email' => 'Server Gudang tidak dapat dihubungi. Coba lagi beberapa saat lagi.',
             ]);
+        } catch (AccountInactiveException $e) {
+            $this->audit->record('auth.failed', 'auth', meta: ['email' => $email, 'channel' => 'web', 'reason' => 'inactive']);
+
+            return back()->withInput($request->only('email'))->withErrors(['email' => $e->getMessage()]);
         }
 
         if (! $authenticated) {

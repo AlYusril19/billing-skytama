@@ -1,13 +1,15 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-04 10:30.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-06 15:56.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
-Total **72 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+Total **74 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+
+> ⚠️ Tabel tanpa deskripsi di generator (tambahkan ke `$modules`): network_monitor_events
 
 ## Daftar isi
 
-- **Pelanggan & layanan**: [customers](#customers), [customer_files](#customer_files), [customer_ratings](#customer_ratings), [customer_services](#customer_services), [service_catalogs](#service_catalogs), [service_packages](#service_packages), [service_package_changes](#service_package_changes), [service_connections](#service_connections)
+- **Pelanggan & layanan**: [customers](#customers), [code_sequences](#code_sequences), [customer_files](#customer_files), [customer_ratings](#customer_ratings), [customer_services](#customer_services), [service_catalogs](#service_catalogs), [service_packages](#service_packages), [service_package_changes](#service_package_changes), [service_connections](#service_connections)
 - **Penagihan**: [billing_periods](#billing_periods), [billings](#billings), [collection_targets](#collection_targets), [compensation_applications](#compensation_applications), [customer_compensations](#customer_compensations), [receipt_prints](#receipt_prints), [receipt_reprint_requests](#receipt_reprint_requests), [cashier_receipts](#cashier_receipts), [opening_balance_batches](#opening_balance_batches)
 - **Pembayaran & saldo**: [payments](#payments), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
 - **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states), [collection_duty_sessions](#collection_duty_sessions), [collection_locations](#collection_locations)
@@ -56,6 +58,21 @@ Model: `App\Models\Customer` · Soft delete (`deleted_at`)
 **Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
 
 **Index:** `customers_alias_index` (alias); `customers_created_by_foreign` (created_by); UNIQUE `customers_customer_code_unique` (customer_code); UNIQUE `customers_nik_unique` (nik); UNIQUE `customers_npwp_unique` (npwp); `customers_updated_by_foreign` (updated_by)
+
+### code_sequences
+
+Penghitung nomor urut kode (mis. customer_code) per periode reset; dikunci saat dipakai.
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `name` | varchar(50) |  |  | MUL |
+| `scope` | varchar(20) |  | `` |  |
+| `last_value` | bigint(20) unsigned |  | `0` |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Index:** UNIQUE `code_sequences_name_scope_unique` (name,scope)
 
 ### customer_files
 
@@ -266,11 +283,14 @@ Model: `App\Models\ServiceConnection`
 | `ppp_online` | tinyint(1) |  | `0` |  |
 | `ppp_address` | varchar(50) | ya |  |  |
 | `ppp_uptime` | varchar(50) | ya |  |  |
+| `ppp_last_seen_at` | timestamp | ya |  |  |
+| `ppp_down_since` | timestamp | ya |  |  |
+| `ppp_down_event_id` | bigint(20) unsigned | ya |  | MUL |
 | `last_synced_at` | timestamp | ya |  |  |
 
-**Foreign key:** `customer_service_id` → `customer_services.id` (on delete cascade); `mapped_by` → `users.id` (on delete set null); `network_router_id` → `network_routers.id` (on delete set null)
+**Foreign key:** `customer_service_id` → `customer_services.id` (on delete cascade); `mapped_by` → `users.id` (on delete set null); `network_router_id` → `network_routers.id` (on delete set null); `ppp_down_event_id` → `network_monitor_events.id` (on delete set null)
 
-**Index:** `service_connections_customer_service_id_foreign` (customer_service_id); UNIQUE `service_connections_customer_service_id_unique` (customer_service_id); `service_connections_mapped_by_foreign` (mapped_by); UNIQUE `service_connections_network_router_id_pppoe_username_unique` (network_router_id,pppoe_username)
+**Index:** `service_connections_customer_service_id_foreign` (customer_service_id); UNIQUE `service_connections_customer_service_id_unique` (customer_service_id); `service_connections_mapped_by_foreign` (mapped_by); UNIQUE `service_connections_network_router_id_pppoe_username_unique` (network_router_id,pppoe_username); `service_connections_ppp_down_event_id_foreign` (ppp_down_event_id)
 
 ## Penagihan
 
@@ -1847,3 +1867,7 @@ Riwayat migration.
 | `id` | int(10) unsigned |  |  | PRI auto_increment |
 | `migration` | varchar(255) |  |  |  |
 | `batch` | int(11) |  |  |  |
+
+## Tabel lain
+
+- `network_monitor_events`
