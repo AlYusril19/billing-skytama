@@ -193,7 +193,18 @@
             @foreach($promos as $row)
                 @php($promo = $row['promo'])
                 <article class="promo-card">
-                    <div class="promo-media">@if($promo->image_url)<img src="{{ $promo->image_url }}" alt="{{ $promo->title }}" loading="lazy">@endif</div>
+                    @if($promo->image_url)
+                        <button type="button" class="promo-media promo-media-fit" data-full="{{ $promo->image_url }}" data-caption="{{ $promo->title }}" aria-label="Perbesar gambar {{ $promo->title }}">
+                            <img class="promo-media-bg" src="{{ $promo->image_url }}" alt="" aria-hidden="true" loading="lazy">
+                            <img class="promo-media-img" src="{{ $promo->image_url }}" alt="{{ $promo->title }}" loading="lazy">
+                            <span class="cover-zoom" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="16" height="16"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35M11 8v6M8 11h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                                Perbesar
+                            </span>
+                        </button>
+                    @else
+                        <div class="promo-media"></div>
+                    @endif
                     <div class="promo-body">
                         <span class="promo-period">{{ $promo->ends_at ? 'Berlaku s/d '.$promo->ends_at->translatedFormat('d F Y') : 'Berlaku sekarang' }}</span>
                         <h3 class="section-title" style="font-size:1.6rem">{{ $promo->title }}</h3>
@@ -313,7 +324,6 @@
             <div class="section-foot"><a href="{{ route('landing.site.gallery') }}" class="btn btn-ghost">Lihat galeri</a></div>
         </div>
     </section>
-    @include('landing::site.partials.lightbox')
 @endif
 
 {{-- KONTAK & DAFTAR --}}

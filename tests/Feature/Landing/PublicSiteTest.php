@@ -142,6 +142,33 @@ class PublicSiteTest extends LandingTestCase
             ->assertSee('<p>Teks lama dengan &lt;tag&gt; palsu</p>', false)->assertSee('<p>Paragraf kedua</p>', false);
     }
 
+    public function test_login_button_follows_current_host_not_app_url(): void
+    {
+        config(['app.url' => 'http://localhost']);
+        Post::create(['title' => 'Info', 'slug' => 'info', 'category' => 'berita', 'body' => 'Isi', 'status' => 'published', 'published_at' => now()->subHour()]);
+
+        foreach (['/site', '/site/layanan', '/site/berita/info'] as $page) {
+            $this->get('http://172.15.8.22:8081'.$page)->assertOk()
+                ->assertSee('href="http://172.15.8.22:8081/portal/login"', false)
+                ->assertDontSee('http://localhost/portal/login', false);
+        }
+
+        config(['landing.portal_url' => 'https://portal.example.test/masuk']);
+        $this->get('/site/layanan')->assertSee('href="https://portal.example.test/masuk"', false);
+    }
+
+    public function test_post_cover_can_be_enlarged_and_related_posts_are_compact(): void
+    {
+        Post::create(['title' => 'Utama', 'slug' => 'utama', 'category' => 'berita', 'body' => 'Isi', 'image' => 'landing/posts/a.png', 'status' => 'published', 'published_at' => now()->subHour()]);
+        Post::create(['title' => 'Berita Lain', 'slug' => 'lain', 'category' => 'acara', 'body' => 'Isi', 'status' => 'published', 'published_at' => now()->subHours(2)]);
+
+        $this->get('/site/berita/utama')->assertOk()
+            ->assertSee('class="cover" data-full="'.asset('storage/landing/posts/a.png').'"', false)
+            ->assertSee('class="related-list"', false)
+            ->assertSee('Berita Lain')
+            ->assertSee('Semua berita');
+    }
+
     public function test_public_apis_expose_only_public_fields(): void
     {
         $this->package(20, 150000);

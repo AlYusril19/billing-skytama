@@ -10,7 +10,7 @@
     <div class="container">
         <div class="detail">
             <div class="prose">
-                @if($promo->image_url)<div class="cover"><img src="{{ $promo->image_url }}" alt="{{ $promo->title }}" width="1280" height="720"></div>@endif
+                @if($promo->image_url)@include('landing::site.partials.cover', ['src' => $promo->image_url, 'alt' => $promo->title])@endif
                 <div class="rich">{{ \Landing\Support\RichText::render($promo->description) }}</div>
             </div>
             <aside class="detail-aside">

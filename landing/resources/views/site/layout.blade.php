@@ -145,6 +145,8 @@
     </a>
 @endif
 
+@include('landing::site.partials.lightbox')
+
 <script src="{{ $asset('site.js') }}" defer></script>
 @stack('scripts')
 </body>

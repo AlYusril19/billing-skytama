@@ -626,3 +626,44 @@ body { text-rendering: optimizeLegibility; }
 [data-preview-frame] .preview-bar { display: none; }
 @media (max-width: 640px) { .preview-actions { display: none; } }
 .preview-device-close { position: fixed; top: 16px; right: 16px; border: 0; background: #fff; color: var(--navy); font: inherit; font-weight: 700; padding: 10px 16px; border-radius: 999px; cursor: pointer; box-shadow: var(--shadow); }
+
+/* v0.1.11 — sampul detail lebih kecil & bisa diperbesar, daftar "Berita lainnya" ringkas, gambar layanan bisa dibuka */
+.cover { display: grid; place-items: center; position: relative; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; margin-bottom: 28px; cursor: zoom-in; background: radial-gradient(400px 200px at 50% 0%, rgba(22,82,240,.06), transparent 70%), var(--soft); font: inherit; }
+.cover img { width: auto !important; max-width: 100%; max-height: min(60vh, 440px); object-fit: contain; transition: transform .5s var(--ease-out, ease); }
+.cover:hover img { transform: scale(1.015); }
+.cover-zoom { position: absolute; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(8,16,40,.72); color: #fff; font-size: .8rem; font-weight: 700; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.lightbox img { max-width: 100%; max-height: 86vh; object-fit: contain; }
+.lightbox { max-height: 96vh; }
+
+.aside-title { font-size: 1.05rem; margin-bottom: 14px; }
+.related-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.related-item { display: flex; gap: 14px; align-items: center; padding: 10px; margin: 0 -10px; border-radius: 14px; color: var(--ink); text-decoration: none !important; transition: background-color .2s; }
+.related-item:hover { background: var(--soft); }
+.related-thumb { width: 84px; height: 84px; flex-shrink: 0; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(135deg, var(--navy), var(--blue)); color: #fff; font-weight: 800; font-size: 1.3rem; }
+.related-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.related-body { display: grid; gap: 4px; min-width: 0; }
+.related-meta { font-size: .74rem; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: .05em; }
+.related-title { font-weight: 700; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.related-item:hover .related-title { color: var(--blue); }
+.related-all { display: inline-block; margin-top: 12px; font-weight: 700; }
+
+.card-media { display: block; }
+a.card-media img { transition: transform .5s var(--ease-out, ease); }
+a.card-media:hover img { transform: scale(1.04); }
+.card-foot-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.card-link { font-weight: 700; font-size: .92rem; }
+@media (max-width: 640px) {
+  .cover { border-radius: 16px; }
+  .cover img { max-height: 340px; }
+  .related-thumb { width: 72px; height: 72px; }
+}
+
+/* v0.1.11 — Gambar promo beranda: tinggi tetap, poster utuh di atas latar blur, klik untuk perbesar. */
+.promo-card { align-items: stretch; }
+.promo-media-fit { --promo-h: clamp(240px, 26vw, 340px); position: relative; display: grid; place-items: center; width: 100%; height: var(--promo-h); min-height: 0; padding: 14px; border: 0; overflow: hidden; cursor: zoom-in; font: inherit; background: #0f1d3d; }
+.promo-media-fit .promo-media-bg { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(22px) saturate(1.2); opacity: .75; transform: scale(1.05); }
+.promo-media-fit .promo-media-img { position: relative; width: auto; height: auto; max-width: 100%; max-height: calc(var(--promo-h) - 28px); object-fit: contain; border-radius: 12px; box-shadow: 0 14px 34px rgba(8,16,40,.35); transition: transform .5s var(--ease-out, ease); }
+.promo-media-fit:hover .promo-media-img { transform: scale(1.02); }
+.promo-card .promo-body { display: flex; flex-direction: column; justify-content: center; }
+.promo-card .promo-period { align-self: flex-start; }
+@media (max-width: 800px) { .promo-media-fit { --promo-h: 260px; } }

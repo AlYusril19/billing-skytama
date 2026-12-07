@@ -24,5 +24,4 @@
         @endif
     </div>
 </section>
-@include('landing::site.partials.lightbox')
 @endsection

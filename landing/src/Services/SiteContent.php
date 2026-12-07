@@ -83,7 +83,9 @@ class SiteContent
 
     public function portalUrl(): string
     {
-        return config('landing.portal_url') ?: rtrim((string) config('app.url'), '/').'/portal/login';
+        // Default: host yang sedang dibuka (domain landing & Billing melayani route portal yang sama),
+        // bukan APP_URL yang bisa berbeda dari alamat yang dipakai pengunjung (IP LAN, port dev).
+        return config('landing.portal_url') ?: route('portal.login');
     }
 
     /** @return Collection<int, Banner> */

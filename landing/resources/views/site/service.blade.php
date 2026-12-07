@@ -8,7 +8,7 @@
 <section class="section">
     <div class="container detail">
         <div class="prose">
-            @if($service->image_url)<div class="cover"><img src="{{ $service->image_url }}" alt="{{ $service->name }}" width="1280" height="800"></div>@endif
+            @if($service->image_url)@include('landing::site.partials.cover', ['src' => $service->image_url, 'alt' => $service->name])@endif
             <div class="rich">{{ \Landing\Support\RichText::render($service->description) }}</div>
         </div>
         <aside class="detail-aside">

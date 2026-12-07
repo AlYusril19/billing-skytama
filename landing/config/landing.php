@@ -12,7 +12,7 @@ return [
 
     /*
     | URL login portal pelanggan Billing (tombol "Login Pelanggan").
-    | Kosong = APP_URL + /portal/login.
+    | Kosong = /portal/login di host yang sedang dibuka.
     */
     'portal_url' => env('LANDING_PORTAL_URL'),
 

@@ -72,6 +72,9 @@ Tetap Blade + CSS/JS polos tanpa build step. Lapisan "Refresh tampilan" di akhir
 - **Slider banner** (revisi): ruang bawah hero memperhitungkan strip keunggulan yang menumpuk (`--quick-overlap`), sehingga tombol/titik slider tidak lagi tertutup. Kontrol berupa kapsul kaca; gambar aktif memakai efek zoom pelan, teks muncul bertahap. Di HP teks diletakkan di bawah, dekat kontrol.
 - **Profil** (revisi): foto berupa kolase 1–3 foto galeri (atau banner pertama), dan alamat perusahaan menjadi kartu terpisah di bawah foto, tidak lagi menutupi foto.
 - **Galeri**: tata letak masonry (kolom seimbang, tanpa baris bolong) dengan keterangan saat disorot; testimoni dengan inisial nama.
+- **Gambar sampul** halaman berita, layanan, dan promo: tinggi maks. `min(60vh, 440px)`, gambar utuh (`object-fit: contain`), diklik atau tombol **Perbesar** membuka lightbox ukuran penuh (partial `site/partials/cover.blade.php`; lightbox kini ada di layout untuk semua halaman). Gambar kartu layanan menaut ke halaman detail.
+- **Promo di beranda**: tinggi gambar tetap (240–340 px, 260 px di HP); poster ditampilkan utuh di atas latar blur dari gambar yang sama, dan bisa diklik untuk diperbesar.
+- **Berita lainnya** di halaman berita: daftar ringkas, thumbnail kecil di samping kategori/tanggal/judul, plus tautan "Semua berita".
 - **URL gambar landing** dibentuk dari host yang sedang dibuka (`asset('storage/...')`), bukan `APP_URL`, sehingga benar di domain Billing maupun `LANDING_DOMAIN` (sama seperti logo di v0.1.8).
 
 ## 3. Sumber data
@@ -209,7 +212,7 @@ Aturannya ada di `ImageStore`:
 - **Dev** (tanpa `LANDING_DOMAIN`): situs ada di `http://<host-billing>/site`.
 - Route publik didaftarkan di `LandingServiceProvider::boot()`, sebelum `routes/web.php`, supaya `/` di domain landing tidak tertangkap redirect `/` → `/dashboard`.
 - Karena satu aplikasi, route Billing juga bisa diakses dari domain landing, misalnya `skytama.com/login`. Jika ingin dibatasi, atur di web server (lihat bagian 11).
-- `LANDING_PORTAL_URL` (opsional) adalah URL tombol "Login Pelanggan". Default: `APP_URL/portal/login`.
+- `LANDING_PORTAL_URL` (opsional) adalah URL tombol "Login Pelanggan". Default: `/portal/login` di host yang sedang dibuka (bukan `APP_URL`, supaya benar juga saat situs dibuka lewat IP LAN atau port lain).
 - **Cache konten** 10 menit (`config/landing.php`) dan dihapus otomatis setiap admin menyimpan. Periode banner, promo, dan berita dihitung setiap request, jadi jadwal tetap tepat.
 
 ## 9. API
@@ -237,7 +240,7 @@ Detail per route ada di [ROUTES.md](ROUTES.md) bagian Landing page.
 
 ## 10. Test
 
-Lokasi: `tests/Feature/Landing/` (49 test). Cakupannya:
+Lokasi: `tests/Feature/Landing/` (50 test). Cakupannya:
 
 - Halaman publik.
 - Harga dari Billing.
