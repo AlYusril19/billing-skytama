@@ -1153,7 +1153,7 @@ Objek rating:
 
 API publik (tanpa login) dan API pengelolaan konten website (`/api/v1/landing/...`, permission `landing.*`) dijelaskan di [LANDING.md](LANDING.md) bagian 9. Ringkasnya:
 
-- `GET /api/v1/public/company`, `GET /api/v1/public/packages`: data publik Billing (profil perusahaan, paket aktif).
+- `GET /api/v1/public/company`, `GET /api/v1/public/packages`: data publik Billing (profil perusahaan, paket aktif). `logo` berupa URL lengkap (logo unggahan → `{host}/storage/...`) atau `null`.
 - `GET /api/v1/landing/public/home`: semua isi halaman utama website dalam satu request.
 - `POST /api/v1/landing/public/registrations`: form daftar pasang baru. Data tidak disimpan; respons memberi `channel` (`gateway` / `whatsapp_link`) dan `whatsapp_url`.
 

@@ -59,7 +59,7 @@ tests/Feature/Landing/                 # test Phase 13
 
 | Data | Sumber | Catatan |
 |---|---|---|
-| Nama, alamat, telepon, email, logo perusahaan | Billing: Sistem → Konfigurasi (group `company`) | Dibaca lewat `PublicCatalogService` dengan cache 60 detik |
+| Nama, alamat, telepon, email, logo perusahaan | Billing: Sistem → Konfigurasi (group `company`) | Dibaca lewat `PublicCatalogService` dengan cache 60 detik. Logo (navbar, favicon, gambar share) selalu berupa URL lengkap: file unggahan → `/storage/...` di domain yang sedang dibuka |
 | Paket: nama, kecepatan, harga, biaya pasang, status aktif | Billing: Master Data → Paket Layanan | Tidak pernah disalin. Perubahan harga tampil di website paling lambat 60 detik. |
 | WhatsApp Gateway | Billing: `notification_whatsapp_enabled` + `WHATSAPP_DRIVER` (Fonnte) | Dipakai lewat `NotificationService::driver()` |
 | Banner, layanan tambahan, berita, galeri, promo, info pemasaran paket, pengaturan landing | Tabel `landing_*` | Dikelola di Konfigurasi Landing Page |

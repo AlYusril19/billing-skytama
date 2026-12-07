@@ -33,7 +33,7 @@ class PublicCatalogService
     /** @return array{name: ?string, short_name: ?string, address: ?string, phone: ?string, email: ?string, logo: ?string} */
     public function company(): array
     {
-        return Cache::remember('public-catalog:company', self::CACHE_SECONDS, function () {
+        $company = Cache::remember('public-catalog:company', self::CACHE_SECONDS, function () {
             $company = [];
             foreach (self::COMPANY_KEYS as $field => $key) {
                 $value = trim((string) $this->config->get($key, ''));
@@ -42,6 +42,32 @@ class PublicCatalogService
 
             return $company;
         });
+
+        // Dibentuk di luar cache supaya host URL mengikuti domain yang sedang dibuka (billing / landing).
+        $company['logo'] = self::logoUrl($company['logo'] ?? null);
+
+        return $company;
+    }
+
+    /**
+     * Logo yang diunggah lewat Konfigurasi tersimpan sebagai path disk public
+     * (mis. "configurations/abc.png") → URL /storage/...; URL absolut dipakai apa adanya.
+     */
+    public static function logoUrl(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        if (preg_match('#^(https?:)?//#i', $value) || str_starts_with($value, 'data:')) {
+            return $value;
+        }
+
+        $path = ltrim($value, '/');
+
+        return asset(str_starts_with($path, 'storage/') ? $path : 'storage/'.$path);
     }
 
     /**
