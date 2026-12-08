@@ -4,6 +4,7 @@ namespace App\Services\CustomerService;
 
 use App\Models\Customer;
 use App\Models\CustomerService;
+use App\Models\ServicePackage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ class CustomerServiceService
         return CustomerService::query()
             ->with(['customer', 'package.catalog'])
             ->whereHas('customer') // customer arsip tidak ditampilkan
+            ->when(! $customer, fn ($q) => $q->mitra(false)) // daftar semua layanan: mitra reseller punya menu sendiri
             ->when($customer, fn ($q) => $q->where('customer_id', $customer->id))
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['service_package_id'] ?? null, fn ($q, $id) => $q->where('service_package_id', $id))
@@ -44,6 +46,7 @@ class CustomerServiceService
     public function customerOptions(): Collection
     {
         return Customer::query()
+            ->regular()
             ->whereDoesntHave('services')
             ->orderBy('name')
             ->get(['id', 'customer_code', 'name', 'alias', 'village', 'phone', 'status']);
@@ -73,7 +76,7 @@ class CustomerServiceService
             Customer::query()->whereKey($data['customer_id'] ?? 0)->lockForUpdate()->first();
 
             try {
-                $service = CustomerService::create($this->normalize($data));
+                $service = CustomerService::create($this->normalize($this->pricing($data)));
             } catch (\DomainException $e) {
                 throw ValidationException::withMessages(['customer_id' => $e->getMessage()]);
             }
@@ -120,6 +123,12 @@ class CustomerServiceService
         return DB::transaction(function () use ($service, $data, $policy, $payment) {
             $wasPending = $service->status === CustomerService::STATUS_PENDING;
 
+            // Harga & bandwidth layanan berjalan (termasuk rincian dedicated) hanya berubah lewat Ubah Paket.
+            // Cashback mitra boleh diubah kapan saja (tidak memengaruhi tagihan).
+            $data = $wasPending
+                ? $this->pricing($data)
+                : $this->cashback(array_diff_key($data, array_flip(['base_price', 'price_components', 'bandwidth_down', 'bandwidth_up'])), $service->isMitra());
+
             $service->update($this->normalize($data));
 
             // Layanan pending yang diaktifkan diperlakukan seperti layanan baru.
@@ -129,6 +138,62 @@ class CustomerServiceService
 
             return $service->fresh();
         });
+    }
+
+    /**
+     * Paket dedicated: harga bulanan = harga pokok kesepakatan + komponen (admin, BHP USO, …).
+     * Paket biasa: rincian dikosongkan, harga bulanan dari input.
+     */
+    private function pricing(array $data): array
+    {
+        if (! array_key_exists('service_package_id', $data)) {
+            return $data;
+        }
+
+        $package = ServicePackage::with('catalog')->find($data['service_package_id']);
+
+        if ($package?->isMitra()) {
+            throw ValidationException::withMessages(['service_package_id' => 'Mitra reseller didaftarkan lewat menu Mitra Reseller.']);
+        }
+
+        if ($package?->catalog?->isDedicated()) {
+            $breakdown = app(DedicatedPricing::class)->fromInput($data['base_price'] ?? null, $data['price_components'] ?? null);
+            $data['base_price'] = $breakdown['base_price'];
+            $data['price_components'] = array_map(fn ($c) => array_diff_key($c, ['amount' => 0]), $breakdown['components']);
+            $data['monthly_price'] = $breakdown['total'];
+
+            return $this->cashback($data, $package->catalog->isMitra());
+        }
+
+        if (! isset($data['monthly_price']) || $data['monthly_price'] === '') {
+            throw ValidationException::withMessages(['monthly_price' => 'Harga bulanan wajib diisi.']);
+        }
+
+        $data['base_price'] = null;
+        $data['price_components'] = null;
+        $data['bandwidth_down'] = null;
+        $data['bandwidth_up'] = null;
+
+        return $this->cashback($data, false);
+    }
+
+    /** Cashback hanya untuk pelanggan mitra; kosong = tanpa cashback. */
+    private function cashback(array $data, bool $mitra): array
+    {
+        if (! $mitra) {
+            $data['cashback_amount'] = null;
+            $data['cashback_payout_day'] = null;
+
+            return $data;
+        }
+
+        foreach (['cashback_amount', 'cashback_payout_day'] as $key) {
+            if (array_key_exists($key, $data) && $data[$key] === '') {
+                $data[$key] = null;
+            }
+        }
+
+        return $data;
     }
 
     /** Biaya instalasi opsional di form, tapi kolomnya NOT NULL: kosong = 0. */

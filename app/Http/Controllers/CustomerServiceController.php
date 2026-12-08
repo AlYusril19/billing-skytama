@@ -120,6 +120,10 @@ class CustomerServiceController extends Controller
 
     public function edit(Customer $customer, CustomerService $service)
     {
+        if ($redirect = $this->redirectIfMitra($service)) {
+            return $redirect;
+        }
+
         return view('customer-services.edit', [
             'customer' => $customer,
             'service' => $service,
@@ -133,6 +137,10 @@ class CustomerServiceController extends Controller
 
     public function changePackage(Customer $customer, CustomerService $service, PackageChangeService $changes)
     {
+        if ($redirect = $this->redirectIfMitra($service)) {
+            return $redirect;
+        }
+
         return view('customer-services.change-package', [
             'customer' => $customer,
             'service' => $service->load('package'),
@@ -196,11 +204,23 @@ class CustomerServiceController extends Controller
 
     public function update(UpdateCustomerServiceRequest $request, Customer $customer, CustomerService $service)
     {
+        if ($redirect = $this->redirectIfMitra($service)) {
+            return $redirect;
+        }
+
         $this->customerServiceService->update($service, $request->validated());
 
         return redirect()
             ->route('customers.show', $customer)
             ->with('success', 'Layanan berhasil diperbarui.');
+    }
+
+    /** Layanan mitra reseller dikelola di menu Mitra Reseller. */
+    private function redirectIfMitra(CustomerService $service)
+    {
+        return $service->isMitra()
+            ? redirect()->route('mitras.show', $service)->with('info', 'Layanan mitra reseller dikelola di menu Mitra Reseller.')
+            : null;
     }
 
     public function destroy(Customer $customer, CustomerService $service)

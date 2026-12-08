@@ -158,6 +158,7 @@ class BillingService
     {
         return CustomerService::query()
             ->where('status', CustomerService::STATUS_ACTIVE)
+            ->mitra(false) // mitra reseller ditagih manual per bulan (menu Mitra Reseller)
             ->whereHas('customer')
             ->where(fn ($q) => $q
                 ->whereNull('billing_start_date')
@@ -249,6 +250,7 @@ class BillingService
                 : ($snapshot['prorated'] ? ($type ?? Billing::TYPE_PRORATE) : Billing::TYPE_REGULAR),
             'snapshot' => $snapshot,
             'package_name' => $pricing['package_name'],
+            'price_breakdown' => $pricing['breakdown'] ?? null,
             'due_date' => $type === Billing::TYPE_FINAL ? today()->toDateString() : null,
         ];
     }
@@ -291,6 +293,7 @@ class BillingService
             'monthly_price' => $snapshot['price'],
             'subscription_amount' => $snapshot['amount'],
             'prorate_snapshot' => $snapshot,
+            'price_breakdown' => $plan['price_breakdown'] ?? null,
             'installation_fee' => 0,
             'discount' => 0,
             'tax' => 0,
@@ -313,6 +316,10 @@ class BillingService
      */
     public function billService(BillingPeriod $period, CustomerService $service, ?int $userId = null, ?string $from = null, ?string $type = null, ?string $until = null): ?Billing
     {
+        if ($service->isMitra()) {
+            return null; // tagihan mitra dibuat lewat billMitra()
+        }
+
         $userId ??= Auth::id();
 
         $billingId = DB::transaction(function () use ($period, $service, $userId, $from, $type, $until) {
@@ -364,6 +371,145 @@ class BillingService
         return Billing::find($billingId);
     }
 
+    /**
+     * Tagihan bulanan mitra reseller: nominal dari rincian yang dihitung MitraService
+     * (harga pokok penjualan bulan itu + biaya admin + BHP USO), satu tagihan per periode.
+     * Tagihan periode itu yang pernah dibatalkan dipakai lagi (nomor invoice tetap).
+     *
+     * @param  array{base_price: float, components: list<array<string, mixed>>, total: float}  $breakdown
+     *
+     * @throws \DomainException periode ditutup / sudah ada tagihan aktif di periode ini
+     */
+    public function billMitra(BillingPeriod $period, CustomerService $service, array $breakdown, ?Carbon $dueDate = null, ?string $note = null, ?int $userId = null): Billing
+    {
+        $userId ??= Auth::id();
+
+        $billingId = DB::transaction(function () use ($period, $service, $breakdown, $dueDate, $note, $userId) {
+            $locked = BillingPeriod::query()->whereKey($period->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === 'closed') {
+                throw new \DomainException("Periode {$locked->code} sudah ditutup; tagihan mitra tidak dapat dibuat.");
+            }
+
+            $existing = Billing::withTrashed()
+                ->where('billing_period_id', $locked->id)
+                ->where('customer_service_id', $service->id)
+                ->first();
+
+            if ($existing && ($existing->trashed() || $existing->status !== Billing::STATUS_CANCELLED)) {
+                throw new \DomainException("Mitra sudah punya tagihan {$existing->invoice_number} di periode {$locked->code}. Ubah nominal tagihan itu (selama belum dibayar).");
+            }
+
+            $service->loadMissing(['customer', 'package']);
+            $due = $dueDate ?? $this->dueDateFor($locked, $service);
+            if ($due->lt(today())) {
+                $due = today();
+            }
+
+            $snapshot = $this->mitraSnapshot($locked, $breakdown, $note);
+
+            if ($existing) {
+                $existing->update($this->mitraAmounts($snapshot, $breakdown, $existing) + [
+                    'status' => Billing::STATUS_UNPAID,
+                    'due_date' => $due->toDateString(),
+                    'updated_by' => $userId,
+                ]);
+
+                return $existing->id;
+            }
+
+            return $this->createBilling(
+                $locked,
+                $service,
+                $this->formatInvoiceNumber($this->invoicePrefix(), $locked, $this->lastInvoiceSequence($locked) + 1),
+                $due,
+                $userId,
+                ['type' => Billing::TYPE_REGULAR, 'snapshot' => $snapshot, 'package_name' => $service->package->name, 'price_breakdown' => $breakdown]
+            );
+        });
+
+        $billing = Billing::findOrFail($billingId);
+        $this->audit->record('mitra.invoiced', 'billing', $billing, null, [
+            'base_price' => $breakdown['base_price'],
+            'total' => $breakdown['total'],
+            'cashback' => $breakdown['cashback']['amount'] ?? null,
+        ], $billing->invoice_number, ['service_id' => $service->id, 'components' => $breakdown['components']]);
+
+        $this->settleNewBillings([$billingId], $userId);
+        rescue(fn () => $this->notifier->invoicesIssued([$billingId]));
+
+        return $billing->fresh();
+    }
+
+    /**
+     * Ubah nominal tagihan mitra yang belum dibayar sama sekali (salah input penjualan).
+     *
+     * @param  array{base_price: float, components: list<array<string, mixed>>, total: float}  $breakdown
+     *
+     * @throws \DomainException tagihan sudah (sebagian) dibayar / bukan tagihan terbuka
+     */
+    public function reviseMitra(Billing $billing, array $breakdown, ?Carbon $dueDate = null, ?string $note = null, ?int $userId = null): Billing
+    {
+        $userId ??= Auth::id();
+
+        DB::transaction(function () use ($billing, $breakdown, $dueDate, $note, $userId) {
+            $locked = Billing::query()->whereKey($billing->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== Billing::STATUS_UNPAID || $locked->paidAmount() > 0) {
+                throw new \DomainException("Tagihan {$locked->invoice_number} sudah dibayar / tidak terbuka; nominal tidak bisa diubah.");
+            }
+
+            $before = [
+                'base_price' => $locked->price_breakdown['base_price'] ?? null,
+                'total' => (float) $locked->total_amount,
+                'cashback' => $locked->price_breakdown['cashback']['amount'] ?? null,
+            ];
+            $locked->update($this->mitraAmounts($this->mitraSnapshot($locked->billingPeriod, $breakdown, $note), $breakdown, $locked) + array_filter([
+                'due_date' => $dueDate?->toDateString(),
+                'updated_by' => $userId,
+            ]));
+
+            $this->audit->record('mitra.invoice_revised', 'billing', $locked, $before, [
+                'base_price' => $breakdown['base_price'],
+                'total' => $breakdown['total'],
+                'cashback' => $breakdown['cashback']['amount'] ?? null,
+            ], $locked->invoice_number);
+        });
+
+        return $billing->fresh();
+    }
+
+    /** Snapshot satu bulan penuh (bulan periode) untuk tagihan mitra. */
+    private function mitraSnapshot(BillingPeriod $period, array $breakdown, ?string $note): array
+    {
+        $start = Carbon::create($period->year, $period->month, 1)->startOfDay();
+        $cycle = ['start' => $start, 'end' => $start->copy()->endOfMonth()->startOfDay(), 'days' => $start->daysInMonth];
+
+        return app(BillingCycleService::class)->snapshot(
+            (float) $breakdown['total'],
+            $cycle,
+            [[$cycle['start']->toDateString(), $cycle['end']->toDateString()]],
+            'Tagihan mitra reseller '.$start->translatedFormat('F Y').($note ? ' — '.$note : '')
+        );
+    }
+
+    /** Kolom nominal tagihan mitra dari snapshot & rincian (biaya lain di tagihan tetap). */
+    private function mitraAmounts(array $snapshot, array $breakdown, Billing $billing): array
+    {
+        return [
+            'billing_type' => Billing::TYPE_REGULAR,
+            'period_start' => $snapshot['cycle_start'],
+            'period_end' => $snapshot['cycle_end'],
+            'period_days' => $snapshot['period_days'],
+            'billed_days' => $snapshot['billed_days'],
+            'monthly_price' => $snapshot['price'],
+            'subscription_amount' => $snapshot['amount'],
+            'prorate_snapshot' => $snapshot,
+            'price_breakdown' => $breakdown,
+            'total_amount' => round($snapshot['amount'] + (float) $billing->installation_fee - (float) $billing->discount + (float) $billing->tax, 2),
+        ];
+    }
+
     /** Terapkan kompensasi tertunda lalu saldo deposit ke tagihan yang baru dibuat. */
     private function settleNewBillings(array $billingIds, ?int $userId): void
     {
@@ -407,12 +553,19 @@ class BillingService
         ?string $toleranceNote = null
     ): array {
         $services = CustomerService::query()
-            ->with('connection.router')
+            ->with(['connection.router', 'package.catalog'])
             ->whereIn('id', $serviceIds)
             ->where('status', CustomerService::STATUS_ACTIVE)
             ->get();
 
         $result = ['processed' => 0, 'direct' => 0, 'network' => 0, 'skipped' => []];
+
+        // Dedicated dikecualikan dari Review Suspend (keputusan pengguna 2026-12-08):
+        // suspend / putus hanya manual lewat form layanan.
+        [$dedicated, $services] = $services->partition(fn (CustomerService $s) => $s->isDedicated());
+        foreach ($dedicated as $service) {
+            $result['skipped'][] = "{$service->service_number}: layanan dedicated tidak diproses lewat Review Suspend.";
+        }
 
         if ($action === 'tolerance') {
             DB::transaction(function () use ($services, $toleranceUntil, $toleranceNote, &$result) {

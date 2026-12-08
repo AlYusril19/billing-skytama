@@ -50,6 +50,9 @@ class Customer extends Model
 
         'status',
 
+        'is_mitra',
+        'mitra_user_id',
+
         'notes',
 
         'created_by',
@@ -59,7 +62,23 @@ class Customer extends Model
     /** Format API tetap 'Y-m-d' seperti sebelum cast ditambahkan. */
     protected $casts = [
         'installation_date' => 'date:Y-m-d',
+        'is_mitra' => 'boolean',
     ];
+
+    /**
+     * Query: hanya pelanggan biasa (bukan mitra reseller). Mitra diisi di menu Mitra Reseller
+     * dan tidak tampil di menu Pelanggan, pilihan layanan, rating, atau penugasan kolektif.
+     */
+    public function scopeRegular($query)
+    {
+        return $query->where('customers.is_mitra', false);
+    }
+
+    /** Akun Gudang (role "mitra") yang ditautkan ke mitra reseller ini. */
+    public function mitraUser()
+    {
+        return $this->belongsTo(User::class, 'mitra_user_id');
+    }
 
     public function files()
     {

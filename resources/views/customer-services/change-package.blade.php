@@ -18,10 +18,14 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div>
                     <span class="fw-semibold h5 mb-0">{{ $service->package?->name ?? '-' }}</span>
-                    <span class="text-muted d-block">{{ $rupiah($service->monthly_price) }}/bulan · tagih tgl {{ $service->billing_day ?: '-' }}</span>
+                    <span class="text-muted d-block">{{ $rupiah($service->monthly_price) }}/bulan · tagih tgl {{ $service->billing_day ?: '-' }}
+                        @if($service->bandwidthLabel()) · {{ $service->bandwidthLabel() }} @endif</span>
                 </div>
                 <x-status-badge type="service" :status="$service->status" />
             </div>
+            @if($service->isDedicated())
+                <div class="mt-3">@include('customer-services._price-breakdown', ['breakdown' => $service->priceBreakdown()])</div>
+            @endif
         </x-card>
 
         @if($scheduled)
@@ -54,6 +58,7 @@
                         <option value="">-- Pilih Paket --</option>
                         @foreach($packages as $package)
                             <option value="{{ $package->id }}" data-price="{{ (float) $package->monthly_price }}"
+                                    data-type="{{ $package->catalog?->service_type ?? 'broadband' }}"
                                     @selected((string) old('service_package_id') === (string) $package->id)>
                                 {{ $package->name }} — {{ $package->download_speed }}/{{ $package->upload_speed }} Mbps — {{ $rupiah($package->monthly_price) }}
                                 @if($package->id === $service->service_package_id) (paket saat ini) @endif
@@ -61,8 +66,19 @@
                         @endforeach
                     </x-form.select>
 
+                    @php($targetDedicated = (bool) $packages->firstWhere('id', (int) old('service_package_id'))?->catalog?->isDedicated())
+                    @include('customer-services._dedicated-pricing', [
+                        'id' => 'dedicated-pricing',
+                        'hidden' => ! $targetDedicated,
+                        'pricing' => $service->base_price !== null ? [
+                            'base_price' => '', 'components' => $service->price_components,
+                            'bandwidth_down' => '', 'bandwidth_up' => '',
+                        ] : null,
+                        'showCashback' => false,
+                    ])
+
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-6" id="regular-price">
                             <x-form.input type="number" name="monthly_price" label="Harga Bulanan Baru (Rp)" min="0" step="1000"
                                           :value="old('monthly_price')" help="Kosong = harga paket. Isi bila harga khusus." />
                         </div>
@@ -100,6 +116,7 @@
                 @endif
                 <li><strong>Downgrade</strong> berlaku mulai siklus berikutnya. Siklus berjalan tetap harga lama (sudah dibayar di muka, tanpa refund).</li>
                 <li>Profile PPPoE / limit kecepatan di router diubah manual sesuai paket baru.</li>
+                <li><strong>Dedicated / mitra:</strong> isi harga pokok kesepakatan baru dan bandwidth baru; total (pokok + admin + BHP USO) menjadi harga bulanan baru dengan aturan upgrade/downgrade yang sama.</li>
             </ul>
         </x-card>
 
@@ -111,6 +128,7 @@
                         <span class="badge bg-label-{{ ['scheduled' => 'warning', 'applied' => 'success', 'cancelled' => 'secondary'][$change->status] ?? 'secondary' }}">{{ $change->statusLabel() }}</span>
                     </div>
                     <span class="text-muted d-block">
+                        @if($change->from_speed || $change->to_speed){{ $change->from_speed ?? '-' }} → {{ $change->to_speed ?? '-' }} · @endif
                         {{ $rupiah($change->from_price) }} → {{ $rupiah($change->to_price) }} · efektif {{ $change->effective_date->format('d/m/Y') }}
                         · {{ $change->creator?->name ?? 'Sistem' }}
                     </span>
@@ -167,11 +185,25 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     const schedule = () => { clearTimeout(timer); timer = setTimeout(refresh, 300); };
+    const dedicatedBox = document.getElementById('dedicated-pricing');
+    const regularBox = document.getElementById('regular-price');
+    function toggleDedicated() {
+        const option = field('service_package_id').options[field('service_package_id').selectedIndex];
+        const dedicated = ['dedicated', 'mitra'].includes(option?.dataset.type);
+        dedicatedBox.hidden = !dedicated;
+        regularBox.hidden = dedicated;
+        dedicatedBox.querySelectorAll('input, select').forEach(el => el.disabled = !dedicated);
+        regularBox.querySelectorAll('input').forEach(el => el.disabled = dedicated);
+        dedicatedBox.querySelector('.js-cashback')?.querySelectorAll('input').forEach(el => el.disabled = true);
+    }
     field('service_package_id').addEventListener('change', function () {
         const option = this.options[this.selectedIndex];
         field('monthly_price').placeholder = option.dataset.price ? Math.round(option.dataset.price) : '';
+        toggleDedicated();
         schedule();
     });
+    dedicatedBox.addEventListener('change', schedule);
+    toggleDedicated();
     ['monthly_price', 'effective_date'].forEach(name => field(name).addEventListener('change', schedule));
     field('monthly_price').addEventListener('input', schedule);
     schedule();

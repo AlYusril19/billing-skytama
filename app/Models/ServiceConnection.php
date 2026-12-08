@@ -20,6 +20,8 @@ class ServiceConnection extends Model
         'secret_ref', 'original_profile', 'mapped_at', 'mapped_by',
         'secret_exists', 'secret_disabled', 'secret_profile', 'ppp_online', 'ppp_address', 'ppp_uptime',
         'ppp_last_seen_at', 'ppp_down_since', 'ppp_down_event_id', 'last_synced_at',
+        'monitor_method', 'monitor_port', 'ip_online', 'ip_latency_ms', 'ip_loss_percent',
+        'ip_checked_at', 'ip_last_seen_at', 'ip_down_since', 'ip_down_event_id',
     ];
 
     protected function casts(): array
@@ -34,6 +36,13 @@ class ServiceConnection extends Model
             'last_synced_at' => 'datetime',
             'ppp_last_seen_at' => 'datetime',
             'ppp_down_since' => 'datetime',
+            'monitor_port' => 'integer',
+            'ip_online' => 'boolean',
+            'ip_latency_ms' => 'float',
+            'ip_loss_percent' => 'integer',
+            'ip_checked_at' => 'datetime',
+            'ip_last_seen_at' => 'datetime',
+            'ip_down_since' => 'datetime',
         ];
     }
 
@@ -55,6 +64,68 @@ class ServiceConnection extends Model
     public function downEvent(): BelongsTo
     {
         return $this->belongsTo(NetworkMonitorEvent::class, 'ppp_down_event_id');
+    }
+
+    public function ipDownEvent(): BelongsTo
+    {
+        return $this->belongsTo(NetworkMonitorEvent::class, 'ip_down_event_id');
+    }
+
+    /** Monitoring IP sudah diatur (IP + metode). */
+    public function hasIpMonitor(): bool
+    {
+        return filled($this->ip_address) && filled($this->monitor_method);
+    }
+
+    /**
+     * Monitoring IP dedicated berjalan: IP & metode diatur, layanan dedicated aktif, pelanggan
+     * tidak diarsipkan. Butuh relasi customerService.customer (withTrashed) & customerService.package.catalog.
+     */
+    public function isIpMonitored(): bool
+    {
+        $service = $this->customerService;
+
+        return $this->hasIpMonitor()
+            && $service !== null
+            && $service->status === CustomerService::STATUS_ACTIVE
+            && $service->customer !== null
+            && ! $service->customer->trashed()
+            && $service->isDedicated();
+    }
+
+    /**
+     * Status monitoring IP: not_monitored | unknown (belum / lama tidak dicek) | online
+     * | reconnecting (gagal < masa tenggang) | down | never_online.
+     */
+    public function ipMonitorState(): string
+    {
+        if (! $this->isIpMonitored()) {
+            return 'not_monitored';
+        }
+
+        if ($this->ip_checked_at === null || $this->ip_checked_at->lt(now()->subMinutes(self::ipStaleMinutes()))) {
+            return 'unknown';
+        }
+
+        if ($this->ip_online) {
+            return 'online';
+        }
+
+        if ($this->ip_down_since === null) {
+            return $this->ip_last_seen_at === null ? 'never_online' : 'reconnecting';
+        }
+
+        return $this->ip_down_since->lte(now()->subMinutes(self::ipDownGraceMinutes())) ? 'down' : 'reconnecting';
+    }
+
+    public static function ipDownGraceMinutes(): int
+    {
+        return max(1, (int) config('services.dedicated_monitor.down_grace_minutes', 3));
+    }
+
+    public static function ipStaleMinutes(): int
+    {
+        return max(2, (int) config('services.dedicated_monitor.stale_minutes', 10));
     }
 
     public function isMapped(): bool

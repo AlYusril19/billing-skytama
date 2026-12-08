@@ -60,6 +60,10 @@ class CustomerController extends Controller
      */
     public function show(Customer $customer)
     {
+        if ($redirect = $this->redirectIfMitra($customer)) {
+            return $redirect;
+        }
+
         return view('customers.show', $this->customerService->detail($customer));
     }
 
@@ -68,6 +72,10 @@ class CustomerController extends Controller
      */
     public function edit(Customer $customer)
     {
+        if ($redirect = $this->redirectIfMitra($customer)) {
+            return $redirect;
+        }
+
         return view('customers.edit', compact('customer'));
     }
 
@@ -86,6 +94,20 @@ class CustomerController extends Controller
         return redirect()
             ->route('customers.index')
             ->with('success', 'Customer berhasil diperbarui.');
+    }
+
+    /** Data mitra reseller dikelola di menu Mitra Reseller, bukan menu Pelanggan. */
+    private function redirectIfMitra(Customer $customer)
+    {
+        if (! $customer->is_mitra) {
+            return null;
+        }
+
+        $service = $customer->services()->first();
+
+        return $service
+            ? redirect()->route('mitras.show', $service)->with('info', 'Mitra reseller dikelola di menu Mitra Reseller.')
+            : redirect()->route('mitras.index');
     }
 
     /**

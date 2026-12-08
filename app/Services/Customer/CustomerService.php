@@ -30,6 +30,7 @@ class CustomerService
     public function getActive()
     {
         return Customer::where('status', true)
+            ->regular()
             ->orderBy('name')
             ->get();
     }
@@ -113,7 +114,7 @@ class CustomerService
 
     public function paginate()
     {
-        return Customer::latest()->paginate(config('app.pagination'));
+        return Customer::regular()->latest()->paginate(config('app.pagination'));
     }
 
     /**
@@ -133,6 +134,7 @@ class CustomerService
                 ! empty($filters['include_archived']),
                 fn ($query) => $query->withTrashed()
             )
+            ->regular() // mitra reseller punya menu sendiri
             ->search($filters['search'] ?? null)
             ->status($filters['status'] ?? null)
             ->with('services.package')
@@ -193,6 +195,7 @@ class CustomerService
     public function paginateArchived(?string $search = null)
     {
         return Customer::onlyTrashed()
+            ->regular()
             ->search($search)
             ->withCount([
                 'billings as unpaid_billings_count' => function ($query) {

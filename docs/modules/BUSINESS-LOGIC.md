@@ -42,6 +42,39 @@ Pembayaran awal opsional melunasi semua tagihan yang dibuat. Rinciannya disimpan
 - Harga sama: langsung berlaku.
 - Prorata nonaktif: upgrade juga dijadwalkan.
 - Profile PPPoE di router **tidak** diubah otomatis.
+- Dedicated (bukan mitra; mitra diubah di menu Mitra Reseller): harga baru = harga pokok kesepakatan baru + komponen (bawaan komponen layanan saat ini); bandwidth baru ikut tersimpan. Arah (upgrade/downgrade) dan prorata sama seperti di atas. Riwayat menyimpan `from_speed`/`to_speed` dan rincian sebelum/sesudah.
+
+### Layanan dedicated & mitra (`DedicatedPricing`, keputusan 2026-12-08)
+
+- Jenis dari katalog paket (`service_catalogs.service_type`): `broadband` (PPPoE, harga paket), `dedicated`, `mitra` (katalog sistem mitra reseller, lihat di bawah). Dedicated memakai **harga kesepakatan per pelanggan** (harga tetap tiap bulan); harga paket hanya acuan.
+- Rumus: `total = pokok + Σ komponen`. Komponen `percent` = `round(dasar × persen / 100)` (rupiah penuh), dasar = harga pokok (bawaan), subtotal komponen di atasnya, atau nominal komponen lain; komponen `fixed` = nominal tetap. Bawaan: **Biaya admin** (`dedicated_admin_fee_percent`, awal 0%) dan **BHP USO** (`dedicated_bhp_uso_percent`, awal 1,75%), keduanya dari harga pokok; bisa diubah per pelanggan. **Tanpa PPN** (`billings.tax` tetap 0).
+  Contoh: pokok 5.000.000, admin 10% = 500.000, BHP USO 1,75% = 87.500 → total 5.587.500/bulan.
+- `customer_services.monthly_price` menyimpan total, sehingga generate, tagihan awal, prorata, suspend/restore, deposit, dan ubah paket berjalan sama seperti layanan biasa. `billings.price_breakdown` menyimpan rincian harga bulanan saat tagihan dibuat (tampil di detail tagihan & invoice).
+- Harga & bandwidth layanan yang sudah berjalan hanya berubah lewat Ubah Paket. Katalog yang paketnya sudah dipakai tidak bisa diganti jenisnya.
+- Tidak memakai PPPoE (pemetaan PPPoE ditolak) dan **dikecualikan dari Review Suspend**: suspend/putus manual lewat form layanan (status Billing saja).
+
+### Mitra reseller (`MitraService`, revisi 2026-12-08)
+
+- Satu paket sistem **Mitra Reseller** (katalog `service_type = mitra`, kode `MITRA`) dipakai semua mitra; tidak tampil di katalog, paket, daftar layanan, form layanan biasa, Ubah Paket, atau landing. Mitra dikelola di menu **Mitra Reseller** (`mitras.*`).
+- Data mitra (nama, PIC, HP, email, alamat) diisi langsung dan disimpan di `customers` dengan `is_mitra = true` (kode `MTR00001`), tersembunyi dari menu Pelanggan, form layanan, API `/customers`, rating, dan penugasan kolektif. Pelanggan milik mitra tidak dicatat di sini (project terpisah).
+- Akun Gudang ber-role `mitra` ditautkan lewat `customers.mitra_user_id` (satu akun satu mitra) dan tidak pernah mendapat role Billing. Akun itu hanya membuka Halaman Mitra (`/akun-mitra`) dan `GET /api/v1/mitra/me` untuk data mitranya sendiri.
+- Per mitra disimpan: bandwidth (`bandwidth_down/up`), harga internet per Mbps (`price_per_mbps`, bawaan Konfigurasi `mitra_price_per_mbps`), tarif (`price_components`, bawaan biaya admin % & BHP USO % dari Konfigurasi), tanggal cair cashback. `monthly_price` = 0, `base_price` kosong.
+- **Riwayat bandwidth** (`mitra_bandwidth_changes`): baris pertama di tanggal mulai; setiap ubah bandwidth / harga per Mbps disimpan di tanggal berlaku (`effective_date`, bawaan hari ini; tanggal sama ditimpa).
+- **Invoice bulanan manual:** admin mengisi bulan + harga pokok (penjualan mitra) → `DedicatedPricing::compute(pokok, tarif mitra)` → `BillingService::billMitra()` membuat satu invoice di periode bulan itu (periode dibuat bila belum ada; periode tertutup ditolak), `period_start/end` = bulan kalender penuh, `price_breakdown` = rincian, jatuh tempo = input atau aturan biasa (tidak sebelum hari ini). Satu invoice per mitra per periode; invoice yang dibatalkan dipakai ulang. Nominal bisa diubah (`reviseMitra`) selama belum ada pembayaran.
+  Contoh: pokok 5.000.000, admin 10% = 500.000, BHP USO 1,75% = 87.500 → invoice 5.587.500.
+- Dikecualikan dari generate bulanan, tagihan awal (FirstBilling), prorata suspend / restore / tagihan akhir, `billService()`, dan Review Suspend. Ubah tarif hanya berlaku untuk invoice berikutnya.
+
+### Revenue share mitra (`RevenueShareService`)
+
+- **Cashback dihitung per invoice** (`MitraCashback`, disimpan di `price_breakdown.cashback`):
+  - biaya internet = Σ segmen riwayat bandwidth yang berlaku di bulan itu: `harga/Mbps × Mbps × hari segmen / hari sebulan` (hari sebelum riwayat pertama = 0; tanpa riwayat = bandwidth & harga saat ini sebulan penuh), lalu × faktor SLA `1 − jam gangguan / (hari × 24)`;
+  - jam gangguan diisi admin saat membuat invoice (0–744); form menyarankan jumlah durasi event monitoring IP (`network_monitor_events` kind `client`) yang beririsan dengan bulan itu;
+  - `cashback = max(0, total invoice − biaya internet − Σ komponen invoice)` = harga pokok − biaya internet;
+  - ubah nominal invoice (`reviseMitra`) menghitung ulang cashback (jam gangguan kosong = angka sebelumnya).
+  Contoh: 500 Mbps mulai 16 Des (sebelumnya 300 Mbps), Rp 10.000/Mbps, gangguan 7,44 jam: (300×15 + 500×16) × 10.000 / 31 = 4.032.258,06 × 99% = 3.991.935,48; pokok 5.000.000 → cashback 1.008.064,52.
+- Cashback **tidak** masuk invoice dan tidak mengurangi tagihan. Tanggal cair per mitra (`cashback_payout_day`, 1–28).
+- Saat tagihan mitra berubah menjadi **lunas** (event `Billing::updated`), dibuat satu `revenue_shares` per tagihan bila cashback invoice > 0: nominal = cashback invoice itu, tanggal cair = tanggal `cashback_payout_day` berikutnya sejak lunas (kosong = tanggal lunas). Admin boleh mengubah nominal / tanggal selama `pending`, lalu menandai **dicairkan** (metode, referensi) atau membatalkan.
+- Tagihan kembali tidak lunas → revenue share `pending` dibatalkan otomatis; lunas lagi → aktif kembali (tetap satu dokumen per tagihan). Yang sudah dicairkan tidak disentuh.
 
 ---
 
@@ -189,6 +222,7 @@ Untuk periode M:
 - Layanan tanpa pemetaan: status diubah langsung di Billing. Ini ditolak bila `NETWORK_REQUIRE_MAPPING=true`.
 - Cara isolir diatur per router di kolom `network_routers.isolation_profile`: bila diisi, secret dipindah ke profil itu (router produksi memakai `expired`); bila kosong, secret di-*disable*.
 - Retry: `network:process-actions` jalan setiap menit. Kesehatan dan sinkronisasi router: `network:health` (2 menit, termasuk monitoring client) dan `network:sync` (15 menit).
+- Dedicated / mitra tidak memakai PPPoE: monitoring lewat `DedicatedMonitoringService` + `IpProbe` (`network:ping-dedicated` tiap menit, ping ICMP dari server atau TCP connect ke port). Down setelah gagal ≥ `DEDICATED_DOWN_GRACE_MINUTES` (3) → `network_monitor_events` kind `client`, `details.priority = high`. Tanpa notifikasi per pelanggan; teknisi membaca `priority: high` dari API monitoring.
 
 ---
 

@@ -38,6 +38,17 @@ class ServicePackage extends Model
         return $this->hasMany(CustomerService::class, 'service_package_id', 'id');
     }
 
+    /** Query: tanpa paket sistem mitra reseller (dikelola di menu Mitra Reseller). */
+    public function scopeWithoutMitra($query)
+    {
+        return $query->whereDoesntHave('catalog', fn ($q) => $q->where('service_type', ServiceCatalog::TYPE_MITRA));
+    }
+
+    public function isMitra(): bool
+    {
+        return (bool) $this->catalog?->isMitra();
+    }
+
     public function catalog()
     {
         return $this->belongsTo(

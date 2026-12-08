@@ -97,6 +97,12 @@
           ['label' => 'Saldo Awal (Migrasi)', 'can' => 'billing.opening-balance', 'route' => 'opening-balances.index', 'active' => 'opening-balances.*'],
         ]],
 
+        // Mitra reseller: terpisah dari layanan pelanggan biasa (invoice per mitra tiap bulan + cashback).
+        ['label' => 'Mitra Reseller', 'icon' => 'bx-store-alt', 'children' => [
+          ['label' => 'Daftar Mitra', 'can' => 'mitras.view', 'route' => 'mitras.index', 'active' => 'mitras.*'],
+          ['label' => 'Revenue Share', 'can' => 'revenue-shares.view', 'route' => 'revenue-shares.index', 'active' => 'revenue-shares.*'],
+        ]],
+
         // Penagihan kolektif: tugas petugas lapangan & pengelolaannya.
         ['label' => 'Penagihan Kolektif', 'icon' => 'bx-walk', 'children' => [
           // Hanya untuk petugas kolektif aktif (bukan admin / superadmin yang kebetulan punya semua permission).
@@ -173,6 +179,10 @@
       // Phase 10: tampilkan hanya menu yang boleh diakses; grup tanpa
       // submenu yang terlihat ikut disembunyikan.
       $authUser = auth()->user();
+      // Akun mitra (role Gudang "mitra") hanya melihat halaman mitranya sendiri.
+      if ($authUser?->isMitraAccount()) {
+          $menu = [['label' => 'Halaman Mitra', 'icon' => 'bx-store-alt', 'route' => 'mitra-portal.index', 'active' => 'mitra-portal.*']];
+      }
       $isCollector = $authUser && \App\Models\Collector::where('user_id', $authUser->id)->where('is_active', true)->exists();
       $allowed = fn (array $item) => (! isset($item['can']) || ($authUser && $authUser->canAny(explode('|', $item['can']))))
           && (empty($item['collector']) || $isCollector)

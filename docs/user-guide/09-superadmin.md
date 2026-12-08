@@ -6,7 +6,7 @@ Superadmin memegang kunci: **siapa boleh melakukan apa**, pengaturan aplikasi, d
 
 User baru muncul di Billing setelah **login pertama kali** dengan akun Gudangnya. Lalu:
 
-1. Buka **Hak Akses & Audit → Akses User**.
+1. Buka **Hak Akses & Audit → Akses User**. Akun dengan role Gudang *mitra* berlabel **Mitra** dan **tidak** diberi role Billing (admin, operator, dsb.); daftarkan lewat tombol **Daftarkan sebagai Mitra** (lihat panduan Admin bagian 6c). Filter *Akun mitra* menampilkan semuanya.
 2. Pilih user, lalu centang **peran (role)** yang sesuai.
 
 | Role bawaan | Untuk siapa |

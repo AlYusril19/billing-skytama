@@ -20,6 +20,11 @@
                            :selected="(int) ($catalog->exists ? $catalog->is_active : 1)" :placeholder="null" required
                            help="Katalog nonaktif tidak bisa dipilih saat membuat paket baru." />
         </div>
+        <div class="col-md-6">
+            <x-form.select name="service_type" label="Jenis Layanan" :options="\App\Models\ServiceCatalog::TYPES"
+                           :selected="$catalog->service_type ?: 'broadband'" :placeholder="null" required
+                           help="Dedicated: harga kesepakatan per pelanggan (pokok + biaya admin + BHP USO), tanpa PPPoE, dipantau lewat IP client dengan prioritas tinggi. Mitra reseller punya menu sendiri (Mitra Reseller)." />
+        </div>
         @if($catalog->exists)
             <div class="col-md-6">
                 <x-form.input name="code_display" label="Kode" :value="$catalog->code" disabled

@@ -325,6 +325,7 @@ class BillingStatsService
                 ->where('status', CustomerService::STATUS_ACTIVE)
                 ->where(fn ($q) => $q->whereNull('suspension_tolerance_until')
                     ->orWhere('suspension_tolerance_until', '<=', now()->toDateTimeString()))
+                ->dedicated(false) // dedicated: suspend manual oleh admin, bukan Review Suspend
                 ->whereHas('customer'));
     }
 

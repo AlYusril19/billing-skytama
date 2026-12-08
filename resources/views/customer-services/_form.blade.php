@@ -87,12 +87,18 @@
             </div>
             <p class="form-text mb-0">Upgrade dihitung prorata selisih di tagihan berjalan; downgrade berlaku mulai siklus berikutnya.</p>
         </div>
+        @if($service->isDedicated())
+            <div class="col-12 mb-3">
+                @include('customer-services._price-breakdown', ['breakdown' => $service->priceBreakdown(), 'title' => 'Rincian harga kesepakatan'])
+            </div>
+        @endif
         @else
         <div class="col-12">
             <x-form.select name="service_package_id" label="Paket Layanan" required>
                 <option value="">-- Pilih Paket --</option>
                 @foreach($packages as $package)
                     <option value="{{ $package->id }}"
+                            data-type="{{ $package->catalog?->service_type ?? 'broadband' }}"
                             data-price="{{ $package->monthly_price }}"
                             data-installation="{{ $package->installation_fee }}"
                             @selected((string) old('service_package_id', $service->service_package_id) === (string) $package->id)>
@@ -102,10 +108,26 @@
             </x-form.select>
         </div>
 
-        <div class="col-md-6">
+        @php
+            $selectedPackage = $packages->firstWhere('id', (int) old('service_package_id', $service->service_package_id));
+            $dedicatedSelected = (bool) $selectedPackage?->catalog?->isDedicated();
+        @endphp
+        <div class="col-md-6" id="regular-price" @if($dedicatedSelected) hidden @endif>
             <x-form.input type="number" name="monthly_price" label="Harga Bulanan (Rp)" min="0" step="1000"
                           :value="$service->monthly_price !== null ? (float) $service->monthly_price : ''" required
                           help="Terisi otomatis dari paket; boleh diubah (mis. harga khusus)." />
+        </div>
+        <div class="col-12">
+            @include('customer-services._dedicated-pricing', [
+                'id' => 'dedicated-pricing',
+                'hidden' => ! $dedicatedSelected,
+                'pricing' => $service->base_price !== null ? [
+                    'base_price' => (float) $service->base_price, 'components' => $service->price_components,
+                    'bandwidth_down' => $service->bandwidth_down, 'bandwidth_up' => $service->bandwidth_up,
+                ] : null,
+                'showCashback' => false, // cashback hanya untuk mitra reseller (menu Mitra Reseller)
+                'cashback' => ['amount' => $service->cashback_amount !== null ? (float) $service->cashback_amount : '', 'day' => $service->cashback_payout_day],
+            ])
         </div>
         @endif
         <div class="col-md-6">
@@ -264,13 +286,40 @@ document.addEventListener('DOMContentLoaded', function () {
     const monthlyPrice = document.getElementById('monthly_price');
     const installationFee = document.getElementById('installation_fee');
 
+    // Dedicated / mitra: harga dari harga pokok kesepakatan + komponen (bukan harga paket).
+    const dedicatedBox = document.getElementById('dedicated-pricing');
+    const regularBox = document.getElementById('regular-price');
+    function toggleDedicated() {
+        if (!packageSelect || !dedicatedBox) return;
+        const type = packageSelect.options[packageSelect.selectedIndex]?.dataset.type || 'broadband';
+        const dedicated = type === 'dedicated' || type === 'mitra';
+        dedicatedBox.hidden = !dedicated;
+        if (regularBox) regularBox.hidden = dedicated;
+        dedicatedBox.querySelectorAll('input, select').forEach(el => el.disabled = !dedicated);
+        regularBox?.querySelectorAll('input').forEach(el => el.disabled = dedicated);
+        const cashback = dedicatedBox.querySelector('.js-cashback');
+        if (cashback) {
+            cashback.hidden = true;
+            cashback.querySelectorAll('input').forEach(el => el.disabled = type !== 'mitra');
+        }
+    }
+    // Pratinjau tagihan awal memakai total dedicated.
+    dedicatedBox?.addEventListener('dedicated-total', function (e) {
+        if (monthlyPrice && !dedicatedBox.hidden) {
+            monthlyPrice.value = Math.round(e.detail * 100) / 100;
+            monthlyPrice.dispatchEvent(new Event('change'));
+        }
+    });
+
     if (packageSelect && monthlyPrice && installationFee) {
         packageSelect.addEventListener('change', function () {
             const option = this.options[this.selectedIndex];
             if (option.dataset.price) monthlyPrice.value = Math.round(option.dataset.price);
             installationFee.value = Math.round(option.dataset.installation || 0);
+            toggleDedicated();
         });
     }
+    toggleDedicated();
 
     // Pilih pelanggan: satu kotak Select2 dengan pencarian & tampilan kartu kecil.
     const customerSelect = document.querySelector('select.js-customer-select');

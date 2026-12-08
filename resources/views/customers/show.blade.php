@@ -121,8 +121,19 @@
                     <div>
                         <span class="fw-semibold">{{ $service->package?->name ?? '-' }}</span>
                         <small class="text-muted d-block">
-                            {{ $service->service_number }} · {{ $rupiah($service->monthly_price) }}/bulan · {{ $service->billingTermLabel() }}
-                            @if($service->billing_day) · tagih tgl {{ $service->billing_day }}@endif
+                            @if($service->isMitra())
+                                {{ $service->service_number }} · <span class="badge bg-label-info">Mitra Reseller</span>
+                                @if($service->bandwidthLabel()) {{ $service->bandwidthLabel() }} @endif
+                                · invoice dihitung per bulan dari penjualan mitra
+                                @can('mitras.view') · <a href="{{ route('mitras.show', $service) }}">kelola di menu Mitra</a>@endcan
+                            @else
+                                {{ $service->service_number }} · {{ $rupiah($service->monthly_price) }}/bulan · {{ $service->billingTermLabel() }}
+                                @if($service->billing_day) · tagih tgl {{ $service->billing_day }}@endif
+                                @if($service->isDedicated())
+                                    · <span class="badge bg-label-warning">Dedicated</span>
+                                    @if($service->bandwidthLabel()) {{ $service->bandwidthLabel() }} @endif
+                                @endif
+                            @endif
                         </small>
                         @include('customer-services._status-history', ['service' => $service, 'entries' => $statusHistory[$service->id] ?? []])
                     </div>
@@ -132,6 +143,7 @@
                             <x-status-badge type="network" :status="$service->connection->networkState()"
                                             title="PPPoE {{ $service->connection->pppoe_username }}" />
                         @endif
+                        @unless($service->isMitra())
                         @can('services.change-package')
                         @if($service->status === 'active')
                         <x-button.icon :href="route('customers.services.change-package', [$customer, $service])" icon="bx-transfer-alt" label="Ubah paket {{ $service->service_number }}" variant="primary" />
@@ -140,6 +152,7 @@
                         @can('services.update')
                         <x-button.icon :href="route('customers.services.edit', [$customer, $service])" icon="bx-edit" label="Edit layanan {{ $service->service_number }}" variant="warning" />
                         @endcan
+                        @endunless
                     </div>
                 </div>
             @empty

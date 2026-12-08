@@ -35,7 +35,9 @@
             <tr>
                 <td>
                     <span class="fw-semibold">{{ $catalog->name }}</span>
-                    <small class="text-muted d-block">{{ $catalog->code }}</small>
+                    <small class="text-muted d-block">{{ $catalog->code }}
+                        @if($catalog->isDedicated())<span class="badge bg-label-warning ms-1">Dedicated</span>@endif
+                    </small>
                 </td>
                 <td class="small text-muted" style="max-width: 320px;">
                     {{ $catalog->description ? \Illuminate\Support\Str::limit($catalog->description, 90) : '-' }}

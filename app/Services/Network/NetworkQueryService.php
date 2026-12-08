@@ -86,7 +86,7 @@ class NetworkQueryService
         $mapped = fn ($q) => $q->whereNotNull('network_router_id')->whereNotNull('pppoe_username');
 
         return CustomerService::query()
-            ->with(['customer', 'package', 'connection.router'])
+            ->with(['customer', 'package.catalog', 'connection.router'])
             ->whereHas('customer')
             ->when(
                 $filters['status'] ?? null,
@@ -112,7 +112,8 @@ class NetworkQueryService
                 $q->where(fn ($q) => $q
                     ->where('service_number', 'like', "%{$search}%")
                     ->orWhereHas('customer', fn ($q) => $q->nameLike($search)->orWhere('customer_code', 'like', "%{$search}%"))
-                    ->orWhereHas('connection', fn ($q) => $q->where('pppoe_username', 'like', "%{$search}%")));
+                    ->orWhereHas('connection', fn ($q) => $q->where('pppoe_username', 'like', "%{$search}%")
+                        ->orWhere('ip_address', 'like', "%{$search}%")));
             })
             ->orderBy('id')
             ->paginate($perPage)

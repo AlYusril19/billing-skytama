@@ -24,6 +24,7 @@ class UpdateServiceCatalogRequest extends FormRequest
     {
         return [
             'name' => 'required|string|max:100',
+            'service_type' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(\App\Models\ServiceCatalog::TYPES))],
             'description' => 'nullable|string',
             'is_active' => 'required|boolean',
         ];

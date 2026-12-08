@@ -34,7 +34,7 @@ $modules = [
         'service_catalogs' => 'Katalog / kelompok layanan (induk paket).',
         'service_packages' => 'Paket internet & harga bulanan (sumber harga untuk billing dan landing page).',
         'service_package_changes' => 'Riwayat & jadwal ubah paket (upgrade prorata / downgrade siklus berikutnya).',
-        'service_connections' => 'Pemetaan layanan ke router MikroTik & PPPoE secret.',
+        'service_connections' => 'Pemetaan layanan ke router MikroTik & PPPoE secret; monitoring IP layanan dedicated/mitra (ip_*).',
     ],
     'Penagihan' => [
         'billing_periods' => 'Periode tagihan bulanan (kode BPYYYYMM), status draft/generated/closed.',
@@ -79,6 +79,9 @@ $modules = [
         'network_actions' => 'Tindakan suspend / restore (persetujuan, antrian, verifikasi router).',
         'network_action_logs' => 'Log langkah eksekusi tindakan jaringan.',
         'network_sync_logs' => 'Log sinkronisasi PPPoE secret (dipangkas model:prune).',
+        'network_monitor_events' => 'Riwayat gangguan client (PPPoE / dedicated, priority high di details) / router / area; dipangkas 90 hari setelah selesai.',
+        'revenue_shares' => 'Revenue share / cashback pelanggan mitra per tagihan lunas (terpisah dari invoice), dicairkan admin.',
+        'mitra_bandwidth_changes' => 'Riwayat bandwidth & harga internet per Mbps mitra reseller per tanggal berlaku (dasar hitung cashback prorata upgrade).',
     ],
     'Notifikasi, konfigurasi & audit' => [
         'notification_logs' => 'Antrian & riwayat WhatsApp / Telegram (pending/sending/sent/failed).',
@@ -242,9 +245,9 @@ file_put_contents($root.'/docs/database/SCHEMA.md', implode("\n", $out));
 
 // ── ERD (Mermaid) per kelompok, dari foreign key aktual ──
 $erdGroups = [
-    'Inti: pelanggan, layanan, tagihan, pembayaran' => ['customers', 'customer_services', 'service_packages', 'service_catalogs', 'service_package_changes', 'billing_periods', 'billings', 'payments', 'online_payments', 'customer_deposits', 'deposit_allocations', 'deposit_refunds', 'service_refunds', 'customer_compensations', 'compensation_applications', 'collection_targets', 'opening_balance_batches', 'cashier_receipts', 'receipt_prints', 'receipt_reprint_requests'],
+    'Inti: pelanggan, layanan, tagihan, pembayaran' => ['customers', 'customer_services', 'service_packages', 'service_catalogs', 'service_package_changes', 'billing_periods', 'billings', 'payments', 'online_payments', 'customer_deposits', 'deposit_allocations', 'deposit_refunds', 'service_refunds', 'customer_compensations', 'compensation_applications', 'collection_targets', 'opening_balance_batches', 'cashier_receipts', 'receipt_prints', 'receipt_reprint_requests', 'revenue_shares', 'mitra_bandwidth_changes'],
     'Penagihan kolektif' => ['users', 'collection_collectors', 'collection_teams', 'collection_village_pics', 'collection_assignments', 'collection_assignment_billings', 'collection_visits', 'collection_receipts', 'collection_collector_targets', 'collection_sync_items', 'collection_sync_states', 'collection_duty_sessions', 'collection_locations', 'billings', 'customers', 'payments', 'billing_periods'],
-    'Jaringan MikroTik' => ['customer_services', 'service_connections', 'network_routers', 'network_actions', 'network_action_logs', 'network_sync_logs'],
+    'Jaringan MikroTik' => ['customer_services', 'service_connections', 'network_routers', 'network_actions', 'network_action_logs', 'network_sync_logs', 'network_monitor_events'],
     'Portal pelanggan' => ['customers', 'customer_accounts', 'customer_account_tokens', 'customer_change_requests', 'online_payments'],
     'Landing page' => ['landing_package_displays', 'landing_promos', 'landing_promo_package', 'service_packages'],
 ];

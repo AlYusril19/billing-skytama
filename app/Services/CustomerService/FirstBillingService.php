@@ -117,7 +117,8 @@ class FirstBillingService
     public function apply(CustomerService $service, ?string $policy, array $payment = [], ?int $userId = null): ?array
     {
         // Bayar di akhir: tidak ada tagihan awal; pemakaian pertama ditagih di tanggal tagih berikutnya.
-        if (! $this->cycles->prorateEnabled() || $service->status !== CustomerService::STATUS_ACTIVE || $service->isPostpaid()) {
+        // Mitra reseller: tagihan dibuat manual per bulan dari menu Mitra Reseller.
+        if (! $this->cycles->prorateEnabled() || $service->status !== CustomerService::STATUS_ACTIVE || $service->isPostpaid() || $service->isMitra()) {
             return null;
         }
 

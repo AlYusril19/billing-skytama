@@ -35,7 +35,8 @@ class ServicePackageChange extends Model
 
     protected $fillable = [
         'customer_service_id', 'customer_id', 'from_package_id', 'to_package_id',
-        'from_package_name', 'to_package_name', 'from_price', 'to_price', 'direction',
+        'from_package_name', 'to_package_name', 'from_speed', 'to_speed', 'from_price', 'to_price',
+        'from_breakdown', 'to_breakdown', 'direction',
         'effective_date', 'status', 'applied_at', 'billing_adjustments', 'notes',
         'created_by', 'cancelled_by', 'cancelled_at',
     ];
@@ -47,6 +48,8 @@ class ServicePackageChange extends Model
         'applied_at' => 'datetime',
         'cancelled_at' => 'datetime',
         'billing_adjustments' => 'array',
+        'from_breakdown' => 'array',
+        'to_breakdown' => 'array',
     ];
 
     public function service()

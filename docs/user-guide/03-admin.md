@@ -67,6 +67,50 @@ Dari detail pelanggan, klik tombol **ubah paket** di layanan:
 
 Profil PPPoE di router **tidak** berubah otomatis. Minta tim jaringan menyesuaikannya.
 
+## 6b. Pelanggan dedicated (harga kesepakatan)
+
+**Menyiapkan katalog (sekali):** di **Katalog Layanan**, buat katalog dengan **Jenis Layanan** *Dedicated*, lalu buat paket di dalamnya (mis. "Dedicated 200 Mbps"). Harga paket hanya acuan. Mitra reseller **tidak** dibuat di sini (lihat 6c).
+
+**Menambah layanan:** pilih paket dedicated. Kolom harga berubah menjadi:
+
+- **Harga pokok kesepakatan** (hasil kesepakatan sales) dan **bandwidth** download/upload (kosong = sama dengan paket);
+- **Komponen harga**: bawaan *Biaya admin* dan *BHP USO*, dihitung dari harga pokok dengan persen dari Konfigurasi → Layanan. Persennya boleh diubah untuk pelanggan ini, atau tambah baris sendiri (persen / nominal tetap, dari harga pokok, subtotal, atau komponen lain);
+- **Total tagihan per bulan** terhitung otomatis. Tidak ada PPN.
+
+Contoh: pokok Rp 5.000.000 + admin 10% (Rp 500.000) + BHP USO 1,75% (Rp 87.500) = **Rp 5.587.500/bulan**. Dua pelanggan 200 Mbps boleh berbeda harganya.
+
+Upgrade/downgrade lewat **Ubah Paket** (isi harga pokok & bandwidth baru; aturan prorata sama seperti paket biasa). Pelanggan dedicated **tidak** muncul di Review Suspend: bila menunggak, suspend manual lewat Edit Layanan. Monitoring koneksinya diatur di Jaringan (lihat panduan Jaringan → Monitoring IP).
+
+## 6c. Mitra reseller (menu Mitra Reseller)
+
+Mitra (mis. ambil 300 Mbps lalu dijual sendiri) punya **menu sendiri: Mitra Reseller → Daftar Mitra**. Semua mitra memakai satu layanan "Mitra Reseller" yang dibuat otomatis, jadi tidak perlu membuat katalog/paket, dan mitra tidak muncul di halaman Layanan.
+
+**Mendaftarkan mitra:** klik **Daftarkan Mitra**, isi:
+
+- **Akun Gudang (role mitra)** (opsional): akun mitra di web gudang. Nama, email, No. HP, dan alamat terisi dari akun itu. Satu akun hanya untuk satu mitra. Tombol **Daftarkan sebagai Mitra** di **Akses User** membuka form ini dengan akunnya sudah terpilih;
+- **Data mitra**: nama, penanggung jawab (PIC), No. HP, email, alamat. Tidak perlu (dan tidak bisa) memilih pelanggan dari menu Pelanggan; mitra tidak tercampur dengan pelanggan SKYTAMA. Pelanggan milik mitra dikelola di sistem mitra sendiri;
+- **Bandwidth** download/upload;
+- **Tarif mitra**: *Biaya admin* dan *BHP USO* (persen dari harga pokok, bawaan dari Konfigurasi → Layanan, boleh beda per mitra) atau komponen lain. Kolom *Simulasi Harga Pokok* hanya contoh hitungan;
+- **Harga Internet per Mbps / bulan** (kosong = bawaan di Konfigurasi → Layanan, boleh beda per mitra) dan **Tanggal Cair** cashback.
+
+**Upgrade bandwidth:** buka **Ubah Data & Tarif**, ganti bandwidth (atau harga per Mbps), isi **Berlaku Mulai** dan keterangan. Perubahan tercatat di **Riwayat bandwidth**; bulan yang terkena dihitung prorata per hari (mis. 15 hari 300 Mbps + 16 hari 500 Mbps).
+
+**Invoice tiap bulan:** buka mitranya, di **Buat invoice bulanan** pilih bulan dan isi **Harga Pokok** = total penjualan mitra bulan itu. Rincian admin + BHP USO + total langsung terlihat sebelum disimpan. Contoh: pokok Rp 5.000.000 + admin 10% (Rp 500.000) + BHP USO 1,75% (Rp 87.500) = **Rp 5.587.500**. Bulan berikutnya penjualan berbeda → nominal berbeda. Isi juga **Jam Gangguan (SLA)**: total jam koneksi mitra terganggu bulan itu. Angka awalnya saran dari monitoring IP; ubah bila perlu. Satu invoice per bulan; salah ketik bisa diperbaiki dengan **Ubah nominal** (termasuk jam gangguan) selama invoice belum dibayar. Invoice mitra dibayar seperti tagihan biasa (Kasir / Billing). Mitra tidak ikut generate tagihan bulanan maupun Review Suspend. **Ubah Tarif** hanya berlaku untuk invoice berikutnya.
+
+**Cashback** dihitung otomatis per invoice, tidak diisi manual:
+
+> Cashback = total invoice − (harga internet per Mbps × bandwidth + biaya admin + BHP USO)
+
+Biaya internet diprorata per hari bila bandwidth berubah di tengah bulan, dan dipotong sesuai jam gangguan. Contoh: 300 Mbps × Rp 10.000 = Rp 3.000.000; invoice Rp 5.587.500 (pokok 5 jt + admin 500 rb + BHP USO 87,5 rb) → cashback Rp 5.587.500 − Rp 3.000.000 − Rp 587.500 = **Rp 2.000.000**. Bila penjualan di bawah biaya internet, cashback 0. Perkiraan cashback tampil di form sebelum invoice disimpan, dan di kolom **Cashback** daftar invoice.
+
+Cashback tidak tercetak di invoice dan tidak mengurangi tagihan. Setiap invoice mitra **lunas** dengan cashback di atas 0, muncul dokumen di **Mitra Reseller → Revenue Share**:
+
+1. Status *Menunggu dicairkan*, tanggal cair = tanggal cair berikutnya setelah lunas. Filter *Jatuh tempo cair* menampilkan yang sudah waktunya.
+2. Buka dokumennya untuk mengubah nominal/tanggal bila perlu, lalu **Tandai Dicairkan** (metode & no. referensi transfer). Tombol **Dokumen** mencetak bukti revenue share terpisah dari invoice.
+3. Bila pembayaran tagihan dibatalkan, revenue share yang belum dicairkan ikut batal otomatis.
+
+**Login mitra:** akun Gudang ber-role *mitra* yang sudah ditautkan bisa login ke web Billing dengan akun gudangnya. Mitra hanya melihat **Halaman Mitra** miliknya sendiri: bandwidth, status koneksi IP, rincian tarif, invoice per bulan (bisa dicetak) beserta status bayar, dan cashback. Mitra tidak bisa membuka menu lain atau data mitra/pelanggan lain. Akun mitra yang belum ditautkan melihat pesan untuk menghubungi admin.
+
 ## 7. Deposit, refund, dan layanan diputus
 
 - **Deposit**: titipan uang pelanggan. Otomatis dipakai untuk tagihan berikutnya.

@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\NetworkMonitoringController as WebMonitoringController;
+use App\Models\CustomerService;
 use App\Models\NetworkMonitorEvent;
 use App\Services\Network\ClientMonitoringService;
+use App\Services\Network\DedicatedMonitoringService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -60,7 +62,7 @@ class NetworkMonitoringController extends Controller
         ])->values()]);
     }
 
-    /** GET /network/monitoring/clients?state=down&router_id=&village=&search=&per_page= */
+    /** GET /network/monitoring/clients?state=down&type=pppoe|dedicated&priority=high|normal&router_id=&village=&search=&per_page= */
     public function clients(Request $request)
     {
         $filters = $request->validate(WebMonitoringController::rules() + [
@@ -75,8 +77,11 @@ class NetworkMonitoringController extends Controller
 
         return response()->json([
             'data' => $rows->forPage($page, $perPage)->map(fn ($r) => [
+                'type' => $r['type'],
+                'priority' => $r['priority'],
                 'service_id' => $r['service_id'],
                 'service_number' => $r['service_number'],
+                'package_name' => $r['package_name'],
                 'customer' => ['id' => $r['customer_id'], 'code' => $r['customer_code'], 'name' => $r['customer_name'], 'alias' => $r['customer_alias']],
                 'village' => $r['village'],
                 'router' => ['id' => $r['router_id'], 'name' => $r['router_name']],
@@ -85,6 +90,12 @@ class NetworkMonitoringController extends Controller
                 'state_label' => ClientMonitoringService::STATES[$r['state']] ?? $r['state'],
                 'ppp_address' => $r['ppp_address'],
                 'ppp_uptime' => $r['ppp_uptime'],
+                'ip_address' => $r['ip_address'],
+                'monitor_method' => $r['monitor_method'],
+                'monitor_port' => $r['monitor_port'],
+                'latency_ms' => $r['latency_ms'],
+                'loss_percent' => $r['loss_percent'],
+                'checked_at' => $r['checked_at'],
                 'last_seen_at' => $r['last_seen_at'],
                 'down_since' => $r['down_since'],
                 'down_minutes' => $r['down_minutes'],
@@ -95,6 +106,8 @@ class NetworkMonitoringController extends Controller
                 'per_page' => $perPage,
                 'last_page' => max(1, (int) ceil($rows->count() / $perPage)),
                 'state' => $filters['state'],
+                'type' => $filters['type'] ?? null,
+                'priority' => $filters['priority'] ?? null,
                 'stale' => $this->monitor->isStale(),
             ],
         ]);
@@ -109,6 +122,7 @@ class NetworkMonitoringController extends Controller
         $data = $request->validate([
             'since' => ['nullable', 'date'],
             'kind' => ['nullable', Rule::in(NetworkMonitorEvent::KINDS)],
+            'priority' => ['nullable', Rule::in([ClientMonitoringService::PRIORITY_HIGH, ClientMonitoringService::PRIORITY_NORMAL])],
             'open' => ['nullable', 'boolean'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:500'],
         ]);
@@ -116,6 +130,8 @@ class NetworkMonitoringController extends Controller
         $events = NetworkMonitorEvent::query()
             ->when($data['since'] ?? null, fn ($q, $since) => $q->where('updated_at', '>', Carbon::parse($since)))
             ->when($data['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
+            ->when(($data['priority'] ?? null) === ClientMonitoringService::PRIORITY_HIGH, fn ($q) => $q->where('group_type', 'dedicated'))
+            ->when(($data['priority'] ?? null) === ClientMonitoringService::PRIORITY_NORMAL, fn ($q) => $q->where(fn ($q) => $q->whereNull('group_type')->orWhere('group_type', '!=', 'dedicated')))
             ->when($request->boolean('open'), fn ($q) => $q->whereNull('ended_at'))
             ->orderBy('updated_at')->orderBy('id')
             ->limit((int) ($data['limit'] ?? 200))
@@ -127,12 +143,39 @@ class NetworkMonitoringController extends Controller
         ]);
     }
 
+    /**
+     * PUT /services/{service}/ip-monitoring {ip_address, monitor_method: icmp|tcp, monitor_port}
+     * Atur monitoring IP layanan dedicated / mitra lalu cek sekali. ip_address kosong = berhenti dipantau.
+     */
+    public function configureIp(Request $request, CustomerService $service, DedicatedMonitoringService $dedicated)
+    {
+        $service->load('package.catalog');
+        $connection = $dedicated->configure($service, $request->validate(DedicatedMonitoringService::rules()));
+        $result = $connection->hasIpMonitor() ? rescue(fn () => $dedicated->checkNow($service), null, report: false) : null;
+        $connection = $connection->fresh(['customerService.customer', 'customerService.package.catalog']);
+
+        return response()->json(['data' => [
+            'service_id' => $service->id,
+            'service_number' => $service->service_number,
+            'type' => 'dedicated',
+            'priority' => ClientMonitoringService::PRIORITY_HIGH,
+            'ip_address' => $connection->ip_address,
+            'monitor_method' => $connection->monitor_method,
+            'monitor_port' => $connection->monitor_port,
+            'state' => $connection->ipMonitorState(),
+            'check' => $result,
+        ]]);
+    }
+
     /** @return array<string, mixed> */
     private function event(NetworkMonitorEvent $e): array
     {
         return [
             'id' => $e->id,
             'kind' => $e->kind,
+            'type' => $e->details['type'] ?? ($e->kind === NetworkMonitorEvent::KIND_CLIENT ? 'pppoe' : null),
+            // Tiket teknisi: gangguan client dedicated = high, lainnya normal.
+            'priority' => $e->details['priority'] ?? ClientMonitoringService::PRIORITY_NORMAL,
             'status' => $e->ended_at ? 'resolved' : 'open',
             'label' => $e->label,
             'router_id' => $e->network_router_id,

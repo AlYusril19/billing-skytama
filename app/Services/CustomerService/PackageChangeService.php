@@ -50,7 +50,21 @@ class PackageChangeService
             'monthly_price' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'effective_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
-        ];
+        ] + DedicatedPricing::rules();
+    }
+
+    /** Kecepatan untuk riwayat, mis. "200/200 Mbps": bandwidth kesepakatan layanan, atau paket. */
+    public static function speedOf(?ServicePackage $package, ?int $down = null, ?int $up = null): ?string
+    {
+        if ($down !== null || $up !== null) {
+            return ($down ?? '-').'/'.($up ?? $down ?? '-').' Mbps';
+        }
+
+        if (! $package || ($package->download_speed === null && $package->upload_speed === null)) {
+            return null;
+        }
+
+        return trim(($package->download_speed ?? '-').'/'.($package->upload_speed ?? '-').' Mbps');
     }
 
     public function scheduled(CustomerService $service): ?ServicePackageChange
@@ -77,7 +91,7 @@ class PackageChangeService
      * sudah berlaku setelah siklus itu (tagihan bayar di akhir terbit belakangan).
      *
      * @param  array{start: CarbonInterface, end: CarbonInterface}  $cycle
-     * @return array{price: float, package_name: string, changes: list<array{from: string, price: float}>}
+     * @return array{price: float, package_name: string, changes: list<array{from: string, price: float}>, breakdown: array<string, mixed>|null}
      */
     public function pricingFor(CustomerService $service, array $cycle): array
     {
@@ -94,14 +108,15 @@ class PackageChangeService
         $after = $changes->first(fn ($c) => $c->effective_date->toDateString() > $start);
 
         // Harga di awal siklus: perubahan terakhir sebelumnya; bila ada perubahan sesudahnya, harga asalnya.
-        [$price, $name] = match (true) {
-            $before !== null => [(float) $before->to_price, $before->to_package_name],
-            $after !== null => [(float) $after->from_price, $after->from_package_name],
-            default => [(float) $service->monthly_price, (string) $service->package?->name],
+        [$price, $name, $breakdown] = match (true) {
+            $before !== null => [(float) $before->to_price, $before->to_package_name, $before->to_breakdown],
+            $after !== null => [(float) $after->from_price, $after->from_package_name, $after->from_breakdown],
+            default => [(float) $service->monthly_price, (string) $service->package?->name, $service->priceBreakdown()],
         };
 
         return [
             'price' => $price,
+            'breakdown' => $breakdown ?: null,
             'package_name' => $within->isNotEmpty() ? $within->last()->to_package_name : $name,
             'changes' => $within->map(fn ($c) => ['from' => $c->effective_date->toDateString(), 'price' => (float) $c->to_price])->all(),
         ];
@@ -116,7 +131,7 @@ class PackageChangeService
     {
         $plan = $this->plan($service, $data);
 
-        return $this->describe($plan, $this->affected($service, $plan['effective_date'], $plan['to_price'], $plan['package']->name));
+        return $this->describe($plan, $this->affected($service, $plan['effective_date'], $plan['to_price'], $plan['package']->name, 'Ubah paket', $plan['breakdown']));
     }
 
     /** Simpan ubah paket: langsung berlaku (upgrade / harga sama) atau dijadwalkan (downgrade). */
@@ -136,8 +151,12 @@ class PackageChangeService
                 'to_package_id' => $plan['package']->id,
                 'from_package_name' => (string) $service->package?->name,
                 'to_package_name' => $plan['package']->name,
+                'from_speed' => self::speedOf($service->package, $service->bandwidth_down, $service->bandwidth_up),
+                'to_speed' => self::speedOf($plan['package'], $plan['bandwidth_down'], $plan['bandwidth_up']),
                 'from_price' => $service->monthly_price,
                 'to_price' => $plan['to_price'],
+                'from_breakdown' => $service->priceBreakdown(),
+                'to_breakdown' => $plan['breakdown'],
                 'direction' => $plan['direction'],
                 'effective_date' => $plan['effective_date']->toDateString(),
                 'status' => ServicePackageChange::STATUS_SCHEDULED,
@@ -152,7 +171,7 @@ class PackageChangeService
 
         // Dijadwalkan: tagihan siklus baru yang sudah terbit langsung memakai harga baru.
         $adjusted = $this->reprice($change->service, $change->effective_date, (float) $change->to_price, $change->to_package_name,
-            "{$change->directionLabel()} {$change->from_package_name} → {$change->to_package_name} mulai {$change->effective_date->format('d/m/Y')}", $userId);
+            "{$change->directionLabel()} {$change->from_package_name} → {$change->to_package_name} mulai {$change->effective_date->format('d/m/Y')}", $userId, $change->to_breakdown);
         $change->update(['billing_adjustments' => $adjusted]);
 
         $this->audit->record('service.package_change_scheduled', 'services', $change->service, $this->auditValues($change, 'from'), $this->auditValues($change, 'to'),
@@ -178,15 +197,21 @@ class PackageChangeService
             return $change;
         }
 
-        $old = ['service_package_id' => $service->service_package_id, 'monthly_price' => (float) $service->monthly_price];
+        $old = ['service_package_id' => $service->service_package_id, 'monthly_price' => (float) $service->monthly_price,
+            'base_price' => $service->base_price === null ? null : (float) $service->base_price];
+        $breakdown = $change->to_breakdown;
         $service->forceFill([
             'service_package_id' => $change->to_package_id ?? $service->service_package_id,
             'monthly_price' => $change->to_price,
+            'base_price' => $breakdown['base_price'] ?? null,
+            'price_components' => $breakdown ? array_map(fn ($c) => array_diff_key($c, ['amount' => 0]), $breakdown['components'] ?? []) : null,
+            'bandwidth_down' => $breakdown['bandwidth_down'] ?? null,
+            'bandwidth_up' => $breakdown['bandwidth_up'] ?? null,
             'updated_by' => $userId ?? $service->updated_by,
         ])->save();
 
         $adjusted = $this->reprice($service, $change->effective_date, (float) $change->to_price, $change->to_package_name,
-            "{$change->directionLabel()} {$change->from_package_name} → {$change->to_package_name} mulai {$change->effective_date->format('d/m/Y')}", $userId);
+            "{$change->directionLabel()} {$change->from_package_name} → {$change->to_package_name} mulai {$change->effective_date->format('d/m/Y')}", $userId, $breakdown);
 
         $change->update([
             'status' => ServicePackageChange::STATUS_APPLIED,
@@ -195,7 +220,8 @@ class PackageChangeService
         ]);
 
         $this->audit->record('service.package_changed', 'services', $service, $old,
-            ['service_package_id' => $service->service_package_id, 'monthly_price' => (float) $service->monthly_price],
+            ['service_package_id' => $service->service_package_id, 'monthly_price' => (float) $service->monthly_price,
+                'base_price' => $service->base_price === null ? null : (float) $service->base_price],
             "{$service->service_number}: {$change->directionLabel()} {$change->from_package_name} → {$change->to_package_name}",
             ['change_id' => $change->id, 'effective_date' => $change->effective_date->toDateString(), 'billings' => $adjusted]);
 
@@ -227,7 +253,7 @@ class PackageChangeService
 
         $service = $change->service;
         $reverted = $this->reprice($service, $change->effective_date, (float) $service->monthly_price, (string) $service->package?->name,
-            "Batal {$change->directionLabel()} ke {$change->to_package_name}", $userId);
+            "Batal {$change->directionLabel()} ke {$change->to_package_name}", $userId, $service->priceBreakdown());
 
         $change->update([
             'status' => ServicePackageChange::STATUS_CANCELLED,
@@ -246,7 +272,7 @@ class PackageChangeService
     /**
      * Validasi aturan bisnis & tentukan arah, harga, dan tanggal efektif.
      *
-     * @return array{package: ServicePackage, to_price: float, direction: string, effective_date: Carbon, immediate: bool}
+     * @return array{package: ServicePackage, to_price: float, breakdown: array<string, mixed>|null, direction: string, effective_date: Carbon, immediate: bool}
      */
     private function plan(CustomerService $service, array $data): array
     {
@@ -255,16 +281,37 @@ class PackageChangeService
         if ($service->status !== CustomerService::STATUS_ACTIVE) {
             $fail('service_package_id', 'Paket hanya bisa diubah untuk layanan berstatus aktif.');
         }
+        if ($service->isMitra()) {
+            $fail('service_package_id', 'Bandwidth & tarif mitra reseller diubah di menu Mitra Reseller (tagihan mitra dibuat per bulan).');
+        }
         if ($this->scheduled($service)) {
             $fail('service_package_id', 'Masih ada jadwal ubah paket yang belum berlaku. Batalkan jadwal itu dulu.');
         }
 
-        $package = ServicePackage::query()->whereKey($data['service_package_id'] ?? 0)->where('is_active', true)->first()
+        $package = ServicePackage::query()->with('catalog')->whereKey($data['service_package_id'] ?? 0)->where('is_active', true)->withoutMitra()->first()
             ?? $fail('service_package_id', 'Paket tidak ditemukan atau tidak aktif.');
-        $toPrice = round((float) (($data['monthly_price'] ?? null) === null || $data['monthly_price'] === '' ? $package->monthly_price : $data['monthly_price']), 2);
         $fromPrice = round((float) $service->monthly_price, 2);
+        $breakdown = null;
 
-        if ($package->id === (int) $service->service_package_id && abs($toPrice - $fromPrice) < 0.01) {
+        if ($package->catalog?->isDedicated()) {
+            // Dedicated: harga pokok kesepakatan baru + komponen (bawaan: komponen layanan saat ini).
+            $components = $data['price_components'] ?? ($service->base_price !== null ? (array) $service->price_components : null);
+            $breakdown = app(DedicatedPricing::class)->fromInput($data['base_price'] ?? null, $components);
+            $toPrice = $breakdown['total'];
+            // Bandwidth kesepakatan baru (kosong = tetap seperti sekarang) ikut disimpan di rincian.
+            $breakdown['bandwidth_down'] = filled($data['bandwidth_down'] ?? null) ? (int) $data['bandwidth_down'] : $service->bandwidth_down;
+            $breakdown['bandwidth_up'] = filled($data['bandwidth_up'] ?? null) ? (int) $data['bandwidth_up'] : ($service->bandwidth_up ?? $breakdown['bandwidth_down']);
+        } else {
+            $toPrice = round((float) (($data['monthly_price'] ?? null) === null || $data['monthly_price'] === '' ? $package->monthly_price : $data['monthly_price']), 2);
+        }
+
+        $current = $service->priceBreakdown();
+        if ($current !== null) {
+            $current['bandwidth_down'] = $service->bandwidth_down;
+            $current['bandwidth_up'] = $service->bandwidth_up;
+        }
+        if ($package->id === (int) $service->service_package_id && abs($toPrice - $fromPrice) < 0.01
+            && $breakdown == $current) {
             $fail('service_package_id', 'Paket dan harga sama dengan yang berjalan; tidak ada yang diubah.');
         }
 
@@ -314,6 +361,9 @@ class PackageChangeService
         return [
             'package' => $package,
             'to_price' => $toPrice,
+            'breakdown' => $breakdown,
+            'bandwidth_down' => $breakdown['bandwidth_down'] ?? null,
+            'bandwidth_up' => $breakdown['bandwidth_up'] ?? null,
             'direction' => $direction,
             'effective_date' => $effective,
             'immediate' => $immediate,
@@ -326,7 +376,7 @@ class PackageChangeService
      *
      * @return list<array{billing: Billing, changes: array<string, mixed>}>
      */
-    private function affected(CustomerService $service, CarbonInterface $effective, float $price, string $packageName, string $reason = 'Ubah paket'): array
+    private function affected(CustomerService $service, CarbonInterface $effective, float $price, string $packageName, string $reason = 'Ubah paket', ?array $breakdown = null): array
     {
         $effective = Carbon::parse($effective)->startOfDay();
 
@@ -337,7 +387,7 @@ class PackageChangeService
             ->with('billingPeriod')
             ->orderBy('period_start')
             ->get()
-            ->map(function (Billing $billing) use ($service, $effective, $price, $packageName, $reason) {
+            ->map(function (Billing $billing) use ($service, $effective, $price, $packageName, $reason, $breakdown) {
                 $cycle = $this->cycleOf($billing, $service);
                 if ($cycle['end']->lt($effective)) {
                     return null;
@@ -347,8 +397,10 @@ class PackageChangeService
                 $segments = $snapshot['segments'] ?? [[$cycle['start']->toDateString(), $cycle['end']->toDateString()]];
                 $changes = array_values(array_filter((array) ($snapshot['price_changes'] ?? []), fn ($c) => $c['from'] < $effective->toDateString()));
 
+                $priceBreakdown = $billing->price_breakdown;
                 if ($cycle['start']->gte($effective)) {
                     $basePrice = $price; // seluruh siklus memakai harga baru
+                    $priceBreakdown = $breakdown;
                     $changes = [];
                 } else {
                     $basePrice = (float) $billing->monthly_price;
@@ -378,6 +430,7 @@ class PackageChangeService
                     'billed_days' => $new['billed_days'],
                     'subscription_amount' => $new['amount'],
                     'prorate_snapshot' => $new,
+                    'price_breakdown' => $priceBreakdown,
                 ]];
             })
             ->filter()
@@ -391,11 +444,11 @@ class PackageChangeService
      *
      * @return list<array<string, mixed>>
      */
-    private function reprice(CustomerService $service, CarbonInterface $effective, float $price, string $packageName, string $reason, ?int $userId): array
+    private function reprice(CustomerService $service, CarbonInterface $effective, float $price, string $packageName, string $reason, ?int $userId, ?array $breakdown = null): array
     {
         $result = [];
 
-        foreach ($this->affected($service, $effective, $price, $packageName, $reason) as ['billing' => $billing, 'changes' => $changes]) {
+        foreach ($this->affected($service, $effective, $price, $packageName, $reason, $breakdown) as ['billing' => $billing, 'changes' => $changes]) {
             $before = (float) $billing->total_amount;
             $billing = DB::transaction(fn () => $this->adjustments->recalculate($this->adjustments->lock($billing), $reason, $changes, $userId));
 
@@ -424,6 +477,7 @@ class PackageChangeService
             'effective_date' => $plan['effective_date']->toDateString(),
             'to_package' => ['id' => $plan['package']->id, 'name' => $plan['package']->name],
             'to_price' => $plan['to_price'],
+            'to_breakdown' => $plan['breakdown'],
             'billings' => array_map(fn ($a) => [
                 'invoice_number' => $a['billing']->invoice_number,
                 'period_start' => $a['changes']['period_start'],

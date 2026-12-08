@@ -58,6 +58,8 @@ class AssignmentService
     {
         return Billing::query()
             ->join('billing_periods', 'billing_periods.id', '=', 'billings.billing_period_id')
+            ->join('customers', 'customers.id', '=', 'billings.customer_id')
+            ->where('customers.is_mitra', false) // invoice mitra reseller ditagih admin, bukan petugas kolektif
             ->where('billings.status', Billing::STATUS_UNPAID)
             ->where('billing_periods.start_date', '<=', $period->start_date)
             ->distinct()

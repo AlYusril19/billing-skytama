@@ -48,8 +48,11 @@ class ServiceBillingLifecycle
         }
 
         $date = Carbon::parse($date ?? today())->startOfDay();
-        $postpaid = $service->isPostpaid();
-        $prorate = $this->cycles->prorateEnabled() || $postpaid;
+        // Mitra reseller: tagihan dibuat manual per bulan dari penjualan mitra, tidak ada
+        // prorata / tagihan akhir otomatis saat suspend, putus, atau restore.
+        $mitra = $service->isMitra();
+        $postpaid = ! $mitra && $service->isPostpaid();
+        $prorate = ! $mitra && ($this->cycles->prorateEnabled() || $postpaid);
         $refunds = app(ServiceRefundService::class);
 
         if ($from === CustomerService::STATUS_ACTIVE && $to === CustomerService::STATUS_SUSPENDED) {

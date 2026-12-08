@@ -56,6 +56,8 @@ class BillingResource extends JsonResource
             'prorate' => $this->prorate_snapshot,
 
             'monthly_price' => $this->monthly_price,
+            // Dedicated / mitra: rincian harga bulanan (pokok + komponen), null untuk layanan biasa.
+            'price_breakdown' => $this->price_breakdown,
             'subscription_amount' => $money($this->subscriptionAmount()),
             'installation_fee' => $this->installation_fee,
             'discount' => $this->discount,

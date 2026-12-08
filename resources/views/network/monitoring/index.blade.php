@@ -20,7 +20,7 @@
 @section('content')
 
 <x-page-header title="Monitoring Jaringan"
-               subtitle="Client PPPoE pelanggan yang dipetakan: siapa yang down, per router dan per desa. Suspend/isolir tidak dihitung down.">
+               subtitle="Client PPPoE yang dipetakan & layanan dedicated/mitra (ping IP): siapa yang down, per router dan per desa. Suspend/isolir tidak dihitung down.">
     <x-slot:actions>
         <x-live-indicator interval="30" />
     </x-slot:actions>
@@ -72,6 +72,12 @@
         <div class="col-sm-6 col-xl">
             <x-stat label="Tidak Diketahui" :value="$c['unknown']" icon="bx-help-circle" color="secondary" live-key="unknown"
                     :href="route('network.monitoring.index', ['state' => 'unknown', 'group' => $group])" hint="router-nya tidak merespons" />
+        </div>
+        <div class="col-sm-6 col-xl">
+            <x-stat label="Dedicated Down" :value="$summary['dedicated']['down'].' / '.$summary['dedicated']['monitored']" icon="bx-broadcast"
+                    :color="$summary['dedicated']['down'] > 0 ? 'danger' : 'success'" live-key="dedicated"
+                    :href="route('network.monitoring.index', ['type' => 'dedicated', 'state' => 'monitored', 'group' => $group])"
+                    hint="prioritas tinggi · ping IP" />
         </div>
         <div class="col-sm-6 col-xl">
             <x-stat label="Router Online" :value="$summary['routers']['online'].' / '.$summary['routers']['total']" icon="bx-server"
@@ -133,7 +139,16 @@
 
 <x-filter :action="route('network.monitoring.index')">
     <input type="hidden" name="group" value="{{ $group }}">
-    <x-form.search label="Cari" placeholder="Nama, kode, no. layanan, username" col="col-md-4" />
+    <x-form.search label="Cari" placeholder="Nama, kode, no. layanan, username, IP" col="col-md-3" />
+    <div class="col-md-2">
+        <label for="filter-type" class="form-label">Jenis</label>
+        <select id="filter-type" name="type" class="form-select">
+            <option value="">Semua</option>
+            @foreach(\App\Services\Network\ClientMonitoringService::TYPES as $value => $label)
+                <option value="{{ $value }}" @selected(($filters['type'] ?? '') === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
+    </div>
     <div class="col-md-2">
         <label for="filter-state" class="form-label">Status</label>
         <select id="filter-state" name="state" class="form-select">
@@ -144,7 +159,7 @@
             <option value="all" @selected($filters['state'] === 'all')>Semua</option>
         </select>
     </div>
-    <div class="col-md-3">
+    <div class="col-md-2">
         <label for="filter-router" class="form-label">Router</label>
         <select id="filter-router" name="router_id" class="form-select">
             <option value="">Semua</option>
@@ -161,12 +176,12 @@
 
 <div data-live-region="monitoring-clients">
 <x-table>
-    <caption class="visually-hidden">Daftar client PPPoE</caption>
+    <caption class="visually-hidden">Daftar client PPPoE & dedicated</caption>
     <thead>
         <tr>
             <th scope="col">Pelanggan / Layanan</th>
             <th scope="col">Desa</th>
-            <th scope="col">PPPoE / Router</th>
+            <th scope="col">PPPoE / Router / IP</th>
             <th scope="col">Status</th>
             <th scope="col">Terakhir online</th>
         </tr>
@@ -176,12 +191,22 @@
             <tr>
                 <td>
                     <span class="fw-semibold">{{ $row['customer_name'] }}{{ $row['customer_alias'] ? ' ('.$row['customer_alias'].')' : '' }}</span>
-                    <small class="text-muted d-block">{{ $row['service_number'] }}</small>
+                    <small class="text-muted d-block">{{ $row['service_number'] }}
+                        @if($row['priority'] === 'high')<span class="badge bg-label-danger ms-1" title="Gangguan layanan ini menjadi tiket prioritas tinggi">Prioritas tinggi</span>@endif
+                        @if($row['type'] === 'dedicated')<span class="badge bg-label-warning ms-1">Dedicated</span>@endif
+                    </small>
                 </td>
                 <td class="small">{{ $row['village'] ?? '-' }}</td>
                 <td class="small">
-                    <span class="fw-semibold">{{ $row['pppoe_username'] }}</span>
-                    <span class="text-muted d-block">{{ $row['router_name'] ?? '-' }}</span>
+                    @if($row['type'] === 'dedicated')
+                        <span class="fw-semibold">{{ $row['ip_address'] }}</span>
+                        <span class="text-muted d-block">{{ $row['monitor_method'] === 'tcp' ? 'TCP :'.$row['monitor_port'] : 'Ping ICMP' }}
+                            @if($row['latency_ms'] !== null) · {{ $row['latency_ms'] }} ms @endif
+                            @if($row['loss_percent'] !== null) · loss {{ $row['loss_percent'] }}% @endif</span>
+                    @else
+                        <span class="fw-semibold">{{ $row['pppoe_username'] }}</span>
+                        <span class="text-muted d-block">{{ $row['router_name'] ?? '-' }}</span>
+                    @endif
                 </td>
                 <td>
                     <span class="badge bg-label-{{ $stateColors[$row['state']] ?? 'secondary' }}">{{ $states[$row['state']] ?? $row['state'] }}</span>

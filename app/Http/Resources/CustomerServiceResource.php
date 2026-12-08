@@ -26,6 +26,18 @@ class CustomerServiceResource extends JsonResource
             'billing_day' => $this->billing_day,
             'monthly_price' => $this->monthly_price,
 
+            // broadband | dedicated | mitra (dari katalog paket).
+            'service_type' => $this->whenLoaded('package', fn () => $this->package?->catalog?->service_type ?? 'broadband'),
+            'price_breakdown' => $this->when($this->base_price !== null, fn () => $this->priceBreakdown()),
+            'bandwidth' => $this->when($this->bandwidth_down !== null || $this->bandwidth_up !== null, fn () => [
+                'download_mbps' => $this->bandwidth_down,
+                'upload_mbps' => $this->bandwidth_up ?? $this->bandwidth_down,
+            ]),
+            'cashback' => $this->when($this->cashback_amount !== null, fn () => [
+                'amount' => (float) $this->cashback_amount,
+                'payout_day' => $this->cashback_payout_day,
+            ]),
+
             'status' => $this->status,
         ];
     }

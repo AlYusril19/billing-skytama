@@ -34,7 +34,11 @@ use App\Http\Controllers\ReceiptReprintController;
 use App\Http\Controllers\ServerHealthController;
 use App\Http\Controllers\Portal\AuthController as PortalAuthController;
 use App\Http\Controllers\Portal\PortalController;
+use App\Http\Controllers\DedicatedMonitorController;
 use App\Http\Controllers\PppoeMappingController;
+use App\Http\Controllers\RevenueShareController;
+use App\Http\Controllers\MitraController;
+use App\Http\Controllers\MitraPortalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReceiptDesignController;
 use App\Http\Controllers\RoleController;
@@ -113,6 +117,10 @@ Route::middleware('auth')->group(function () {
     // Data profil dikelola di Gudang: halaman ini hanya menampilkan data
     // dan form ganti password. Tetap dapat dibuka walau belum punya role.
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+
+    // Akun Gudang ber-role "mitra": halaman mitranya sendiri (tanpa role Billing).
+    Route::get('akun-mitra', [MitraPortalController::class, 'index'])->name('mitra-portal.index');
+    Route::get('akun-mitra/invoices/{billing}', [MitraPortalController::class, 'invoice'])->name('mitra-portal.invoice');
 });
 
 Route::middleware(['auth', 'billing.access'])->group(function () {
@@ -407,6 +415,35 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         Route::post('compensations/{compensation}/cancel', [CompensationController::class, 'cancel'])->name('compensations.cancel');
     });
 
+    // ── Mitra reseller: menu sendiri, invoice dihitung per mitra tiap bulan ───
+    Route::middleware('perm:mitras.view')->group(function () {
+        Route::get('mitras', [MitraController::class, 'index'])->name('mitras.index');
+    });
+    Route::middleware('perm:mitras.manage')->group(function () {
+        Route::get('mitras/create', [MitraController::class, 'create'])->name('mitras.create');
+        Route::get('mitras/{service}/edit', [MitraController::class, 'edit'])->name('mitras.edit');
+        Route::get('mitras/{service}/invoices/preview', [MitraController::class, 'preview'])->name('mitras.invoices.preview');
+    });
+    Route::middleware(['perm:mitras.manage', 'throttle:action'])->group(function () {
+        Route::post('mitras', [MitraController::class, 'store'])->name('mitras.store');
+        Route::put('mitras/{service}', [MitraController::class, 'update'])->name('mitras.update');
+        Route::post('mitras/{service}/invoices', [MitraController::class, 'invoice'])->name('mitras.invoices.store');
+        Route::put('mitras/{service}/invoices/{billing}', [MitraController::class, 'reviseInvoice'])->name('mitras.invoices.update');
+    });
+    Route::get('mitras/{service}', [MitraController::class, 'show'])->middleware('perm:mitras.view')->name('mitras.show');
+
+    // ── Revenue share / cashback mitra (terpisah dari invoice tagihan) ───
+    Route::middleware('perm:revenue-shares.view')->group(function () {
+        Route::get('revenue-shares', [RevenueShareController::class, 'index'])->name('revenue-shares.index');
+        Route::get('revenue-shares/{revenueShare}', [RevenueShareController::class, 'show'])->name('revenue-shares.show');
+        Route::get('revenue-shares/{revenueShare}/document', [RevenueShareController::class, 'document'])->name('revenue-shares.document');
+    });
+    Route::middleware(['perm:revenue-shares.manage', 'throttle:action'])->group(function () {
+        Route::put('revenue-shares/{revenueShare}', [RevenueShareController::class, 'update'])->name('revenue-shares.update');
+        Route::post('revenue-shares/{revenueShare}/pay', [RevenueShareController::class, 'pay'])->name('revenue-shares.pay');
+        Route::post('revenue-shares/{revenueShare}/cancel', [RevenueShareController::class, 'cancel'])->name('revenue-shares.cancel');
+    });
+
     // ── Target penagihan ──────────────────────────────────────────────────
     Route::get('collection-targets', [CollectionTargetController::class, 'index'])
         ->middleware('perm:collection-target.view')->name('collection-targets.index');
@@ -453,6 +490,10 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
             Route::put('mappings/{service}', [PppoeMappingController::class, 'update'])
                 ->middleware('throttle:action')->name('mappings.update');
             Route::delete('mappings/{service}', [PppoeMappingController::class, 'destroy'])->name('mappings.destroy');
+            // Dedicated: monitoring IP client (ICMP / TCP) tanpa PPPoE.
+            Route::get('dedicated/{service}/edit', [DedicatedMonitorController::class, 'edit'])->name('dedicated.edit');
+            Route::put('dedicated/{service}', [DedicatedMonitorController::class, 'update'])
+                ->middleware('throttle:action')->name('dedicated.update');
         });
 
         Route::middleware('perm:network.actions.request')->group(function () {

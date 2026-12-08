@@ -43,6 +43,10 @@ erDiagram
     CUSTOMER_DEPOSITS ||--o{ CASHIER_RECEIPTS : "customer_deposit_id"
     CUSTOMERS ||--|{ CASHIER_RECEIPTS : "customer_id"
     RECEIPT_REPRINT_REQUESTS ||--o{ RECEIPT_PRINTS : "reprint_request_id"
+    BILLINGS ||--|{ REVENUE_SHARES : "billing_id"
+    CUSTOMERS ||--|{ REVENUE_SHARES : "customer_id"
+    CUSTOMER_SERVICES ||--|{ REVENUE_SHARES : "customer_service_id"
+    CUSTOMER_SERVICES ||--|{ MITRA_BANDWIDTH_CHANGES : "customer_service_id"
 ```
 
 ## Penagihan kolektif
@@ -77,6 +81,7 @@ erDiagram
     USERS ||--|{ COLLECTION_LOCATIONS : "user_id"
     BILLING_PERIODS ||--|{ BILLINGS : "billing_period_id"
     CUSTOMERS ||--|{ BILLINGS : "customer_id"
+    USERS ||--o{ CUSTOMERS : "mitra_user_id"
     BILLINGS ||--|{ PAYMENTS : "billing_id"
 ```
 
@@ -85,12 +90,16 @@ erDiagram
 ```mermaid
 erDiagram
     CUSTOMER_SERVICES ||--|{ SERVICE_CONNECTIONS : "customer_service_id"
+    NETWORK_MONITOR_EVENTS ||--o{ SERVICE_CONNECTIONS : "ip_down_event_id"
     NETWORK_ROUTERS ||--o{ SERVICE_CONNECTIONS : "network_router_id"
+    NETWORK_MONITOR_EVENTS ||--o{ SERVICE_CONNECTIONS : "ppp_down_event_id"
     CUSTOMER_SERVICES ||--|{ NETWORK_ACTIONS : "customer_service_id"
     NETWORK_ROUTERS ||--o{ NETWORK_ACTIONS : "network_router_id"
     NETWORK_ACTIONS ||--o{ NETWORK_ACTIONS : "retry_of_id"
     NETWORK_ACTIONS ||--|{ NETWORK_ACTION_LOGS : "network_action_id"
     NETWORK_ROUTERS ||--|{ NETWORK_SYNC_LOGS : "network_router_id"
+    CUSTOMER_SERVICES ||--o{ NETWORK_MONITOR_EVENTS : "customer_service_id"
+    NETWORK_ROUTERS ||--o{ NETWORK_MONITOR_EVENTS : "network_router_id"
 ```
 
 ## Portal pelanggan

@@ -135,6 +135,16 @@
 
                         <td>
                             Paket {{ $billing->package_name }}
+                            @if($billing->price_breakdown)
+                                {{-- Dedicated / mitra: rincian harga bulanan kesepakatan. --}}
+                                <small class="text-muted d-block">
+                                    Harga pokok Rp {{ number_format((float) $billing->price_breakdown['base_price'], 0, ',', '.') }}@if($billing->price_breakdown['bandwidth_down'] ?? null) ({{ $billing->price_breakdown['bandwidth_down'] }}/{{ $billing->price_breakdown['bandwidth_up'] ?? $billing->price_breakdown['bandwidth_down'] }} Mbps)@endif
+                                    @foreach($billing->price_breakdown['components'] ?? [] as $component)
+                                        + {{ $component['name'] }}@if(($component['type'] ?? '') === 'percent') {{ rtrim(rtrim(number_format((float) $component['value'], 4, ',', '.'), '0'), ',') }}%@endif Rp {{ number_format((float) ($component['amount'] ?? 0), 0, ',', '.') }}
+                                    @endforeach
+                                    = Rp {{ number_format((float) $billing->price_breakdown['total'], 0, ',', '.') }}/bulan
+                                </small>
+                            @endif
                             @if($billing->period_start && $billing->period_end)
                                 <small class="text-muted d-block">
                                     {{ $billing->isPostpaid() ? 'Pemakaian (bayar di akhir)' : 'Masa layanan' }} {{ $billing->period_start->format('d/m/Y') }} – {{ $billing->period_end->format('d/m/Y') }}

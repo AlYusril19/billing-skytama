@@ -37,7 +37,20 @@ class ClientMonitoringService
     /** @var Collection<int, array<string, mixed>>|null */
     private ?Collection $memo = null;
 
-    public function __construct(private NetworkAlertService $alerts) {}
+    /** Prioritas tiket gangguan untuk web teknisi: dedicated = high, lainnya normal. */
+    public const PRIORITY_HIGH = 'high';
+
+    public const PRIORITY_NORMAL = 'normal';
+
+    public const TYPES = [
+        'pppoe' => 'PPPoE',
+        'dedicated' => 'Dedicated (IP)',
+    ];
+
+    public function __construct(
+        private NetworkAlertService $alerts,
+        private DedicatedMonitoringService $dedicated,
+    ) {}
 
     /**
      * Catat hasil pengamatan satu client. Koneksi butuh relasi customerService.customer & router.
@@ -168,11 +181,13 @@ class ClientMonitoringService
 
         $now = now();
 
-        return $this->memo = ServiceConnection::query()
+        $pppoe = ServiceConnection::query()
             ->whereNotNull('network_router_id')
             ->whereNotNull('pppoe_username')
             ->with([
-                'customerService:id,customer_id,service_number,status',
+                'customerService:id,customer_id,service_package_id,service_number,status',
+                'customerService.package:id,service_catalog_id,name',
+                'customerService.package.catalog:id,service_type',
                 'customerService.customer' => fn ($q) => $q->withTrashed()->select('id', 'customer_code', 'name', 'alias', 'village', 'deleted_at'),
                 'router',
             ])
@@ -183,8 +198,11 @@ class ClientMonitoringService
                 $state = $c->monitorState();
 
                 return [
+                    'type' => 'pppoe',
+                    'priority' => $service?->isDedicated() ? self::PRIORITY_HIGH : self::PRIORITY_NORMAL,
                     'service_id' => $c->customer_service_id,
                     'service_number' => $service?->service_number,
+                    'package_name' => $service?->package?->name,
                     'customer_id' => $customer?->id,
                     'customer_code' => $customer?->customer_code,
                     'customer_name' => $customer?->name,
@@ -194,6 +212,12 @@ class ClientMonitoringService
                     'router_id' => $c->network_router_id,
                     'router_name' => $c->router?->name,
                     'pppoe_username' => $c->pppoe_username,
+                    'ip_address' => null,
+                    'monitor_method' => null,
+                    'monitor_port' => null,
+                    'latency_ms' => null,
+                    'loss_percent' => null,
+                    'checked_at' => $c->router?->last_checked_at,
                     'state' => $state,
                     'ppp_address' => $c->ppp_online ? $c->ppp_address : null,
                     'ppp_uptime' => $c->ppp_online ? $c->ppp_uptime : null,
@@ -203,10 +227,13 @@ class ClientMonitoringService
                         ? (int) $c->ppp_down_since->diffInMinutes($now, true) : null,
                 ];
             });
+
+        // Dedicated (monitoring IP, tanpa PPPoE) ikut daftar client dengan priority high.
+        return $this->memo = $pppoe->concat($this->dedicated->rows())->values();
     }
 
     /**
-     * @param  array{state?: string|null, router_id?: int|string|null, village?: string|null, search?: string|null}  $filters
+     * @param  array{state?: string|null, type?: string|null, priority?: string|null, router_id?: int|string|null, village?: string|null, search?: string|null}  $filters
      * @return Collection<int, array<string, mixed>>
      */
     public function clients(array $filters = []): Collection
@@ -223,13 +250,16 @@ class ClientMonitoringService
         return $this->rows()
             ->when($state === 'monitored', fn ($c) => $c->where('state', '!=', 'not_monitored'))
             ->when($state && $state !== 'monitored' && $state !== 'all', fn ($c) => $c->where('state', $state))
+            ->when(filled($filters['type'] ?? null), fn ($c) => $c->where('type', $filters['type']))
+            ->when(filled($filters['priority'] ?? null), fn ($c) => $c->where('priority', $filters['priority']))
             ->when(filled($filters['router_id'] ?? null), fn ($c) => $c->where('router_id', (int) $filters['router_id']))
             ->when($village !== null, fn ($c) => $c->where('village_key', $village))
             ->when($search !== '', fn ($c) => $c->filter(fn ($r) => str_contains(mb_strtolower(implode(' ', [
-                $r['customer_name'], $r['customer_alias'], $r['service_number'], $r['pppoe_username'], $r['customer_code'],
+                $r['customer_name'], $r['customer_alias'], $r['service_number'], $r['pppoe_username'], $r['customer_code'], $r['ip_address'],
             ])), $search)))
             ->sortBy([
                 fn ($a, $b) => $this->stateOrder($a['state']) <=> $this->stateOrder($b['state']),
+                fn ($a, $b) => ($b['priority'] === self::PRIORITY_HIGH) <=> ($a['priority'] === self::PRIORITY_HIGH),
                 fn ($a, $b) => ($a['down_since']?->getTimestamp() ?? PHP_INT_MAX) <=> ($b['down_since']?->getTimestamp() ?? PHP_INT_MAX),
                 fn ($a, $b) => strcasecmp((string) $a['customer_name'], (string) $b['customer_name']),
             ])
@@ -246,8 +276,14 @@ class ClientMonitoringService
             $counts[$row['state']]++;
         }
 
+        $dedicated = array_fill_keys(array_keys(self::STATES), 0);
+        foreach ($rows->where('type', 'dedicated') as $row) {
+            $dedicated[$row['state']]++;
+        }
+
         return [
             'clients' => ['monitored' => $rows->where('state', '!=', 'not_monitored')->count()] + $counts,
+            'dedicated' => ['monitored' => $rows->where('type', 'dedicated')->where('state', '!=', 'not_monitored')->count()] + $dedicated,
             'routers' => [
                 'total' => $routers->count(),
                 'online' => $routers->where('last_status', NetworkRouter::STATUS_ONLINE)->count(),
@@ -257,6 +293,7 @@ class ClientMonitoringService
             'stale' => $this->isStale($routers),
             'last_checked_at' => $routers->max('last_checked_at'),
             'down_grace_minutes' => ServiceConnection::downGraceMinutes(),
+            'dedicated_down_grace_minutes' => ServiceConnection::ipDownGraceMinutes(),
             'generated_at' => now(),
         ];
     }
@@ -330,7 +367,9 @@ class ClientMonitoringService
      */
     private function groupRows(Collection $rows, string $by): Collection
     {
+        // Gangguan area hanya dari client PPPoE; dedicated dipantau per IP dari server.
         return $rows->where('state', '!=', 'not_monitored')
+            ->where('type', 'pppoe')
             ->groupBy($by === 'router' ? 'router_id' : 'village_key')
             ->map(function (Collection $items, $key) use ($by) {
                 $count = fn (string $state) => $items->where('state', $state)->count();

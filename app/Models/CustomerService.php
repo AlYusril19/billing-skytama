@@ -26,6 +26,13 @@ class CustomerService extends Model
         'first_billing_policy',
         'first_billing_snapshot',
         'monthly_price',
+        'base_price',
+        'price_components',
+        'bandwidth_down',
+        'bandwidth_up',
+        'price_per_mbps',
+        'cashback_amount',
+        'cashback_payout_day',
         'installation_fee',
         'status',
         'notes',
@@ -44,6 +51,13 @@ class CustomerService extends Model
         'billing_start_date' => 'date',
         'billing_day' => 'integer',
         'monthly_price' => 'decimal:2',
+        'base_price' => 'decimal:2',
+        'price_components' => 'array',
+        'bandwidth_down' => 'integer',
+        'bandwidth_up' => 'integer',
+        'price_per_mbps' => 'decimal:2',
+        'cashback_amount' => 'decimal:2',
+        'cashback_payout_day' => 'integer',
         'installation_fee' => 'decimal:2',
         'suspension_tolerance_until' => 'date',
         'first_billing_snapshot' => 'array',
@@ -152,6 +166,83 @@ class CustomerService extends Model
     public function networkActions()
     {
         return $this->hasMany(NetworkAction::class);
+    }
+
+    /**
+     * Layanan dedicated internet (katalog berjenis dedicated): harga kesepakatan,
+     * tanpa PPPoE / isolir, dipantau lewat IP client, prioritas tinggi di monitoring.
+     */
+    public function isDedicated(): bool
+    {
+        return (bool) $this->package?->catalog?->isDedicated();
+    }
+
+    /**
+     * Mitra reseller (paket sistem "Mitra Reseller"): tagihan dibuat manual tiap bulan dari
+     * harga pokok (penjualan mitra) + tarif admin / BHP USO mitra, plus cashback di luar invoice.
+     */
+    public function isMitra(): bool
+    {
+        return (bool) $this->package?->catalog?->isMitra();
+    }
+
+    /** Bandwidth kesepakatan (dedicated / mitra), mis. "300/300 Mbps"; null = ikut paket. */
+    public function bandwidthLabel(): ?string
+    {
+        if ($this->bandwidth_down === null && $this->bandwidth_up === null) {
+            return null;
+        }
+
+        return ($this->bandwidth_down ?? '-').'/'.($this->bandwidth_up ?? $this->bandwidth_down ?? '-').' Mbps';
+    }
+
+    public function revenueShares()
+    {
+        return $this->hasMany(RevenueShare::class);
+    }
+
+    /** Riwayat bandwidth & harga/Mbps mitra (tanggal berlaku), terlama dulu. */
+    public function bandwidthChanges()
+    {
+        return $this->hasMany(MitraBandwidthChange::class)->orderBy('effective_date');
+    }
+
+    /** Query: hanya layanan mitra reseller, atau hanya yang bukan mitra. */
+    public function scopeMitra($query, bool $mitra = true)
+    {
+        $has = fn ($q) => $q->where('service_type', ServiceCatalog::TYPE_MITRA);
+
+        return $mitra
+            ? $query->whereHas('package.catalog', $has)
+            : $query->whereDoesntHave('package.catalog', $has);
+    }
+
+    /** Query: hanya layanan dedicated / mitra, atau hanya bukan keduanya. */
+    public function scopeDedicated($query, bool $dedicated = true)
+    {
+        $has = fn ($q) => $q->whereIn('service_type', ServiceCatalog::DEDICATED_TYPES);
+
+        return $dedicated
+            ? $query->whereHas('package.catalog', $has)
+            : $query->whereDoesntHave('package.catalog', $has);
+    }
+
+    /**
+     * Rincian harga bulanan dedicated (pokok + komponen), null untuk layanan biasa.
+     *
+     * @return array{base_price: float, components: list<array<string, mixed>>, total: float}|null
+     */
+    public function priceBreakdown(): ?array
+    {
+        if ($this->base_price === null) {
+            return null;
+        }
+
+        return app(\App\Services\CustomerService\DedicatedPricing::class)
+            ->compute((float) $this->base_price, (array) ($this->price_components ?? [])) + [
+                'bandwidth_down' => $this->bandwidth_down,
+                'bandwidth_up' => $this->bandwidth_up,
+            ];
     }
 
     /** Layanan sudah dipetakan ke router + PPPoE secret (Phase 11). */

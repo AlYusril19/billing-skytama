@@ -83,6 +83,8 @@ Schedule::command('payments:reconcile-online')
 Schedule::command('network:health')->everyTwoMinutes()->withoutOverlapping(5);
 Schedule::command('network:sync')->everyFifteenMinutes()->withoutOverlapping(20);
 Schedule::command('network:process-actions')->everyMinute()->withoutOverlapping(5);
+// Layanan dedicated (tanpa PPPoE): ping ICMP / TCP connect ke IP client dari server, tiap menit.
+Schedule::command('network:ping-dedicated')->everyMinute()->withoutOverlapping(5);
 
 if (config('services.routeros.scheduler_worker')) {
     Schedule::command('queue:work --queue='.config('services.routeros.queue', 'network').' --stop-when-empty --max-time=50 --tries=1')

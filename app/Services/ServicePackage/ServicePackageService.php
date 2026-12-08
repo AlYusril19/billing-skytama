@@ -10,13 +10,15 @@ class ServicePackageService
     public function paginate()
     {
         return ServicePackage::with('catalog')
+            ->withoutMitra()
             ->latest()
             ->paginate(config('app.pagination'));
     }
 
     public function getActive()
     {
-        return ServicePackage::where('is_active', true)
+        return ServicePackage::with('catalog')->where('is_active', true)
+            ->withoutMitra()
             ->orderBy('name')
             ->get();
     }

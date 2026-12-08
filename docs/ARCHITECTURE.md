@@ -212,7 +212,7 @@ Form login / POST /api/v1/auth/login
 Request berikutnya (API): AuthenticateApi → ApiAuthService::userFromToken() (di-cache)
 ```
 
-Role dan permission disimpan **di Billing** (spatie/laravel-permission), bukan di Gudang. Role sistem: `superadmin`, `admin`, `operator`, `kolektif`. Daftar lengkap permission ada di `app/Support/Permissions.php`. Matriksnya ada di [permissions/PERMISSIONS.md](permissions/PERMISSIONS.md).
+Role dan permission disimpan **di Billing** (spatie/laravel-permission), bukan di Gudang. Role sistem: `superadmin`, `admin`, `operator`, `kolektif`. Akun dengan role Gudang `mitra` bukan staf: tidak diberi role Billing, ditautkan ke mitra reseller (`customers.mitra_user_id`), dan hanya membuka Halaman Mitra (`/akun-mitra`, API `GET /api/v1/mitra/me`). Daftar lengkap permission ada di `app/Support/Permissions.php`. Matriksnya ada di [permissions/PERMISSIONS.md](permissions/PERMISSIONS.md).
 
 ---
 

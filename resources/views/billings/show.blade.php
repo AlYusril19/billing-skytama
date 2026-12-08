@@ -130,6 +130,14 @@
                             <tr><th scope="row" class="fw-normal">Dibayar sebelum migrasi</th><td class="text-end">−@rupiah($opening['paid_before_cutover'])</td></tr>
                         @endif
                     @else
+                    @if($billing->price_breakdown)
+                        <tr><th scope="row" class="fw-normal">Harga pokok kesepakatan</th><td class="text-end">@rupiah($billing->price_breakdown['base_price'])</td></tr>
+                        @foreach($billing->price_breakdown['components'] ?? [] as $component)
+                            <tr><th scope="row" class="fw-normal ps-3">+ {{ $component['name'] }}
+                                <small class="text-muted">@if(($component['type'] ?? '') === 'percent'){{ rtrim(rtrim(number_format((float) $component['value'], 4, ',', '.'), '0'), ',') }}% @endif{{ \App\Services\CustomerService\DedicatedPricing::basisLabel($component, $billing->price_breakdown['components']) }}</small></th>
+                                <td class="text-end">@rupiah($component['amount'] ?? 0)</td></tr>
+                        @endforeach
+                    @endif
                     <tr><th scope="row" class="fw-normal">Harga bulanan</th><td class="text-end">@rupiah($billing->monthly_price)</td></tr>
                     @endif
                     @if($billing->priceChangePieces())

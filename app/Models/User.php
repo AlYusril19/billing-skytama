@@ -88,10 +88,35 @@ class User extends Authenticatable
         return $this->hasMany(UserNotification::class);
     }
 
-    /** Sudah diberi akses Billing (minimal satu role, atau superadmin Gudang). */
+    /** Sudah diberi akses Billing (minimal satu role, atau superadmin Gudang). Akun mitra tidak pernah. */
     public function hasBillingAccess(): bool
     {
+        if ($this->isMitraAccount()) {
+            return false;
+        }
+
         return $this->isSuperAdmin() || $this->roles->isNotEmpty();
+    }
+
+    /**
+     * Akun Gudang ber-role "mitra": mitra reseller, bukan staf. Tidak diberi role Billing;
+     * ditautkan ke mitra (customers.mitra_user_id) dan hanya membuka halaman mitranya sendiri.
+     */
+    public function isMitraAccount(): bool
+    {
+        return strtolower(trim((string) $this->role)) === \App\Support\Permissions::GUDANG_MITRA;
+    }
+
+    /** Data mitra yang ditautkan ke akun ini (null = belum ditautkan admin). */
+    public function mitraProfile(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Customer::class, 'mitra_user_id')->where('is_mitra', true);
+    }
+
+    /** Query: akun Gudang ber-role mitra. */
+    public function scopeMitraAccounts($query)
+    {
+        return $query->whereRaw("LOWER(TRIM(COALESCE(role, ''))) = ?", [\App\Support\Permissions::GUDANG_MITRA]);
     }
 
     /**

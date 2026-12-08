@@ -33,6 +33,10 @@ class PppoeMappingService
         $username = trim($username);
         $this->assertNoOpenAction($service);
 
+        if ($service->isDedicated()) {
+            throw ValidationException::withMessages(['pppoe_username' => 'Layanan dedicated tidak memakai PPPoE. Atur monitoring IP client di halaman Monitoring IP Dedicated.']);
+        }
+
         if (! $router->is_active) {
             throw ValidationException::withMessages(['network_router_id' => 'Router nonaktif tidak dapat dipakai untuk pemetaan.']);
         }

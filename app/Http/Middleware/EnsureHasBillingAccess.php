@@ -16,6 +16,17 @@ class EnsureHasBillingAccess
     {
         $user = $request->user();
 
+        // Akun mitra (role Gudang "mitra") hanya membuka halaman mitranya sendiri.
+        if ($user && $user->isMitraAccount()) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Akun mitra hanya dapat membuka data mitranya sendiri (GET /api/v1/mitra/me).',
+                ], Response::HTTP_FORBIDDEN);
+            }
+
+            return redirect()->route('mitra-portal.index');
+        }
+
         if ($user && ! $user->hasBillingAccess()) {
             if ($request->expectsJson()) {
                 return response()->json([

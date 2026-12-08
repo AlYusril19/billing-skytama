@@ -13,6 +13,7 @@
         <select id="filter-role" name="role" class="form-select">
             <option value="">Semua</option>
             <option value="_none" @selected(request('role') === '_none')>Belum ada akses</option>
+            <option value="_mitra" @selected(request('role') === '_mitra')>Akun mitra</option>
             @foreach($roles as $role)
                 <option value="{{ $role }}" @selected(request('role') === $role)>{{ $role }}</option>
             @endforeach
@@ -54,11 +55,21 @@
                 </td>
                 <td class="text-capitalize">{{ $user->role ?: '-' }}</td>
                 <td>
+                    @if($user->isMitraAccount())
+                        @php($linked = $user->mitraProfile?->services->first())
+                        <span class="badge bg-label-info">Mitra</span>
+                        @if($linked)
+                            <small class="d-block">@can('mitras.view')<a href="{{ route('mitras.show', $linked) }}">{{ $user->mitraProfile->name }}</a>@else{{ $user->mitraProfile->name }}@endcan</small>
+                        @else
+                            <small class="text-muted d-block">Belum ditautkan ke mitra</small>
+                        @endif
+                    @else
                     @forelse($user->billingRoleNames() as $name)
                         <span class="badge bg-label-primary text-capitalize">{{ $name }}</span>
                     @empty
                         <span class="badge bg-label-warning">Belum ada akses</span>
                     @endforelse
+                    @endif
                 </td>
                 <td>
                     <span class="badge bg-label-{{ strtolower((string) $user->status) === 'aktif' ? 'success' : 'secondary' }} text-capitalize">{{ $user->status ?: '-' }}</span>
@@ -67,6 +78,12 @@
                 <td class="text-end">
                     @if($user->is(auth()->user()))
                         <small class="text-muted">Akun Anda</small>
+                    @elseif($user->isMitraAccount())
+                        @can('mitras.manage')
+                            @unless($user->mitraProfile)
+                                <a href="{{ route('mitras.create', ['mitra_user_id' => $user->id]) }}" class="btn btn-sm btn-outline-info">Daftarkan sebagai Mitra</a>
+                            @endunless
+                        @endcan
                     @else
                         <x-button.edit :href="route('users.edit', $user)" class="btn-sm">
                             Atur Role<span class="visually-hidden"> {{ $user->name }}</span>

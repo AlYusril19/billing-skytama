@@ -118,6 +118,10 @@ class AccessControlService
         $roleNames = array_values(array_unique($roleNames));
         $old = $user->getRoleNames()->sort()->values()->all();
 
+        if ($user->isMitraAccount() && $roleNames !== []) {
+            throw new DomainException('Akun '.$user->name.' adalah mitra di Gudang, bukan staf: tidak diberi role Billing. Tautkan akun ini ke mitra di menu Mitra Reseller.');
+        }
+
         // Akun nonaktif hanya boleh dicabut role-nya, tidak diberi role baru.
         if (! $user->isActive() && array_diff($roleNames, $old) !== []) {
             throw new DomainException('Akun '.$user->name.' nonaktif, sehingga tidak bisa diberi role baru (role lama hanya bisa dicabut).');

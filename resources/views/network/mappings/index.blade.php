@@ -60,7 +60,10 @@
                 </td>
                 <td><x-status-badge type="service" :status="$service->status" /></td>
                 <td class="small">
-                    @if($connection?->isMapped())
+                    @if($service->isDedicated())
+                        <span class="badge bg-label-warning">{{ $service->isMitra() ? 'Mitra' : 'Dedicated' }} · tanpa PPPoE</span>
+                        <span class="text-muted d-block">{{ $connection?->hasIpMonitor() ? 'IP '.$connection->ip_address : 'IP belum diatur' }}</span>
+                    @elseif($connection?->isMapped())
                         <span class="fw-semibold">{{ $connection->pppoe_username }}</span>
                         <span class="text-muted d-block">{{ $connection->router?->name ?? '-' }} · {{ $connection->secret_profile ?? '-' }}</span>
                     @else
@@ -68,6 +71,11 @@
                     @endif
                 </td>
                 <td>
+                    @if($service->isDedicated())
+                        @php($ipState = $connection ? $connection->ipMonitorState() : 'not_monitored')
+                        <span class="badge bg-label-{{ ['online' => 'success', 'down' => 'danger', 'reconnecting' => 'warning'][$ipState] ?? 'secondary' }}">
+                            {{ \App\Services\Network\ClientMonitoringService::STATES[$ipState] ?? $ipState }}</span>
+                    @else
                     <x-status-badge type="network" :status="$connection ? $connection->networkState() : 'unmapped'" />
                     @if($connection?->ppp_online && $connection->ppp_address)
                         <small class="text-muted d-block">{{ $connection->ppp_address }} · {{ $connection->ppp_uptime }}</small>
@@ -77,13 +85,20 @@
                             Dicek {{ $connection->router?->last_checked_at?->format('d/m H:i') ?? 'belum pernah' }}
                         </small>
                     @endif
+                    @endif
                 </td>
                 <td class="small text-nowrap">{{ $connection?->last_synced_at?->format('d/m H:i') ?? '-' }}</td>
                 <td class="text-end text-nowrap">
                     @can('network.mapping')
+                        @if($service->isDedicated())
+                        <a href="{{ route('network.dedicated.edit', $service) }}" class="btn btn-sm btn-outline-primary">
+                            Atur IP<span class="visually-hidden"> {{ $service->service_number }}</span>
+                        </a>
+                        @else
                         <a href="{{ route('network.mappings.edit', $service) }}" class="btn btn-sm btn-outline-primary">
                             {{ $connection?->isMapped() ? 'Ubah' : 'Petakan' }}<span class="visually-hidden"> {{ $service->service_number }}</span>
                         </a>
+                        @endif
                     @endcan
                 </td>
             </tr>

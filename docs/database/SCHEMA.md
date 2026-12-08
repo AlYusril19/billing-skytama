@@ -1,11 +1,9 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-06 15:56.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-08 09:24.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
-Total **74 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
-
-> ⚠️ Tabel tanpa deskripsi di generator (tambahkan ke `$modules`): network_monitor_events
+Total **76 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
 
 ## Daftar isi
 
@@ -14,7 +12,7 @@ Total **74 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-inde
 - **Pembayaran & saldo**: [payments](#payments), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
 - **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states), [collection_duty_sessions](#collection_duty_sessions), [collection_locations](#collection_locations)
 - **Portal pelanggan**: [customer_accounts](#customer_accounts), [customer_account_tokens](#customer_account_tokens), [customer_change_requests](#customer_change_requests)
-- **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs)
+- **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs), [network_monitor_events](#network_monitor_events), [revenue_shares](#revenue_shares), [mitra_bandwidth_changes](#mitra_bandwidth_changes)
 - **Notifikasi, konfigurasi & audit**: [notification_logs](#notification_logs), [user_notifications](#user_notifications), [comments](#comments), [comment_mentions](#comment_mentions), [chat_conversations](#chat_conversations), [chat_messages](#chat_messages), [configurations](#configurations), [audit_logs](#audit_logs)
 - **Landing page**: [landing_settings](#landing_settings), [landing_banners](#landing_banners), [landing_addon_services](#landing_addon_services), [landing_posts](#landing_posts), [landing_gallery_items](#landing_gallery_items), [landing_package_displays](#landing_package_displays), [landing_promos](#landing_promos), [landing_promo_package](#landing_promo_package)
 - **User & hak akses**: [users](#users), [roles](#roles), [permissions](#permissions), [role_has_permissions](#role_has_permissions), [model_has_roles](#model_has_roles), [model_has_permissions](#model_has_permissions), [password_reset_tokens](#password_reset_tokens)
@@ -48,6 +46,8 @@ Model: `App\Models\Customer` · Soft delete (`deleted_at`)
 | `installation_location` | varchar(255) | ya |  |  |
 | `installation_date` | date | ya |  |  |
 | `status` | varchar(255) |  | `active` |  |
+| `is_mitra` | tinyint(1) |  | `0` | MUL |
+| `mitra_user_id` | bigint(20) unsigned | ya |  | UNI |
 | `notes` | text | ya |  |  |
 | `created_by` | bigint(20) unsigned | ya |  | MUL |
 | `updated_by` | bigint(20) unsigned | ya |  | MUL |
@@ -55,9 +55,9 @@ Model: `App\Models\Customer` · Soft delete (`deleted_at`)
 | `updated_at` | timestamp | ya |  |  |
 | `deleted_at` | timestamp | ya |  |  |
 
-**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+**Foreign key:** `created_by` → `users.id` (on delete set null); `mitra_user_id` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
 
-**Index:** `customers_alias_index` (alias); `customers_created_by_foreign` (created_by); UNIQUE `customers_customer_code_unique` (customer_code); UNIQUE `customers_nik_unique` (nik); UNIQUE `customers_npwp_unique` (npwp); `customers_updated_by_foreign` (updated_by)
+**Index:** `customers_alias_index` (alias); `customers_created_by_foreign` (created_by); UNIQUE `customers_customer_code_unique` (customer_code); `customers_is_mitra_index` (is_mitra); UNIQUE `customers_mitra_user_id_unique` (mitra_user_id); UNIQUE `customers_nik_unique` (nik); UNIQUE `customers_npwp_unique` (npwp); `customers_updated_by_foreign` (updated_by)
 
 ### code_sequences
 
@@ -149,6 +149,13 @@ Model: `App\Models\CustomerService` · Soft delete (`deleted_at`)
 | `first_billing_policy` | varchar(30) | ya |  |  |
 | `first_billing_snapshot` | longtext | ya |  |  |
 | `monthly_price` | decimal(15,2) |  |  |  |
+| `base_price` | decimal(15,2) | ya |  |  |
+| `price_components` | longtext | ya |  |  |
+| `bandwidth_down` | int(10) unsigned | ya |  |  |
+| `bandwidth_up` | int(10) unsigned | ya |  |  |
+| `price_per_mbps` | decimal(15,2) | ya |  |  |
+| `cashback_amount` | decimal(15,2) | ya |  |  |
+| `cashback_payout_day` | tinyint(3) unsigned | ya |  |  |
 | `installation_fee` | decimal(15,2) |  | `0.00` |  |
 | `status` | varchar(255) |  | `pending` | MUL |
 | `suspension_tolerance_until` | date | ya |  |  |
@@ -175,6 +182,7 @@ Model: `App\Models\ServiceCatalog` · Soft delete (`deleted_at`)
 | `id` | bigint(20) unsigned |  |  | PRI auto_increment |
 | `code` | varchar(255) |  |  | UNI |
 | `name` | varchar(255) |  |  |  |
+| `service_type` | varchar(20) |  | `broadband` |  |
 | `description` | text | ya |  |  |
 | `is_active` | tinyint(1) |  | `1` |  |
 | `created_at` | timestamp | ya |  |  |
@@ -230,8 +238,12 @@ Model: `App\Models\ServicePackageChange`
 | `to_package_id` | bigint(20) unsigned | ya |  | MUL |
 | `from_package_name` | varchar(255) |  |  |  |
 | `to_package_name` | varchar(255) |  |  |  |
+| `from_speed` | varchar(50) | ya |  |  |
+| `to_speed` | varchar(50) | ya |  |  |
 | `from_price` | decimal(15,2) |  |  |  |
 | `to_price` | decimal(15,2) |  |  |  |
+| `from_breakdown` | longtext | ya |  |  |
+| `to_breakdown` | longtext | ya |  |  |
 | `direction` | varchar(20) |  |  |  |
 | `effective_date` | date |  |  |  |
 | `status` | varchar(20) |  | `scheduled` | MUL |
@@ -250,7 +262,7 @@ Model: `App\Models\ServicePackageChange`
 
 ### service_connections
 
-Pemetaan layanan ke router MikroTik & PPPoE secret.
+Pemetaan layanan ke router MikroTik & PPPoE secret; monitoring IP layanan dedicated/mitra (ip_*).
 
 Model: `App\Models\ServiceConnection`
 
@@ -261,6 +273,8 @@ Model: `App\Models\ServiceConnection`
 | `network_router_id` | bigint(20) unsigned | ya |  | MUL |
 | `pppoe_username` | varchar(255) | ya |  |  |
 | `ip_address` | varchar(255) | ya |  |  |
+| `monitor_method` | varchar(10) | ya |  |  |
+| `monitor_port` | smallint(5) unsigned | ya |  |  |
 | `mac_address` | varchar(255) | ya |  |  |
 | `olt` | varchar(255) | ya |  |  |
 | `pon` | varchar(255) | ya |  |  |
@@ -286,11 +300,18 @@ Model: `App\Models\ServiceConnection`
 | `ppp_last_seen_at` | timestamp | ya |  |  |
 | `ppp_down_since` | timestamp | ya |  |  |
 | `ppp_down_event_id` | bigint(20) unsigned | ya |  | MUL |
+| `ip_online` | tinyint(1) | ya |  |  |
+| `ip_latency_ms` | decimal(8,2) | ya |  |  |
+| `ip_loss_percent` | tinyint(3) unsigned | ya |  |  |
+| `ip_checked_at` | timestamp | ya |  |  |
+| `ip_last_seen_at` | timestamp | ya |  |  |
+| `ip_down_since` | timestamp | ya |  |  |
+| `ip_down_event_id` | bigint(20) unsigned | ya |  | MUL |
 | `last_synced_at` | timestamp | ya |  |  |
 
-**Foreign key:** `customer_service_id` → `customer_services.id` (on delete cascade); `mapped_by` → `users.id` (on delete set null); `network_router_id` → `network_routers.id` (on delete set null); `ppp_down_event_id` → `network_monitor_events.id` (on delete set null)
+**Foreign key:** `customer_service_id` → `customer_services.id` (on delete cascade); `ip_down_event_id` → `network_monitor_events.id` (on delete set null); `mapped_by` → `users.id` (on delete set null); `network_router_id` → `network_routers.id` (on delete set null); `ppp_down_event_id` → `network_monitor_events.id` (on delete set null)
 
-**Index:** `service_connections_customer_service_id_foreign` (customer_service_id); UNIQUE `service_connections_customer_service_id_unique` (customer_service_id); `service_connections_mapped_by_foreign` (mapped_by); UNIQUE `service_connections_network_router_id_pppoe_username_unique` (network_router_id,pppoe_username); `service_connections_ppp_down_event_id_foreign` (ppp_down_event_id)
+**Index:** `service_connections_customer_service_id_foreign` (customer_service_id); UNIQUE `service_connections_customer_service_id_unique` (customer_service_id); `service_connections_ip_down_event_id_foreign` (ip_down_event_id); `service_connections_mapped_by_foreign` (mapped_by); UNIQUE `service_connections_network_router_id_pppoe_username_unique` (network_router_id,pppoe_username); `service_connections_ppp_down_event_id_foreign` (ppp_down_event_id)
 
 ## Penagihan
 
@@ -346,6 +367,7 @@ Model: `App\Models\Billing` · Soft delete (`deleted_at`)
 | `monthly_price` | decimal(12,2) |  |  |  |
 | `subscription_amount` | decimal(12,2) | ya |  |  |
 | `prorate_snapshot` | longtext | ya |  |  |
+| `price_breakdown` | longtext | ya |  |  |
 | `installation_fee` | decimal(12,2) |  | `0.00` |  |
 | `discount` | decimal(12,2) |  | `0.00` |  |
 | `tax` | decimal(12,2) |  | `0.00` |  |
@@ -1263,6 +1285,93 @@ Model: `App\Models\NetworkSyncLog`
 
 **Index:** `network_sync_logs_network_router_id_type_id_index` (network_router_id,type,id); `network_sync_logs_triggered_by_foreign` (triggered_by)
 
+### network_monitor_events
+
+Riwayat gangguan client (PPPoE / dedicated, priority high di details) / router / area; dipangkas 90 hari setelah selesai.
+
+Model: `App\Models\NetworkMonitorEvent`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `kind` | varchar(10) |  |  | MUL |
+| `network_router_id` | bigint(20) unsigned | ya |  | MUL |
+| `customer_service_id` | bigint(20) unsigned | ya |  | MUL |
+| `pppoe_username` | varchar(255) | ya |  |  |
+| `group_type` | varchar(10) | ya |  |  |
+| `group_key` | varchar(255) | ya |  |  |
+| `label` | varchar(255) | ya |  |  |
+| `started_at` | timestamp |  | `current_timestamp()` | on update current_timestamp() |
+| `ended_at` | timestamp | ya |  |  |
+| `duration_seconds` | int(10) unsigned | ya |  |  |
+| `end_reason` | varchar(20) | ya |  |  |
+| `details` | longtext | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  | MUL |
+
+**Foreign key:** `customer_service_id` → `customer_services.id` (on delete set null); `network_router_id` → `network_routers.id` (on delete set null)
+
+**Index:** `network_monitor_events_customer_service_id_foreign` (customer_service_id); `network_monitor_events_kind_ended_at_index` (kind,ended_at); `network_monitor_events_kind_group_type_group_key_ended_at_index` (kind,group_type,group_key,ended_at); `network_monitor_events_network_router_id_foreign` (network_router_id); `network_monitor_events_updated_at_index` (updated_at)
+
+### revenue_shares
+
+Revenue share / cashback pelanggan mitra per tagihan lunas (terpisah dari invoice), dicairkan admin.
+
+Model: `App\Models\RevenueShare`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `number` | varchar(40) |  |  | UNI |
+| `customer_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_service_id` | bigint(20) unsigned |  |  | MUL |
+| `billing_id` | bigint(20) unsigned |  |  | UNI |
+| `customer_name` | varchar(255) |  |  |  |
+| `service_number` | varchar(50) |  |  |  |
+| `invoice_number` | varchar(50) |  |  |  |
+| `period_start` | date | ya |  |  |
+| `period_end` | date | ya |  |  |
+| `billing_total` | decimal(15,2) |  |  |  |
+| `amount` | decimal(15,2) |  |  |  |
+| `status` | varchar(20) |  | `pending` | MUL |
+| `payout_date` | date |  |  |  |
+| `paid_at` | timestamp | ya |  |  |
+| `paid_by` | bigint(20) unsigned | ya |  | MUL |
+| `payout_method` | varchar(30) | ya |  |  |
+| `payout_reference` | varchar(100) | ya |  |  |
+| `notes` | text | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_id` → `billings.id` (on delete restrict); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete restrict); `paid_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** UNIQUE `revenue_shares_billing_id_unique` (billing_id); `revenue_shares_created_by_foreign` (created_by); `revenue_shares_customer_id_status_index` (customer_id,status); `revenue_shares_customer_service_id_foreign` (customer_service_id); UNIQUE `revenue_shares_number_unique` (number); `revenue_shares_paid_by_foreign` (paid_by); `revenue_shares_status_payout_date_index` (status,payout_date); `revenue_shares_updated_by_foreign` (updated_by)
+
+### mitra_bandwidth_changes
+
+Riwayat bandwidth & harga internet per Mbps mitra reseller per tanggal berlaku (dasar hitung cashback prorata upgrade).
+
+Model: `App\Models\MitraBandwidthChange`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_service_id` | bigint(20) unsigned |  |  | MUL |
+| `effective_date` | date |  |  |  |
+| `bandwidth_down` | int(10) unsigned |  |  |  |
+| `bandwidth_up` | int(10) unsigned | ya |  |  |
+| `price_per_mbps` | decimal(15,2) |  |  |  |
+| `notes` | varchar(255) | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `customer_service_id` → `customer_services.id` (on delete cascade)
+
+**Index:** `mitra_bandwidth_changes_created_by_foreign` (created_by); UNIQUE `mitra_bw_service_date_unique` (customer_service_id,effective_date)
+
 ## Notifikasi, konfigurasi & audit
 
 ### notification_logs
@@ -1867,7 +1976,3 @@ Riwayat migration.
 | `id` | int(10) unsigned |  |  | PRI auto_increment |
 | `migration` | varchar(255) |  |  |  |
 | `batch` | int(11) |  |  |  |
-
-## Tabel lain
-
-- `network_monitor_events`

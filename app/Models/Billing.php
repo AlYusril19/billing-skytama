@@ -31,6 +31,7 @@ class Billing extends Model
         'monthly_price',
         'subscription_amount',
         'prorate_snapshot',
+        'price_breakdown',
         'installation_fee',
         'discount',
         'tax',
@@ -56,6 +57,8 @@ class Billing extends Model
 
         'prorate_snapshot' => 'array',
 
+        'price_breakdown' => 'array',
+
         'period_start' => 'date',
 
         'period_end' => 'date',
@@ -77,6 +80,22 @@ class Billing extends Model
         'paid_at' => 'datetime',
 
     ];
+
+    protected static function booted(): void
+    {
+        // Revenue share mitra dibuat saat tagihan lunas (dokumen terpisah dari invoice).
+        static::updated(function (Billing $billing) {
+            if ($billing->wasChanged('status')) {
+                app(\App\Services\RevenueShare\RevenueShareService::class)
+                    ->billingStatusChanged($billing, $billing->getOriginal('status'), $billing->status);
+            }
+        });
+    }
+
+    public function revenueShare()
+    {
+        return $this->hasOne(RevenueShare::class);
+    }
 
     /*
     |--------------------------------------------------------------------------

@@ -13,6 +13,12 @@ use Illuminate\Support\Str;
  */
 final class Permissions
 {
+    /**
+     * Role Gudang (kolom users.role) untuk akun mitra reseller. Akun ini tidak diberi role
+     * Billing; ditautkan ke mitra di menu Mitra Reseller dan hanya membuka halaman mitranya.
+     */
+    public const GUDANG_MITRA = 'mitra';
+
     public const SUPERADMIN = 'superadmin';
 
     public const ADMIN = 'admin';
@@ -106,6 +112,14 @@ final class Permissions
             'network.actions.request' => 'Ajukan suspend / restore jaringan',
             'network.actions.approve' => 'Setujui & jalankan suspend / restore jaringan',
         ]],
+        'mitras' => ['label' => 'Mitra Reseller', 'permissions' => [
+            'mitras.view' => 'Lihat daftar mitra reseller, rincian tarif, dan invoice mitra',
+            'mitras.manage' => 'Daftarkan / ubah mitra (bandwidth, tarif admin & BHP USO, cashback) dan buat / ubah invoice bulanan mitra',
+        ]],
+        'revenue_shares' => ['label' => 'Revenue Share Mitra', 'permissions' => [
+            'revenue-shares.view' => 'Lihat cashback / revenue share pelanggan mitra (reseller)',
+            'revenue-shares.manage' => 'Ubah nominal & tanggal cair, cairkan, dan batalkan revenue share mitra',
+        ]],
         'configurations' => ['label' => 'Konfigurasi', 'permissions' => [
             'configurations.manage' => 'Lihat & ubah konfigurasi',
         ]],
@@ -172,6 +186,8 @@ final class Permissions
             'collection.approve-payment', 'collection.target-manage', 'collection.report', 'collection.location',
             'payments.view', 'payments.verify', 'payments.manage', 'payments.reconcile',
             'cashier.operate', 'cashier.report', 'receipts.reprint',
+            'mitras.view', 'mitras.manage',
+            'revenue-shares.view', 'revenue-shares.manage',
         ],
         // Loket kantor: tanpa akses customer, billing, atau laporan lain.
         self::CASHIER => [

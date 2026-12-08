@@ -124,6 +124,21 @@ return [
         'require_mapping' => (bool) env('NETWORK_REQUIRE_MAPPING', false),
     ],
 
+    // Monitoring IP client layanan dedicated (tanpa PPPoE), dijalankan dari server billing.
+    'dedicated_monitor' => [
+        // Jumlah paket ping / percobaan TCP per pengecekan dan batas tunggu per paket (detik).
+        'probe_count' => (int) env('DEDICATED_PROBE_COUNT', 3),
+        'probe_timeout' => (int) env('DEDICATED_PROBE_TIMEOUT', 2),
+        // Gagal terus lebih lama dari ini (menit) baru dihitung "down" & dicatat ke riwayat.
+        'down_grace_minutes' => (int) env('DEDICATED_DOWN_GRACE_MINUTES', 3),
+        // Hasil cek lebih tua dari ini (menit) = status tidak diketahui (scheduler mati).
+        'stale_minutes' => (int) env('DEDICATED_STALE_MINUTES', 10),
+        // Jumlah proses ping yang dijalankan bersamaan.
+        'concurrency' => (int) env('DEDICATED_PROBE_CONCURRENCY', 20),
+        // Port bawaan metode TCP connect (dipakai bila ICMP diblokir).
+        'default_tcp_port' => (int) env('DEDICATED_DEFAULT_TCP_PORT', 80),
+    ],
+
     'billing_api' => [
         'key' => env('BILLING_API_KEY'),
         // Hak akses API key (Phase 10), dipisah koma. Kosong = hanya baca (semua *.view).

@@ -758,18 +758,30 @@ API ini hanya membaca database, tidak menghubungi router. Tidak ada No. HP, NIK,
 | GET | `/network/monitoring/summary` | Jumlah client per status, router online/offline, `outages` (router down & dugaan gangguan massal yang masih terbuka), `stale` (data > 15 menit), `last_checked_at`, `down_grace_minutes` |
 | GET | `/network/monitoring/routers` | Per router: `status`, `last_seen_at`, `last_checked_at`, `down_since`, `clients{total,online,down,reconnecting,never_online,unknown}` |
 | GET | `/network/monitoring/groups?by=village\|router` | Ringkasan per desa (nama desa disamakan tanpa beda huruf/spasi; `key` "" = tanpa desa) atau per router, `down_percent`, `outage_since` |
-| GET | `/network/monitoring/clients` | Daftar client. Filter: `state` (default `down`; `online`, `reconnecting`, `never_online`, `unknown`, `not_monitored`, `monitored`, `all`), `router_id`, `village` (`-` = tanpa desa), `search`, `per_page` (≤ 500), `page` |
-| GET | `/network/monitoring/events` | Riwayat gangguan `kind` = `client` \| `router` \| `area`, filter `since` (ISO 8601, berdasarkan `updated_at`), `open=1`, `limit` (≤ 500). `meta.next_since` dipakai untuk polling berikutnya |
+| GET | `/network/monitoring/clients` | Daftar client PPPoE **dan** dedicated/mitra. Filter: `state` (default `down`; `online`, `reconnecting`, `never_online`, `unknown`, `not_monitored`, `monitored`, `all`), `type` (`pppoe` \| `dedicated`), `priority` (`high` \| `normal`), `router_id`, `village` (`-` = tanpa desa), `search` (termasuk IP), `per_page` (≤ 500), `page`. Urutan: status, lalu `priority: high` lebih dulu |
+| GET | `/network/monitoring/events` | Riwayat gangguan `kind` = `client` \| `router` \| `area`, filter `since` (ISO 8601, berdasarkan `updated_at`), `open=1`, `priority` (`high` = gangguan client dedicated/mitra), `limit` (≤ 500). `meta.next_since` dipakai untuk polling berikutnya |
+| PUT | `/services/{id}/ip-monitoring` | **`network.mapping`**. Atur monitoring IP layanan dedicated/mitra: `ip_address` (kosong = berhenti dipantau), `monitor_method` `icmp` (bawaan) \| `tcp`, `monitor_port` (wajib untuk `tcp`), `notes`. Langsung dicek sekali; balasan berisi `state` dan `check{ok,latency_ms,loss_percent,error}`. 422 bila layanan bukan dedicated/mitra |
+
+**Prioritas tiket (`priority`)** — untuk web teknisi:
+
+| Field | Nilai | Arti |
+|---|---|---|
+| `type` (client) | `pppoe` | Client PPPoE broadband (dari `/ppp/active` router) |
+| | `dedicated` | Layanan dedicated / mitra, dipantau lewat ping ICMP / TCP connect dari server billing (`network:ping-dedicated`, tiap menit) |
+| `priority` (client & event) | `high` | Layanan dedicated / mitra → jadikan **tiket prioritas tinggi** |
+| | `normal` | Layanan biasa; event `router` / `area` juga `normal` (notifikasi web-nya sendiri tetap prioritas tinggi) |
+
+Client dedicated menambah field `ip_address`, `monitor_method`, `monitor_port`, `latency_ms` (rata-rata, hanya saat online), `loss_percent`, `checked_at`; `router`/`pppoe_username` bernilai null. Client PPPoE mengisi field itu null, kecuali `checked_at` (= cek router terakhir). Event client dedicated: `type: "dedicated"`, `group_type: "dedicated"`, `details{priority, service_number, ip_address, method, port, village, error}`, `pppoe_username` null. `summary` menambah `dedicated{monitored, online, down, reconnecting, never_online, unknown, not_monitored}` dan `dedicated_down_grace_minutes`. Dedicated **tidak** ikut deteksi gangguan area dan **tidak** dikirim ke Telegram / notifikasi per pelanggan.
 
 Status client (`state`):
 
 | state | Arti |
 |---|---|
 | `online` | Ada di `/ppp/active` (interface `<pppoe-NAMA>` running) |
-| `reconnecting` | Terputus kurang dari `NETWORK_CLIENT_DOWN_GRACE_MINUTES` (default 5) |
+| `reconnecting` | Terputus kurang dari `NETWORK_CLIENT_DOWN_GRACE_MINUTES` (default 5); dedicated: IP tidak merespons < `DEDICATED_DOWN_GRACE_MINUTES` (default 3) |
 | `down` | Terputus ≥ masa tenggang |
 | `never_online` | Belum pernah terlihat online sejak dipantau |
-| `unknown` | Router-nya tidak merespons / nonaktif |
+| `unknown` | Router-nya tidak merespons / nonaktif. Dedicated: belum pernah dicek atau hasil cek > `DEDICATED_STALE_MINUTES` (10) menit (scheduler mati) |
 | `not_monitored` | Layanan bukan aktif (suspend, pending, putus), pelanggan terarsip, atau secret hilang / disabled / profil isolir |
 
 Contoh `GET /network/monitoring/clients?state=down`:
@@ -780,14 +792,77 @@ Contoh `GET /network/monitoring/clients?state=down`:
     "service_id": 12, "service_number": "SVC000012",
     "customer": {"id": 7, "code": "CUS000007", "name": "Sinta", "alias": null},
     "village": "Dlimas", "router": {"id": 1, "name": "Home"},
+    "type": "pppoe", "priority": "normal", "package_name": "Paket 20 Mbps",
     "pppoe_username": "dlm14-sinta", "state": "down", "state_label": "Down",
     "ppp_address": null, "ppp_uptime": null,
+    "ip_address": null, "monitor_method": null, "monitor_port": null,
+    "latency_ms": null, "loss_percent": null, "checked_at": "2026-12-06T02:30:00.000000Z",
     "last_seen_at": "2026-12-06T02:10:00.000000Z",
     "down_since": "2026-12-06T02:12:00.000000Z", "down_minutes": 18
   }],
-  "meta": {"total": 1, "page": 1, "per_page": 100, "last_page": 1, "state": "down", "stale": false}
+  "meta": {"total": 1, "page": 1, "per_page": 100, "last_page": 1, "state": "down", "type": null, "priority": null, "stale": false}
 }
 ```
+
+Contoh client dedicated (`?type=dedicated&state=monitored`):
+
+```json
+{
+  "type": "dedicated", "priority": "high",
+  "service_id": 31, "service_number": "SVC000031", "package_name": "Dedicated 200 Mbps",
+  "customer": {"id": 20, "code": "SKY-0020", "name": "PT Contoh", "alias": null},
+  "village": "Sukamaju", "router": {"id": null, "name": null}, "pppoe_username": null,
+  "state": "down", "state_label": "Down",
+  "ip_address": "103.10.20.30", "monitor_method": "icmp", "monitor_port": null,
+  "latency_ms": null, "loss_percent": 100, "checked_at": "2026-12-08T03:04:00.000000Z",
+  "last_seen_at": "2026-12-08T03:00:00.000000Z", "down_since": "2026-12-08T03:01:00.000000Z", "down_minutes": 3
+}
+```
+
+### Layanan dedicated & mitra (harga kesepakatan)
+
+- Jenis layanan ditentukan katalog paket: `service_catalogs.service_type` = `broadband` \| `dedicated` (bisa dipilih di form katalog) \| `mitra` (katalog sistem, lihat **Mitra reseller** di bawah). Customer API (`GET /customers/{id}`) menambah pada setiap layanan: `service_type`, `price_breakdown` (dedicated/mitra), `bandwidth{download_mbps, upload_mbps}`, `cashback{amount, payout_day}` (mitra).
+- `price_breakdown` = `{base_price, components:[{key, name, type: percent|fixed, value, basis: base|subtotal|<key>, amount}], total, bandwidth_down, bandwidth_up}`. `total` = `monthly_price` yang ditagih. Tanpa PPN.
+- Tagihan (`GET /billings`, `/billings/{id}`) menambah `price_breakdown` (rincian harga bulanan saat tagihan dibuat; null untuk layanan biasa).
+- Ubah paket (`POST /services/{id}/package-changes[/preview]`) untuk paket dedicated (mitra ditolak, ubah lewat `/mitras/{id}`): kirim `base_price` (wajib), `price_components` (opsional; bawaan = komponen layanan saat ini), `bandwidth_down`, `bandwidth_up`. Riwayat (`GET .../package-changes`) menambah `from_speed`, `to_speed`, `from_breakdown`, `to_breakdown`; preview menambah `to_breakdown`.
+
+### Mitra reseller (menu sendiri, invoice per mitra per bulan)
+
+Permission `mitras.view` (baca) dan `mitras.manage` (daftar, ubah, buat / ubah invoice). Semua mitra memakai **satu paket sistem "Mitra Reseller"** (dibuat otomatis, tidak tampil di katalog / paket / daftar layanan / landing). Mitra **tidak ikut generate tagihan bulanan**, prorata, tagihan awal, atau Review Suspend. Tiap bulan admin mengirim **harga pokok** (total penjualan mitra bulan itu); invoice = pokok + komponen tarif mitra (bawaan biaya admin % dan BHP USO % dari harga pokok; tanpa PPN). Invoice mitra adalah `billings` biasa (dibayar lewat alur pembayaran yang sama, `price_breakdown` terisi) dan muncul di `/billings`.
+
+| Method | Path | Isi |
+|---|---|---|
+| GET | `/mitras` | Filter `search`, `status`. `meta.summary{active, unpaid_invoices, unpaid_total, cashback_pending}` |
+| GET | `/mitras/{id}` | Detail + `invoices[]` (12 terbaru) |
+| POST | `/mitras` | Data mitra diisi langsung (bukan pelanggan SKYTAMA): `name` (wajib), `pic?`, `phone?`, `email?`, `address?`; `bandwidth_down` (wajib, Mbps), `bandwidth_up?` (bawaan = download), `price_components?` (bawaan = tarif Konfigurasi), `price_per_mbps?` (harga internet per Mbps per bulan; bawaan = Konfigurasi `mitra_price_per_mbps`), `cashback_payout_day?` (1–28), `activation_date?` (juga tanggal riwayat bandwidth pertama), `notes?` → 201 |
+| PUT | `/mitras/{id}` | `name`, `pic?`, `phone?`, `email?`, `address?`, `bandwidth_down`, `bandwidth_up?`, `price_per_mbps?` (kosong = tetap), `effective_date?` (tanggal berlaku perubahan bandwidth / harga per Mbps, bawaan hari ini), `bandwidth_notes?`, `price_components?`, `cashback_payout_day?`, `status?` (`active` \| `suspended` \| `terminated`), `notes?`. Tarif baru hanya untuk invoice berikutnya; perubahan bandwidth / harga per Mbps dicatat di `bandwidth_history` |
+| POST | `/mitras/{id}/invoices/preview` | `base_price`, `period?` (`YYYY-MM`, bawaan bulan ini), `sla_downtime_hours?` → `{base_price, components[{key,name,type,value,basis,amount}], total, cashback{…}, period, suggested_downtime_hours}` tanpa menyimpan. `sla_downtime_hours` kosong = saran dari monitoring IP |
+| POST | `/mitras/{id}/invoices` | `period` (`YYYY-MM`), `base_price`, `sla_downtime_hours?` (jam gangguan bulan itu, 0–744, bawaan 0), `due_date?`, `notes?` → 201. Satu invoice per mitra per bulan (422 bila sudah ada; invoice yang dibatalkan dipakai lagi) |
+| PUT | `/mitras/{id}/invoices/{billing}` | `base_price`, `sla_downtime_hours?` (kosong = angka sebelumnya), `due_date?`, `notes?` — ubah nominal & hitung ulang cashback selama invoice belum dibayar sama sekali (422 bila sudah ada pembayaran) |
+
+| GET | `/mitra/me` | **Untuk token Gudang akun ber-role `mitra`** (tanpa permission): data mitranya sendiri + `invoices[]` + `revenue_shares[]{number, invoice_number, amount, payout_date, status, status_label, paid_at}`. 403 bila bukan akun mitra, 404 bila belum ditautkan admin. Akun mitra mendapat 403 di endpoint lain |
+
+`POST`/`PUT /mitras` juga menerima `mitra_user_id` (akun Gudang ber-role `mitra`, satu akun satu mitra; akun lain → 422).
+
+Bentuk mitra: `{id, service_number, status, mitra{id, code (MTR00001), name, pic, phone, email, address, user_id}, bandwidth{down, up, label}, price_per_mbps, bandwidth_history[{effective_date, bandwidth_down, bandwidth_up, price_per_mbps, notes}], price_components[], cashback{payout_day}, ip_monitoring{ip_address, method, state, priority: "high"}, unpaid_invoices, unpaid_total, activation_date, notes}`. Bentuk invoice: `{id, invoice_number, period, status, base_price, price_breakdown, total_amount, cashback, paid_amount, outstanding, due_date, paid_at}`; `price_breakdown.cashback` = `{segments[{from, to, days, bandwidth_down, price_per_mbps, cost}], days_in_month, internet_cost_before_sla, sla_downtime_hours, sla_uptime_percent, internet_cost, components_total, amount}`. `{id}` = id layanan mitra; id layanan non-mitra → 404. Mitra disimpan sebagai baris `customers` dengan `is_mitra = true` (agar invoice & pembayaran berjalan) dan **tidak** muncul di `GET /customers`.
+
+Contoh: tarif admin 10% & BHP USO 1,75%, `base_price` 5.000.000 → admin 500.000 + BHP USO 87.500 → `total` 5.587.500.
+
+**Cashback per invoice** = total invoice − (biaya internet + komponen invoice) = harga pokok − biaya internet, minimal 0. Biaya internet = Σ segmen riwayat bandwidth (harga/Mbps × Mbps × hari segmen / hari sebulan) × (1 − jam gangguan / (hari × 24)). Contoh: 300 Mbps × Rp 10.000 sebulan penuh tanpa gangguan = 3.000.000 → cashback 5.587.500 − 3.000.000 − 587.500 = **2.000.000**.
+
+### Revenue share mitra (cashback, terpisah dari invoice)
+
+Permission `revenue-shares.view` (baca) dan `revenue-shares.manage` (ubah, cairkan, batalkan). Dibuat otomatis saat invoice **mitra** lunas bila cashback invoice itu (`price_breakdown.cashback.amount`) > 0; tidak mengurangi tagihan.
+
+| Method | Path | Isi |
+|---|---|---|
+| GET | `/revenue-shares` | Filter `status` (`pending` \| `due` = menunggu & tanggal cair sudah tiba \| `paid` \| `cancelled`), `customer_id`, `search`, `payout_from`, `payout_to`, `per_page` (≤ 200). `meta.summary{pending_amount, pending_count, due_amount, due_count, paid_amount}` |
+| GET | `/revenue-shares/{id}` | Detail |
+| PUT | `/revenue-shares/{id}` | `amount`, `payout_date`, `notes` (hanya status `pending`) |
+| POST | `/revenue-shares/{id}/pay` | `payout_method` (`transfer` \| `cash` \| `deposit` \| `other`), `paid_at?`, `payout_reference?`, `notes?` |
+| POST | `/revenue-shares/{id}/cancel` | `reason?` |
+
+Bentuk data: `{id, number, status, status_label, customer{id,name}, service{id,service_number}, billing{id,invoice_number,total,period_start,period_end}, amount, payout_date, is_due, paid_at, payout_method, payout_reference, notes, created_at}`. Bila tagihan kembali belum lunas, revenue share yang belum cair otomatis `cancelled` (aktif lagi bila lunas kembali).
 
 ---
 

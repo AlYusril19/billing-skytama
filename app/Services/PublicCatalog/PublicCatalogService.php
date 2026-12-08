@@ -80,7 +80,7 @@ class PublicCatalogService
         return Cache::remember('public-catalog:packages', self::CACHE_SECONDS, fn () => ServicePackage::query()
             ->with('catalog:id,name,is_active')
             ->where('is_active', true)
-            ->whereHas('catalog', fn ($q) => $q->where('is_active', true))
+            ->whereHas('catalog', fn ($q) => $q->where('is_active', true)->withoutMitra())
             ->orderBy('monthly_price')
             ->orderBy('name')
             ->get()

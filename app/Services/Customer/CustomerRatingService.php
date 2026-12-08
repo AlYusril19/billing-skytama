@@ -47,6 +47,7 @@ class CustomerRatingService
 
         Customer::query()
             ->select(['id', 'installation_date'])
+            ->regular()
             ->when($customerIds !== null, fn ($q) => $q->whereIn('id', $customerIds))
             ->whereHas('services', fn ($q) => $q->whereIn('status', self::RATED_STATUSES))
             ->chunkById(self::CHUNK, function (Collection $customers) use ($customerIds, $today, $now, $referencePrice, &$rated, &$ratedIds) {

@@ -49,6 +49,9 @@ class UpdateConfigurationRequest extends FormRequest
             'configurations.template_payment_received' => ['sometimes', 'required', 'string', 'max:2000'],
 
             'configurations.service_prefix' => ['sometimes', 'required', 'alpha_num', 'max:10'],
+            'configurations.dedicated_admin_fee_percent' => ['sometimes', 'required', 'numeric', 'between:0,100'],
+            'configurations.dedicated_bhp_uso_percent' => ['sometimes', 'required', 'numeric', 'between:0,100'],
+            'configurations.mitra_price_per_mbps' => ['sometimes', 'required', 'numeric', 'min:0', 'max:9999999999'],
 
             'configurations.customer_code_prefix' => ['sometimes', 'nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9\-\/._]*$/'],
             'configurations.customer_code_format' => ['sometimes', 'required', 'string', 'max:40'],

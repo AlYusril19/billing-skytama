@@ -26,6 +26,8 @@ use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\PortalAdminController;
 use App\Http\Controllers\Api\V1\PortalController;
 use App\Http\Controllers\Api\V1\PublicCatalogController;
+use App\Http\Controllers\Api\V1\RevenueShareController;
+use App\Http\Controllers\Api\V1\MitraController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -97,6 +99,9 @@ Route::prefix('v1')
 
             Route::put('auth/password', [AuthController::class, 'changePassword'])
                 ->name('auth.password');
+
+            // Akun Gudang ber-role "mitra": data mitranya sendiri (hanya baca).
+            Route::get('mitra/me', [MitraController::class, 'me'])->name('mitra.me');
 
             // Customer
             Route::get('customers', [CustomerController::class, 'index'])
@@ -232,6 +237,9 @@ Route::prefix('v1')
                 ->middleware(['perm:network.mapping', 'throttle:action'])->name('services.network-mapping.update');
             Route::delete('services/{service}/network-mapping', [NetworkRouterController::class, 'unmap'])
                 ->middleware('perm:network.mapping')->name('services.network-mapping.destroy');
+            // Dedicated / mitra: monitoring IP client (ICMP / TCP), tanpa PPPoE.
+            Route::put('services/{service}/ip-monitoring', [NetworkMonitoringController::class, 'configureIp'])
+                ->middleware(['perm:network.mapping', 'throttle:action'])->name('services.ip-monitoring.update');
 
             // Deposit / saldo pelanggan
             Route::get('deposits', [FinanceController::class, 'deposits'])
@@ -291,6 +299,30 @@ Route::prefix('v1')
                 Route::post('portal-accounts/{account}/enable', [PortalAdminController::class, 'enable'])->name('portal-accounts.enable');
                 Route::post('portal-change-requests/{changeRequest}/approve', [PortalAdminController::class, 'approveChange'])->name('portal-change-requests.approve');
                 Route::post('portal-change-requests/{changeRequest}/reject', [PortalAdminController::class, 'rejectChange'])->name('portal-change-requests.reject');
+            });
+
+            // Mitra reseller: satu paket sistem, invoice dihitung per mitra tiap bulan
+            Route::middleware('perm:mitras.view')->group(function () {
+                Route::get('mitras', [MitraController::class, 'index'])->name('mitras.index');
+                Route::get('mitras/{service}', [MitraController::class, 'show'])->name('mitras.show');
+            });
+            Route::middleware(['perm:mitras.manage', 'throttle:action'])->group(function () {
+                Route::post('mitras', [MitraController::class, 'store'])->name('mitras.store');
+                Route::put('mitras/{service}', [MitraController::class, 'update'])->name('mitras.update');
+                Route::post('mitras/{service}/invoices/preview', [MitraController::class, 'preview'])->name('mitras.invoices.preview');
+                Route::post('mitras/{service}/invoices', [MitraController::class, 'invoice'])->name('mitras.invoices.store');
+                Route::put('mitras/{service}/invoices/{billing}', [MitraController::class, 'reviseInvoice'])->name('mitras.invoices.update');
+            });
+
+            // Revenue share / cashback mitra (terpisah dari invoice tagihan)
+            Route::middleware('perm:revenue-shares.view')->group(function () {
+                Route::get('revenue-shares', [RevenueShareController::class, 'index'])->name('revenue-shares.index');
+                Route::get('revenue-shares/{revenueShare}', [RevenueShareController::class, 'show'])->name('revenue-shares.show');
+            });
+            Route::middleware(['perm:revenue-shares.manage', 'throttle:action'])->group(function () {
+                Route::put('revenue-shares/{revenueShare}', [RevenueShareController::class, 'update'])->name('revenue-shares.update');
+                Route::post('revenue-shares/{revenueShare}/pay', [RevenueShareController::class, 'pay'])->name('revenue-shares.pay');
+                Route::post('revenue-shares/{revenueShare}/cancel', [RevenueShareController::class, 'cancel'])->name('revenue-shares.cancel');
             });
 
             // Ubah paket layanan (upgrade / downgrade)

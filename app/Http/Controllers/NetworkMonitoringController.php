@@ -52,6 +52,8 @@ class NetworkMonitoringController extends Controller
         return [
             'state' => ['nullable', Rule::in(array_merge(['all', 'monitored'], array_keys(ClientMonitoringService::STATES)))],
             'group' => ['nullable', Rule::in(['router', 'village'])],
+            'type' => ['nullable', Rule::in(array_keys(ClientMonitoringService::TYPES))],
+            'priority' => ['nullable', Rule::in([ClientMonitoringService::PRIORITY_HIGH, ClientMonitoringService::PRIORITY_NORMAL])],
             'router_id' => ['nullable', 'integer'],
             'village' => ['nullable', 'string', 'max:100'],
             'search' => ['nullable', 'string', 'max:100'],

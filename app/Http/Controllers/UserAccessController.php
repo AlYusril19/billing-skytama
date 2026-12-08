@@ -28,7 +28,7 @@ class UserAccessController extends Controller
         ]);
 
         $users = User::query()
-            ->with('roles')
+            ->with(['roles', 'mitraProfile.services'])
             // Bawaan hanya akun aktif; akun nonaktif tampil bila difilter.
             ->when(($filters['status'] ?? 'aktif') === 'aktif', fn ($q) => $q->active())
             ->when(($filters['status'] ?? null) === 'nonaktif', fn ($q) => $q->whereRaw('LOWER(TRIM(COALESCE(status, \'\'))) <> ?', [User::STATUS_ACTIVE]))
@@ -36,9 +36,11 @@ class UserAccessController extends Controller
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")))
             ->when($filters['role'] ?? null, function ($q, $role) {
-                $role === '_none'
-                    ? $q->whereDoesntHave('roles')->whereRaw('LOWER(role) <> ?', ['superadmin'])
-                    : $q->whereHas('roles', fn ($q) => $q->where('name', $role));
+                $role === '_mitra'
+                    ? $q->mitraAccounts()
+                    : ($role === '_none'
+                    ? $q->whereDoesntHave('roles')->whereRaw('LOWER(role) <> ?', ['superadmin'])->whereRaw("LOWER(TRIM(COALESCE(role, ''))) <> ?", [\App\Support\Permissions::GUDANG_MITRA])
+                    : $q->whereHas('roles', fn ($q) => $q->where('name', $role)));
             })
             ->orderBy('name')
             ->paginate(25)
@@ -52,6 +54,11 @@ class UserAccessController extends Controller
 
     public function edit(User $user)
     {
+        if ($user->isMitraAccount()) {
+            return redirect()->route('users.index')
+                ->with('error', "{$user->name} adalah akun mitra (role Gudang \"mitra\"), tidak diberi role Billing. Tautkan di menu Mitra Reseller.");
+        }
+
         return view('users.edit', [
             'user' => $user->load('roles'),
             'roles' => Role::where('guard_name', 'web')->withCount('permissions')->orderBy('name')->get(),

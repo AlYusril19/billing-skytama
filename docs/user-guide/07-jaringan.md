@@ -37,6 +37,23 @@ Notifikasi (lonceng di web dan Telegram grup jaringan):
 - **Kemungkinan gangguan Desa X / router Y**: minimal 3 client dan minimal 30% client di desa/router itu down bersamaan, lalu kabar saat sudah pulih.
 - Client yang down sendirian tidak dikirim ke Telegram satu per satu.
 
+## Pelanggan dedicated & mitra: monitoring IP
+
+Pelanggan **dedicated** dan **mitra** (reseller) tidak memakai PPPoE. Mereka dipantau lewat **IP client**:
+
+1. Buka **Jaringan → Pemetaan PPPoE**, cari pelanggannya (berlabel *Dedicated* / *Mitra · tanpa PPPoE*), klik **Atur IP** (untuk mitra juga bisa dari tombol **Monitoring IP** di halaman mitra).
+2. Isi **Alamat IP client** yang bisa dijangkau dari server billing (IP publik atau lewat VPN).
+3. Pilih **Metode**: *Ping (ICMP)*, atau *TCP connect (port)* bila perangkat client memblokir ping (isi port, misalnya 80, 443, atau 8291).
+4. Klik **Simpan & Cek Sekarang**. Hasil cek pertama (merespons / tidak, latensi) langsung tampil.
+
+Setelah itu server mengecek IP tersebut **setiap menit**:
+
+- Di **Monitoring Client**, pelanggan ini bertanda **Dedicated** dan **Prioritas tinggi**, dengan IP, latensi, dan packet loss. Filter **Jenis → Dedicated (IP)** untuk melihat semuanya; kartu **Dedicated Down** menghitung yang sedang down.
+- **Down** = IP tidak merespons 3 menit atau lebih. Di bawah itu tampil *Baru terputus*.
+- Tidak ada notifikasi Telegram/WhatsApp per pelanggan. Aplikasi teknisi membaca tanda `priority: high` dari API monitoring dan menjadikannya tiket prioritas tinggi.
+- Pelanggan dedicated/mitra yang disuspend, putus, atau diarsipkan tidak dipantau.
+- Kosongkan alamat IP lalu simpan untuk berhenti memantau.
+
 ## Memetakan pelanggan ke PPPoE
 
 Di **Jaringan → Pemetaan PPPoE**, hubungkan setiap layanan dengan **router dan username PPPoE**-nya. Setelah dipetakan:
@@ -58,6 +75,8 @@ Pantau semuanya di **Jaringan → Tindakan Jaringan** (live, setiap 10 detik). S
 ## Ubah paket pelanggan
 
 Billing **tidak** mengubah profil kecepatan PPPoE di router saat pelanggan ganti paket. Setelah admin mengubah paket, sesuaikan profilnya di router secara manual.
+
+Untuk pelanggan dedicated, **Ubah Paket** meminta harga pokok kesepakatan baru dan bandwidth baru. Total tagihan (pokok + biaya admin + BHP USO) dihitung otomatis; riwayat bandwidth dan harga tampil di kolom Riwayat Ubah Paket. Bandwidth mitra reseller diubah di **Mitra Reseller → Ubah Tarif**. Limit bandwidth di perangkat tetap diubah manual.
 
 ## Menambah router baru
 

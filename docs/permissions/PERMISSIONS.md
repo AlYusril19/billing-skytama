@@ -1,9 +1,9 @@
 # Matriks Role & Permission (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-04 09:02 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-08 07:07 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
-Total **71 permission** dalam 21 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`.
+Total **76 permission** dalam 23 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`.
 
 Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk role sistem (`Permissions::DEFAULTS`). Superadmin juga lolos semua pengecekan lewat `Gate::before` (user dengan role Gudang `superadmin` atau role Billing `superadmin`).
 
@@ -118,18 +118,32 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
 |---|---|---|---|---|---|---|---|
-| `network.view` | Lihat dashboard jaringan, router, status PPPoE & riwayat tindakan | ✓ | ✓ D | ✓ D |  |  | 13 route |
-| `network.monitoring.view` | Lihat monitoring client & router (halaman dan API, mis. web monitoring Telegram) | ✓ | ✓ D | ✓ D |  |  | 6 route (bersama `network.view`) |
+| `network.view` | Lihat dashboard jaringan, router, status PPPoE & riwayat tindakan | ✓ | ✓ D | ✓ D |  |  | 19 route |
+| `network.monitoring.view` | Lihat monitoring client & router (halaman dan API, mis. web monitoring Telegram) | ✓ | ✓ D | ✓ D |  |  | 6 route |
 | `network.routers.manage` | Kelola router MikroTik (tambah, ubah, tes koneksi) | ✓ | ✓ D |  |  |  | 10 route |
-| `network.mapping` | Petakan layanan ke PPPoE secret & jalankan sinkronisasi | ✓ | ✓ D |  |  |  | 7 route |
+| `network.mapping` | Petakan layanan ke PPPoE secret & jalankan sinkronisasi | ✓ | ✓ D |  |  |  | 10 route |
 | `network.actions.request` | Ajukan suspend / restore jaringan | ✓ | ✓ D | ✓ D |  |  | 5 route |
 | `network.actions.approve` | Setujui & jalankan suspend / restore jaringan | ✓ | ✓ D |  |  |  | 6 route |
+
+## Mitra Reseller
+
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
+|---|---|---|---|---|---|---|---|
+| `mitras.view` | Lihat daftar mitra reseller, rincian tarif, dan invoice mitra | ✓ | ✓ D |  |  |  | 4 route |
+| `mitras.manage` | Daftarkan / ubah mitra (bandwidth, tarif admin & BHP USO, cashback) dan buat / ubah invoice bulanan mitra | ✓ | ✓ D |  |  |  | 11 route |
+
+## Revenue Share Mitra
+
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
+|---|---|---|---|---|---|---|---|
+| `revenue-shares.view` | Lihat cashback / revenue share pelanggan mitra (reseller) | ✓ | ✓ D |  |  |  | 5 route |
+| `revenue-shares.manage` | Ubah nominal & tanggal cair, cairkan, dan batalkan revenue share mitra | ✓ | ✓ D |  |  |  | 6 route |
 
 ## Konfigurasi
 
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
 |---|---|---|---|---|---|---|---|
-| `configurations.manage` | Lihat & ubah konfigurasi | ✓ | ✓ D |  |  |  | 2 route |
+| `configurations.manage` | Lihat & ubah konfigurasi | ✓ | ✓ D |  |  |  | 4 route |
 
 ## Hak Akses
 
@@ -178,11 +192,11 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `landing.view` | Lihat konfigurasi landing page | ✓ | ✓ D |  |  |  | 14 route |
 | `landing.settings` | Ubah pengaturan landing page (WA admin/sales, profil, SEO, area jangkauan) | ✓ | ✓ D |  |  |  | 2 route |
 | `landing.banners` | Kelola slider / banner | ✓ | ✓ D |  |  |  | 8 route |
-| `landing.services` | Kelola layanan tambahan | ✓ | ✓ D |  |  |  | 8 route |
-| `landing.posts` | Kelola berita & acara | ✓ | ✓ D |  |  |  | 10 route |
+| `landing.services` | Kelola layanan tambahan | ✓ | ✓ D |  |  |  | 12 route |
+| `landing.posts` | Kelola berita & acara | ✓ | ✓ D |  |  |  | 14 route |
 | `landing.gallery` | Kelola galeri dokumentasi | ✓ | ✓ D |  |  |  | 10 route |
-| `landing.promos` | Kelola promo paket internet | ✓ | ✓ D |  |  |  | 8 route |
-| `landing.packages` | Kelola tampilan & status publikasi paket di landing page | ✓ | ✓ D |  |  |  | 3 route |
+| `landing.promos` | Kelola promo paket internet | ✓ | ✓ D |  |  |  | 12 route |
+| `landing.packages` | Kelola tampilan & status publikasi paket di landing page | ✓ | ✓ D |  |  |  | 6 route |
 
 ## Ketergantungan (`Permissions::REQUIRES`)
 
@@ -216,7 +230,7 @@ Permission **petugas kolektif** (`collection.tasks`, `collection.visit`, `collec
 
 ## Permission API key (`X-API-Key`)
 
-Default hanya baca: semua `*.view` kecuali `audit.view`. Bisa diganti lewat env `BILLING_API_PERMISSIONS` (daftar dipisah koma). Saat ini: `customers.view`, `customer-ratings.view`, `services.view`, `catalog.view`, `billings.view`, `billing-periods.view`, `payments.view`, `deposits.view`, `compensations.view`, `collection-target.view`, `reports.view`, `notifications.view`, `network.view`, `network.monitoring.view`, `portal.view`, `collection.view`, `landing.view`.
+Default hanya baca: semua `*.view` kecuali `audit.view`. Bisa diganti lewat env `BILLING_API_PERMISSIONS` (daftar dipisah koma). Saat ini: `customers.view`, `customer-ratings.view`, `services.view`, `catalog.view`, `billings.view`, `billing-periods.view`, `payments.view`, `deposits.view`, `compensations.view`, `collection-target.view`, `reports.view`, `notifications.view`, `network.view`, `network.monitoring.view`, `mitras.view`, `revenue-shares.view`, `portal.view`, `collection.view`, `landing.view`.
 
 ## Pemeriksaan konsistensi
 
