@@ -265,8 +265,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | PUT | `/landing-page/banners/{landingBanner}` | landing.admin.banners.update | landing.banners |  | Banner@update |
 | DELETE | `/landing-page/banners/{landingBanner}` | landing.admin.banners.destroy | landing.banners |  | Banner@destroy |
 | GET | `/landing-page/banners/{landingBanner}/edit` | landing.admin.banners.edit | landing.banners |  | Banner@edit |
-| POST, PUT | `/landing-page/{posts,services,promos}/preview`, `.../{id}/preview`, `/landing-page/packages/{servicePackage}/preview` | landing.admin.{posts,services,promos}.preview(.edit), landing.admin.packages.preview | landing.posts / services / promos / packages |  | Preview@previewPost / previewService / previewPromo / previewPackage |
-| POST | `/landing-page/editor-images` | landing.admin.editor-images.store | landing.posts / services / promos / packages |  | EditorImage@store |
+| POST | `/landing-page/editor-images` | landing.admin.editor-images.store | landing.posts / landing.services / landing.promos / landing.packages | action | EditorImage@store |
 | GET | `/landing-page/gallery` | landing.admin.gallery.index | landing.view |  | Gallery@index |
 | POST | `/landing-page/gallery` | landing.admin.gallery.store | landing.gallery |  | Gallery@store |
 | PUT | `/landing-page/gallery/{landingGalleryItem}` | landing.admin.gallery.update | landing.gallery |  | Gallery@update |
@@ -277,25 +276,32 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/landing-page/packages` | landing.admin.packages.index | landing.view |  | Package@index |
 | PUT | `/landing-page/packages/{servicePackage}` | landing.admin.packages.update | landing.packages |  | Package@update |
 | GET | `/landing-page/packages/{servicePackage}/edit` | landing.admin.packages.edit | landing.packages |  | Package@edit |
+| POST/PUT | `/landing-page/packages/{servicePackage}/preview` | landing.admin.packages.preview | landing.packages | action | Preview@previewPackage |
 | GET | `/landing-page/posts` | landing.admin.posts.index | landing.view |  | Post@index |
 | POST | `/landing-page/posts` | landing.admin.posts.store | landing.posts |  | Post@store |
 | GET | `/landing-page/posts/create` | landing.admin.posts.create | landing.posts |  | Post@create |
+| POST/PUT | `/landing-page/posts/preview` | landing.admin.posts.preview | landing.posts | action | Preview@previewPost |
 | PUT | `/landing-page/posts/{landingPost}` | landing.admin.posts.update | landing.posts |  | Post@update |
 | DELETE | `/landing-page/posts/{landingPost}` | landing.admin.posts.destroy | landing.posts |  | Post@destroy |
 | GET | `/landing-page/posts/{landingPost}/edit` | landing.admin.posts.edit | landing.posts |  | Post@edit |
+| POST/PUT | `/landing-page/posts/{landingPost}/preview` | landing.admin.posts.preview.edit | landing.posts | action | Preview@previewPost |
 | POST | `/landing-page/posts/{landingPost}/status` | landing.admin.posts.status | landing.posts |  | Post@status |
 | GET | `/landing-page/promos` | landing.admin.promos.index | landing.view |  | Promo@index |
 | POST | `/landing-page/promos` | landing.admin.promos.store | landing.promos |  | Promo@store |
 | GET | `/landing-page/promos/create` | landing.admin.promos.create | landing.promos |  | Promo@create |
+| POST/PUT | `/landing-page/promos/preview` | landing.admin.promos.preview | landing.promos | action | Preview@previewPromo |
 | PUT | `/landing-page/promos/{landingPromo}` | landing.admin.promos.update | landing.promos |  | Promo@update |
 | DELETE | `/landing-page/promos/{landingPromo}` | landing.admin.promos.destroy | landing.promos |  | Promo@destroy |
 | GET | `/landing-page/promos/{landingPromo}/edit` | landing.admin.promos.edit | landing.promos |  | Promo@edit |
+| POST/PUT | `/landing-page/promos/{landingPromo}/preview` | landing.admin.promos.preview.edit | landing.promos | action | Preview@previewPromo |
 | GET | `/landing-page/services` | landing.admin.services.index | landing.view |  | AddonService@index |
 | POST | `/landing-page/services` | landing.admin.services.store | landing.services |  | AddonService@store |
 | GET | `/landing-page/services/create` | landing.admin.services.create | landing.services |  | AddonService@create |
+| POST/PUT | `/landing-page/services/preview` | landing.admin.services.preview | landing.services | action | Preview@previewService |
 | PUT | `/landing-page/services/{landingService}` | landing.admin.services.update | landing.services |  | AddonService@update |
 | DELETE | `/landing-page/services/{landingService}` | landing.admin.services.destroy | landing.services |  | AddonService@destroy |
 | GET | `/landing-page/services/{landingService}/edit` | landing.admin.services.edit | landing.services |  | AddonService@edit |
+| POST/PUT | `/landing-page/services/{landingService}/preview` | landing.admin.services.preview.edit | landing.services | action | Preview@previewService |
 | PUT | `/landing-page/settings` | landing.admin.settings.update | landing.settings | action | Overview@update |
 
 ### Penagihan kolektif
@@ -347,6 +353,14 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 
 | Method | URL | Nama route | Permission | Throttle | Controller@method |
 |---|---|---|---|---|---|
+| GET | `/akun-mitra` | mitra-portal.index | _login_ |  | MitraPortal@index |
+| GET | `/akun-mitra/invoices/{billing}` | mitra-portal.invoice | _login_ |  | MitraPortal@invoice |
+| GET | `/bank-accounts` | bank-accounts.index | bank-accounts.manage |  | CompanyBankAccount@index |
+| POST | `/bank-accounts` | bank-accounts.store | bank-accounts.manage |  | CompanyBankAccount@store |
+| GET | `/bank-accounts/create` | bank-accounts.create | bank-accounts.manage |  | CompanyBankAccount@create |
+| PUT/PATCH | `/bank-accounts/{bank_account}` | bank-accounts.update | bank-accounts.manage |  | CompanyBankAccount@update |
+| DELETE | `/bank-accounts/{bank_account}` | bank-accounts.destroy | bank-accounts.manage |  | CompanyBankAccount@destroy |
+| GET | `/bank-accounts/{bank_account}/edit` | bank-accounts.edit | bank-accounts.manage |  | CompanyBankAccount@edit |
 | GET | `/billings/payment-matrix` | billings.payment-matrix | reports.view / collection.view / collection.report / collection.tasks |  | PaymentMatrix@index |
 | GET | `/billings/payment-matrix/export` | billings.payment-matrix.export | reports.view / collection.view / collection.report / collection.tasks | action | PaymentMatrix@export |
 | GET | `/billings/{billing}/kwitansi` | billings.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@latest |
@@ -363,6 +377,25 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/kwitansi/cetak-ulang/{reprintRequest}/setujui` | receipts.reprint-requests.approve | receipts.reprint |  | ReceiptReprint@approve |
 | POST | `/kwitansi/cetak-ulang/{reprintRequest}/tolak` | receipts.reprint-requests.reject | receipts.reprint |  | ReceiptReprint@reject |
 | GET | `/live/summary` | live.summary | _login + role Billing_ |  | Live@summary |
+| GET | `/mitras` | mitras.index | mitras.view |  | Mitra@index |
+| POST | `/mitras` | mitras.store | mitras.manage | action | Mitra@store |
+| GET | `/mitras/create` | mitras.create | mitras.manage |  | Mitra@create |
+| POST | `/mitras/take-down/{takedown}/setujui` | mitras.takedowns.approve | mitras.invoices.takedown | action | Mitra@approveTakedown |
+| POST | `/mitras/take-down/{takedown}/tolak` | mitras.takedowns.reject | mitras.invoices.takedown | action | Mitra@rejectTakedown |
+| PUT | `/mitras/{service}` | mitras.update | mitras.manage | action | Mitra@update |
+| GET | `/mitras/{service}` | mitras.show | mitras.view |  | Mitra@show |
+| POST | `/mitras/{service}/bandwidth` | mitras.bandwidth.store | mitras.manage | action | Mitra@storeBandwidth |
+| POST | `/mitras/{service}/bandwidth/lanjutkan` | mitras.bandwidth.carry-over | mitras.manage | action | Mitra@carryOverBandwidth |
+| PUT | `/mitras/{service}/bandwidth/{change}` | mitras.bandwidth.update | mitras.manage | action | Mitra@updateBandwidth |
+| DELETE | `/mitras/{service}/bandwidth/{change}` | mitras.bandwidth.destroy | mitras.manage | action | Mitra@destroyBandwidth |
+| GET | `/mitras/{service}/edit` | mitras.edit | mitras.manage |  | Mitra@edit |
+| POST | `/mitras/{service}/invoices` | mitras.invoices.store | mitras.manage | action | Mitra@invoice |
+| GET | `/mitras/{service}/invoices/preview` | mitras.invoices.preview | mitras.manage |  | Mitra@preview |
+| PUT | `/mitras/{service}/invoices/{billing}` | mitras.invoices.update | mitras.manage | action | Mitra@reviseInvoice |
+| POST | `/mitras/{service}/invoices/{billing}/take-down` | mitras.invoices.takedown | mitras.manage | action | Mitra@requestTakedown |
+| PUT | `/network/dedicated/{service}` | network.dedicated.update | network.mapping | action | DedicatedMonitor@update |
+| GET | `/network/dedicated/{service}/edit` | network.dedicated.edit | network.mapping |  | DedicatedMonitor@edit |
+| GET | `/network/monitoring` | network.monitoring.index | network.view / network.monitoring.view |  | NetworkMonitoring@index |
 | GET | `/opening-balances` | opening-balances.index | billing.opening-balance |  | OpeningBalance@index |
 | POST | `/opening-balances` | opening-balances.store | billing.opening-balance | sensitive | OpeningBalance@store |
 | POST | `/opening-balances/preview` | opening-balances.preview | billing.opening-balance | action | OpeningBalance@preview |
@@ -388,6 +421,12 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/pusat-notifikasi/{notification}/belum-dibaca` | inbox.unread | _login + role Billing_ | action | NotificationCenter@unread |
 | GET | `/pusat-notifikasi/{notification}/buka` | inbox.open | _login + role Billing_ |  | NotificationCenter@open |
 | POST | `/pusat-notifikasi/{notification}/pulihkan` | inbox.restore | _login + role Billing_ | action | NotificationCenter@restore |
+| GET | `/revenue-shares` | revenue-shares.index | revenue-shares.view |  | RevenueShare@index |
+| GET | `/revenue-shares/{revenueShare}` | revenue-shares.show | revenue-shares.view |  | RevenueShare@show |
+| PUT | `/revenue-shares/{revenueShare}` | revenue-shares.update | revenue-shares.manage | action | RevenueShare@update |
+| POST | `/revenue-shares/{revenueShare}/cancel` | revenue-shares.cancel | revenue-shares.manage | action | RevenueShare@cancel |
+| GET | `/revenue-shares/{revenueShare}/document` | revenue-shares.document | revenue-shares.view |  | RevenueShare@document |
+| POST | `/revenue-shares/{revenueShare}/pay` | revenue-shares.pay | revenue-shares.manage | action | RevenueShare@pay |
 | GET | `/sistem/kesehatan-server` | system.server-health | _login + role Billing_ |  | ServerHealth |
 
 ## Web — Portal pelanggan
@@ -623,11 +662,11 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 
 | Method | URL | Nama route | Permission | Throttle | Controller@method |
 |---|---|---|---|---|---|
-| POST | `/api/v1/landing/editor-images` | api.v1.landing.editor-images.store | landing.posts / services / promos / packages | api | EditorImage@store |
 | GET | `/api/v1/landing/banners` | api.v1.landing.banners.index | landing.view | api | AdminContent@banners |
 | POST | `/api/v1/landing/banners` | api.v1.landing.banners.store | landing.banners | api | AdminContent@storeBanner |
 | PUT/POST | `/api/v1/landing/banners/{landingBanner}` | api.v1.landing.banners.update | landing.banners | api | AdminContent@updateBanner |
 | DELETE | `/api/v1/landing/banners/{landingBanner}` | api.v1.landing.banners.destroy | landing.banners | api | AdminContent@destroyBanner |
+| POST | `/api/v1/landing/editor-images` | api.v1.landing.editor-images.store | landing.posts / landing.services / landing.promos / landing.packages | api | EditorImage@store |
 | GET | `/api/v1/landing/gallery` | api.v1.landing.gallery.index | landing.view | api | AdminContent@gallery |
 | POST | `/api/v1/landing/gallery` | api.v1.landing.gallery.store | landing.gallery | api | AdminContent@uploadGallery |
 | PUT/POST | `/api/v1/landing/gallery/{landingGalleryItem}` | api.v1.landing.gallery.update | landing.gallery | api | AdminContent@updateGalleryItem |
@@ -691,15 +730,47 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 
 | Method | URL | Nama route | Permission | Throttle | Controller@method |
 |---|---|---|---|---|---|
+| GET | `/api/v1/bank-accounts` | api.v1.bank-accounts.index | payments.view / payments.create / deposits.create / bank-accounts.manage | api | BankAccount@index |
+| POST | `/api/v1/bank-accounts` | api.v1.bank-accounts.store | bank-accounts.manage | api, action | BankAccount@store |
+| PUT | `/api/v1/bank-accounts/{bankAccount}` | api.v1.bank-accounts.update | bank-accounts.manage | api, action | BankAccount@update |
+| DELETE | `/api/v1/bank-accounts/{bankAccount}` | api.v1.bank-accounts.destroy | bank-accounts.manage | api, action | BankAccount@destroy |
 | GET | `/api/v1/customer-ratings` | api.v1.customer-ratings.index | customer-ratings.view | api | CustomerRating@index |
 | GET | `/api/v1/customer-ratings/raffle-candidates` | api.v1.customer-ratings.raffle-candidates | customer-ratings.view | api | CustomerRating@raffleCandidates |
 | GET | `/api/v1/customers/{customer}/rating` | api.v1.customers.rating | customer-ratings.view | api | CustomerRating@show |
+| GET | `/api/v1/mitra/me` | api.v1.mitra.me | _token admin / API key_ | api | Mitra@me |
+| GET | `/api/v1/mitras` | api.v1.mitras.index | mitras.view | api | Mitra@index |
+| POST | `/api/v1/mitras` | api.v1.mitras.store | mitras.manage | api, action | Mitra@store |
+| GET | `/api/v1/mitras/take-downs` | api.v1.mitras.takedowns.index | mitras.view | api | Mitra@takedowns |
+| POST | `/api/v1/mitras/take-downs/{takedown}/approve` | api.v1.mitras.takedowns.approve | mitras.invoices.takedown | api, action | Mitra@approveTakedown |
+| POST | `/api/v1/mitras/take-downs/{takedown}/reject` | api.v1.mitras.takedowns.reject | mitras.invoices.takedown | api, action | Mitra@rejectTakedown |
+| GET | `/api/v1/mitras/{service}` | api.v1.mitras.show | mitras.view | api | Mitra@show |
+| PUT | `/api/v1/mitras/{service}` | api.v1.mitras.update | mitras.manage | api, action | Mitra@update |
+| POST | `/api/v1/mitras/{service}/bandwidth` | api.v1.mitras.bandwidth.store | mitras.manage | api, action | Mitra@storeBandwidth |
+| POST | `/api/v1/mitras/{service}/bandwidth/carry-over` | api.v1.mitras.bandwidth.carry-over | mitras.manage | api, action | Mitra@carryOverBandwidth |
+| PUT | `/api/v1/mitras/{service}/bandwidth/{change}` | api.v1.mitras.bandwidth.update | mitras.manage | api, action | Mitra@updateBandwidth |
+| DELETE | `/api/v1/mitras/{service}/bandwidth/{change}` | api.v1.mitras.bandwidth.destroy | mitras.manage | api, action | Mitra@destroyBandwidth |
+| POST | `/api/v1/mitras/{service}/invoices` | api.v1.mitras.invoices.store | mitras.manage | api, action | Mitra@invoice |
+| POST | `/api/v1/mitras/{service}/invoices/preview` | api.v1.mitras.invoices.preview | mitras.manage | api, action | Mitra@preview |
+| PUT | `/api/v1/mitras/{service}/invoices/{billing}` | api.v1.mitras.invoices.update | mitras.manage | api, action | Mitra@reviseInvoice |
+| POST | `/api/v1/mitras/{service}/invoices/{billing}/take-down` | api.v1.mitras.invoices.takedown | mitras.manage | api, action | Mitra@requestTakedown |
+| GET | `/api/v1/network/monitoring/clients` | api.v1.network.monitoring.clients | network.monitoring.view / network.view | api | NetworkMonitoring@clients |
+| GET | `/api/v1/network/monitoring/events` | api.v1.network.monitoring.events | network.monitoring.view / network.view | api | NetworkMonitoring@events |
+| GET | `/api/v1/network/monitoring/groups` | api.v1.network.monitoring.groups | network.monitoring.view / network.view | api | NetworkMonitoring@groups |
+| GET | `/api/v1/network/monitoring/routers` | api.v1.network.monitoring.routers | network.monitoring.view / network.view | api | NetworkMonitoring@routers |
+| GET | `/api/v1/network/monitoring/summary` | api.v1.network.monitoring.summary | network.monitoring.view / network.view | api | NetworkMonitoring@summary |
 | GET | `/api/v1/opening-balances` | api.v1.opening-balances.index | billing.opening-balance | api | OpeningBalance@index |
 | POST | `/api/v1/opening-balances` | api.v1.opening-balances.store | billing.opening-balance | api, sensitive | OpeningBalance@store |
 | POST | `/api/v1/opening-balances/preview` | api.v1.opening-balances.preview | billing.opening-balance | api, action | OpeningBalance@preview |
 | GET | `/api/v1/opening-balances/template` | api.v1.opening-balances.template | billing.opening-balance | api | OpeningBalance@template |
 | GET | `/api/v1/opening-balances/{openingBalance}` | api.v1.opening-balances.show | billing.opening-balance | api | OpeningBalance@show |
 | POST | `/api/v1/opening-balances/{openingBalance}/revert` | api.v1.opening-balances.revert | billing.opening-balance | api, sensitive | OpeningBalance@revert |
+| GET | `/api/v1/payments/transfers` | api.v1.payments.transfers | payments.view | api | BankAccount@transfers |
+| GET | `/api/v1/revenue-shares` | api.v1.revenue-shares.index | revenue-shares.view | api | RevenueShare@index |
+| GET | `/api/v1/revenue-shares/{revenueShare}` | api.v1.revenue-shares.show | revenue-shares.view | api | RevenueShare@show |
+| PUT | `/api/v1/revenue-shares/{revenueShare}` | api.v1.revenue-shares.update | revenue-shares.manage | api, action | RevenueShare@update |
+| POST | `/api/v1/revenue-shares/{revenueShare}/cancel` | api.v1.revenue-shares.cancel | revenue-shares.manage | api, action | RevenueShare@cancel |
+| POST | `/api/v1/revenue-shares/{revenueShare}/pay` | api.v1.revenue-shares.pay | revenue-shares.manage | api, action | RevenueShare@pay |
+| PUT | `/api/v1/services/{service}/ip-monitoring` | api.v1.services.ip-monitoring.update | network.mapping | api, action | NetworkMonitoring@configureIp |
 
 ## API — Portal pelanggan
 

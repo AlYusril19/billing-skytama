@@ -73,6 +73,7 @@ final class Permissions
             'payments.verify' => 'Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank)',
             'payments.manage' => 'Ubah info pembayaran (bank asal, referensi, catatan) — nominal tidak bisa diubah',
             'payments.reconcile' => 'Rekonsiliasi bank (rekap per bank & verifikasi massal)',
+            'bank-accounts.manage' => 'Kelola rekening perusahaan (rekening tujuan transfer)',
         ]],
         'cashier' => ['label' => 'Kasir (loket tunai kantor)', 'permissions' => [
             'cashier.operate' => 'Layani pembayaran tunai di loket, cetak kwitansi 58mm & lihat laporan kas sendiri hari ini',
@@ -114,7 +115,8 @@ final class Permissions
         ]],
         'mitras' => ['label' => 'Mitra Reseller', 'permissions' => [
             'mitras.view' => 'Lihat daftar mitra reseller, rincian tarif, dan invoice mitra',
-            'mitras.manage' => 'Daftarkan / ubah mitra (bandwidth, tarif admin & BHP USO, cashback) dan buat / ubah invoice bulanan mitra',
+            'mitras.manage' => 'Daftarkan / ubah mitra (bandwidth, tarif admin & BHP USO, cashback), buat / ubah invoice bulanan mitra, dan ajukan take down invoice',
+            'mitras.invoices.takedown' => 'Setujui / tolak take down invoice mitra yang belum dibayar (untuk superadmin / owner)',
         ]],
         'revenue_shares' => ['label' => 'Revenue Share Mitra', 'permissions' => [
             'revenue-shares.view' => 'Lihat cashback / revenue share pelanggan mitra (reseller)',
@@ -184,7 +186,7 @@ final class Permissions
             'landing.posts', 'landing.gallery', 'landing.promos', 'landing.packages',
             'collection.view', 'collection.assign', 'collection.reassign', 'collection.collectors',
             'collection.approve-payment', 'collection.target-manage', 'collection.report', 'collection.location',
-            'payments.view', 'payments.verify', 'payments.manage', 'payments.reconcile',
+            'payments.view', 'payments.verify', 'payments.manage', 'payments.reconcile', 'bank-accounts.manage',
             'cashier.operate', 'cashier.report', 'receipts.reprint',
             'mitras.view', 'mitras.manage',
             'revenue-shares.view', 'revenue-shares.manage',
@@ -228,6 +230,7 @@ final class Permissions
         'payments.verify' => ['payments.view'],
         'payments.manage' => ['payments.view'],
         'payments.reconcile' => ['payments.view', 'payments.verify'],
+        'bank-accounts.manage' => ['payments.view'],
         'collection.approve-payment' => ['payments.view'],
     ];
 

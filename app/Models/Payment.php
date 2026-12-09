@@ -55,6 +55,7 @@ class Payment extends Model
         'sender_account_number',
         'sender_account_name',
         'transfer_date',
+        'destination_account_id',
     ];
 
     protected $casts = [
@@ -62,12 +63,27 @@ class Payment extends Model
         'payment_date' => 'date',
         'transfer_date' => 'date',
         'verified_at' => 'datetime',
+        'destination_account_id' => 'integer',
     ];
 
     /** Nama bank asal untuk tampilan (null bila bukan transfer / data lama). */
     public function bankLabel(): ?string
     {
         return Banks::label($this->sender_bank, $this->sender_bank_name);
+    }
+
+    /** Rekening perusahaan penerima transfer (null untuk non-transfer / data lama). */
+    public function destinationAccount(): BelongsTo
+    {
+        return $this->belongsTo(CompanyBankAccount::class, 'destination_account_id');
+    }
+
+    /** Ringkas rekening tujuan, mis. "BCA 1234567890" (null bila tidak tercatat). */
+    public function destinationLabel(): ?string
+    {
+        $acc = $this->destination_account_id ? $this->destinationAccount : null;
+
+        return $acc ? $acc->bankLabel().' '.$acc->account_number : null;
     }
 
     public function isVerified(): bool

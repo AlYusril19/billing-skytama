@@ -51,6 +51,16 @@
         </select>
     </div>
     <div class="col-sm-6 col-lg-3">
+        <label for="filter-destination" class="form-label">Rekening tujuan</label>
+        <select id="filter-destination" name="destination_account_id" class="form-select js-select2" data-placeholder="Semua rekening">
+            <option value=""></option>
+            @foreach($destinationAccounts as $acc)
+                <option value="{{ $acc->id }}" @selected(request('destination_account_id') === (string) $acc->id)>{{ $acc->bankLabel() }} {{ $acc->account_number }}{{ $acc->is_active ? '' : ' (nonaktif)' }}</option>
+            @endforeach
+            <option value="none" @selected(request('destination_account_id') === 'none')>Transfer tanpa rekening tujuan</option>
+        </select>
+    </div>
+    <div class="col-sm-6 col-lg-3">
         <label for="filter-reference" class="form-label">No. referensi</label>
         <input id="filter-reference" type="search" name="reference" class="form-control" value="{{ request('reference') }}" placeholder="mis. TRX123456">
     </div>
@@ -105,6 +115,23 @@
                 </tbody>
             </table>
         </div>
+        @if($transfer['per_destination']->isNotEmpty())
+            <div class="table-responsive mt-3">
+                <table class="table table-sm mb-0">
+                    <caption class="visually-hidden">Rekap per rekening tujuan</caption>
+                    <thead><tr><th>Rekening tujuan</th><th class="text-end">Transaksi</th><th class="text-end">Nominal</th></tr></thead>
+                    <tbody>
+                        @foreach($transfer['per_destination'] as $row)
+                            <tr>
+                                <td><a href="{{ $q(['destination_account_id' => $row['account_id'] ?? 'none']) }}" @class(['text-muted' => ! $row['account_id']])>{{ $row['label'] }}</a></td>
+                                <td class="text-end">{{ $row['count'] }}</td>
+                                <td class="text-end text-nowrap">@rupiah($row['total'])</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
         @if($transfer['without_reference'] > 0)
             <p class="small text-muted mt-2 mb-0"><i class="bx bx-info-circle" aria-hidden="true"></i> {{ $transfer['without_reference'] }} transfer tanpa nomor referensi.</p>
         @endif
@@ -204,6 +231,11 @@
                             @endif
                         @elseif($payment->payment_method === 'transfer')
                             <small class="text-muted d-block">bank tidak tercatat</small>
+                        @endif
+                        @if($payment->destinationLabel())
+                            <small class="text-muted d-block">ke rek. {{ $payment->destinationLabel() }}</small>
+                        @elseif($payment->payment_method === 'transfer')
+                            <small class="text-warning d-block">rekening tujuan tidak tercatat</small>
                         @endif
                     </td>
                     <td class="small">{{ $payment->reference_number ?: '-' }}</td>

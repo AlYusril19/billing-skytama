@@ -1,18 +1,18 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-08 09:24.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-09 11:12.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
-Total **76 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+Total **78 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
 
 ## Daftar isi
 
 - **Pelanggan & layanan**: [customers](#customers), [code_sequences](#code_sequences), [customer_files](#customer_files), [customer_ratings](#customer_ratings), [customer_services](#customer_services), [service_catalogs](#service_catalogs), [service_packages](#service_packages), [service_package_changes](#service_package_changes), [service_connections](#service_connections)
 - **Penagihan**: [billing_periods](#billing_periods), [billings](#billings), [collection_targets](#collection_targets), [compensation_applications](#compensation_applications), [customer_compensations](#customer_compensations), [receipt_prints](#receipt_prints), [receipt_reprint_requests](#receipt_reprint_requests), [cashier_receipts](#cashier_receipts), [opening_balance_batches](#opening_balance_batches)
-- **Pembayaran & saldo**: [payments](#payments), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
+- **Pembayaran & saldo**: [payments](#payments), [company_bank_accounts](#company_bank_accounts), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
 - **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states), [collection_duty_sessions](#collection_duty_sessions), [collection_locations](#collection_locations)
 - **Portal pelanggan**: [customer_accounts](#customer_accounts), [customer_account_tokens](#customer_account_tokens), [customer_change_requests](#customer_change_requests)
-- **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs), [network_monitor_events](#network_monitor_events), [revenue_shares](#revenue_shares), [mitra_bandwidth_changes](#mitra_bandwidth_changes)
+- **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs), [network_monitor_events](#network_monitor_events), [revenue_shares](#revenue_shares), [mitra_bandwidth_changes](#mitra_bandwidth_changes), [mitra_invoice_takedowns](#mitra_invoice_takedowns)
 - **Notifikasi, konfigurasi & audit**: [notification_logs](#notification_logs), [user_notifications](#user_notifications), [comments](#comments), [comment_mentions](#comment_mentions), [chat_conversations](#chat_conversations), [chat_messages](#chat_messages), [configurations](#configurations), [audit_logs](#audit_logs)
 - **Landing page**: [landing_settings](#landing_settings), [landing_banners](#landing_banners), [landing_addon_services](#landing_addon_services), [landing_posts](#landing_posts), [landing_gallery_items](#landing_gallery_items), [landing_package_displays](#landing_package_displays), [landing_promos](#landing_promos), [landing_promo_package](#landing_promo_package)
 - **User & hak akses**: [users](#users), [roles](#roles), [permissions](#permissions), [role_has_permissions](#role_has_permissions), [model_has_roles](#model_has_roles), [model_has_permissions](#model_has_permissions), [password_reset_tokens](#password_reset_tokens)
@@ -581,7 +581,7 @@ Model: `App\Models\OpeningBalanceBatch`
 
 ### payments
 
-Pembayaran tagihan (manual, Duitku, deposit, setoran kolektif yang disahkan). Info bank transfer & verifikasi.
+Pembayaran tagihan (manual, Duitku, deposit, setoran kolektif yang disahkan). Info bank transfer (bank asal & rekening tujuan) & verifikasi.
 
 Model: `App\Models\Payment`
 
@@ -598,6 +598,7 @@ Model: `App\Models\Payment`
 | `sender_account_number` | varchar(50) | ya |  |  |
 | `sender_account_name` | varchar(150) | ya |  |  |
 | `transfer_date` | date | ya |  |  |
+| `destination_account_id` | bigint(20) unsigned | ya |  | MUL |
 | `reference_number` | varchar(255) | ya |  |  |
 | `notes` | text | ya |  |  |
 | `created_by` | bigint(20) unsigned | ya |  | MUL |
@@ -607,9 +608,34 @@ Model: `App\Models\Payment`
 | `created_at` | timestamp | ya |  |  |
 | `updated_at` | timestamp | ya |  |  |
 
-**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `cashier_receipt_id` → `cashier_receipts.id` (on delete set null); `created_by` → `users.id` (on delete set null); `verified_by` → `users.id` (on delete set null)
+**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `cashier_receipt_id` → `cashier_receipts.id` (on delete set null); `created_by` → `users.id` (on delete set null); `destination_account_id` → `company_bank_accounts.id` (on delete restrict); `verified_by` → `users.id` (on delete set null)
 
-**Index:** `payments_bank_filter_idx` (payment_method,sender_bank,payment_date); `payments_billing_id_foreign` (billing_id); `payments_cashier_receipt_id_foreign` (cashier_receipt_id); `payments_created_by_foreign` (created_by); `payments_payment_date_index` (payment_date); `payments_verified_at_index` (verified_at); `payments_verified_by_foreign` (verified_by)
+**Index:** `payments_bank_filter_idx` (payment_method,sender_bank,payment_date); `payments_billing_id_foreign` (billing_id); `payments_cashier_receipt_id_foreign` (cashier_receipt_id); `payments_created_by_foreign` (created_by); `payments_destination_date_idx` (destination_account_id,payment_date); `payments_payment_date_index` (payment_date); `payments_verified_at_index` (verified_at); `payments_verified_by_foreign` (verified_by)
+
+### company_bank_accounts
+
+Rekening perusahaan = rekening tujuan transfer pelanggan (bank, nomor, atas nama, aktif). Dirujuk payments / customer_deposits / collection_receipts.destination_account_id untuk pencocokan mutasi; bank & nomor dikunci setelah dipakai.
+
+Model: `App\Models\CompanyBankAccount`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `bank_code` | varchar(20) |  |  | MUL |
+| `bank_name` | varchar(100) | ya |  |  |
+| `account_number` | varchar(50) |  |  |  |
+| `account_name` | varchar(150) |  |  |  |
+| `label` | varchar(100) | ya |  |  |
+| `is_active` | tinyint(1) |  | `1` | MUL |
+| `sort_order` | smallint(5) unsigned |  | `0` |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** UNIQUE `company_bank_accounts_bank_number_unique` (bank_code,account_number); `company_bank_accounts_created_by_foreign` (created_by); `company_bank_accounts_is_active_sort_order_index` (is_active,sort_order); `company_bank_accounts_updated_by_foreign` (updated_by)
 
 ### online_payments
 
@@ -668,6 +694,7 @@ Model: `App\Models\CustomerDeposit`
 | `is_cash` | tinyint(1) |  | `1` |  |
 | `payment_method` | varchar(50) | ya |  |  |
 | `reference_number` | varchar(100) | ya |  |  |
+| `destination_account_id` | bigint(20) unsigned | ya |  | MUL |
 | `received_date` | date |  |  | MUL |
 | `notes` | text | ya |  |  |
 | `payment_id` | bigint(20) unsigned | ya |  | MUL |
@@ -678,9 +705,9 @@ Model: `App\Models\CustomerDeposit`
 | `created_at` | timestamp | ya |  |  |
 | `updated_at` | timestamp | ya |  |  |
 
-**Foreign key:** `billing_id` → `billings.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete restrict); `online_payment_id` → `online_payments.id` (on delete set null); `payment_id` → `payments.id` (on delete set null)
+**Foreign key:** `billing_id` → `billings.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete restrict); `destination_account_id` → `company_bank_accounts.id` (on delete restrict); `online_payment_id` → `online_payments.id` (on delete set null); `payment_id` → `payments.id` (on delete set null)
 
-**Index:** `customer_deposits_billing_id_foreign` (billing_id); `customer_deposits_created_by_foreign` (created_by); `customer_deposits_customer_id_received_date_index` (customer_id,received_date); `customer_deposits_customer_service_id_foreign` (customer_service_id); UNIQUE `customer_deposits_deposit_number_unique` (deposit_number); UNIQUE `customer_deposits_idempotency_key_unique` (idempotency_key); `customer_deposits_online_payment_id_foreign` (online_payment_id); `customer_deposits_payment_id_foreign` (payment_id); `customer_deposits_received_date_index` (received_date)
+**Index:** `customer_deposits_billing_id_foreign` (billing_id); `customer_deposits_created_by_foreign` (created_by); `customer_deposits_customer_id_received_date_index` (customer_id,received_date); `customer_deposits_customer_service_id_foreign` (customer_service_id); UNIQUE `customer_deposits_deposit_number_unique` (deposit_number); `customer_deposits_destination_account_id_foreign` (destination_account_id); UNIQUE `customer_deposits_idempotency_key_unique` (idempotency_key); `customer_deposits_online_payment_id_foreign` (online_payment_id); `customer_deposits_payment_id_foreign` (payment_id); `customer_deposits_received_date_index` (received_date)
 
 ### deposit_allocations
 
@@ -930,6 +957,7 @@ Model: `App\Models\CollectionReceipt`
 | `sender_bank_name` | varchar(100) | ya |  |  |
 | `sender_account_number` | varchar(50) | ya |  |  |
 | `sender_account_name` | varchar(150) | ya |  |  |
+| `destination_account_id` | bigint(20) unsigned | ya |  | MUL |
 | `reference_number` | varchar(100) | ya |  |  |
 | `notes` | varchar(500) | ya |  |  |
 | `proof_path` | varchar(255) | ya |  |  |
@@ -941,9 +969,9 @@ Model: `App\Models\CollectionReceipt`
 | `created_at` | timestamp | ya |  |  |
 | `updated_at` | timestamp | ya |  |  |
 
-**Foreign key:** `assignment_id` → `collection_assignments.id` (on delete restrict); `billing_id` → `billings.id` (on delete restrict); `collector_user_id` → `users.id` (on delete restrict); `payment_id` → `payments.id` (on delete set null); `reviewed_by` → `users.id` (on delete set null); `visit_id` → `collection_visits.id` (on delete set null)
+**Foreign key:** `assignment_id` → `collection_assignments.id` (on delete restrict); `billing_id` → `billings.id` (on delete restrict); `collector_user_id` → `users.id` (on delete restrict); `destination_account_id` → `company_bank_accounts.id` (on delete restrict); `payment_id` → `payments.id` (on delete set null); `reviewed_by` → `users.id` (on delete set null); `visit_id` → `collection_visits.id` (on delete set null)
 
-**Index:** `collection_receipts_assignment_id_foreign` (assignment_id); `collection_receipts_billing_id_status_index` (billing_id,status); `collection_receipts_collector_user_id_foreign` (collector_user_id); UNIQUE `collection_receipts_payment_id_unique` (payment_id); `collection_receipts_reviewed_by_foreign` (reviewed_by); `collection_receipts_status_created_at_index` (status,created_at); `collection_receipts_visit_id_foreign` (visit_id)
+**Index:** `collection_receipts_assignment_id_foreign` (assignment_id); `collection_receipts_billing_id_status_index` (billing_id,status); `collection_receipts_collector_user_id_foreign` (collector_user_id); `collection_receipts_destination_account_id_foreign` (destination_account_id); UNIQUE `collection_receipts_payment_id_unique` (payment_id); `collection_receipts_reviewed_by_foreign` (reviewed_by); `collection_receipts_status_created_at_index` (status,created_at); `collection_receipts_visit_id_foreign` (visit_id)
 
 ### collection_collector_targets
 
@@ -1371,6 +1399,33 @@ Model: `App\Models\MitraBandwidthChange`
 **Foreign key:** `created_by` → `users.id` (on delete set null); `customer_service_id` → `customer_services.id` (on delete cascade)
 
 **Index:** `mitra_bandwidth_changes_created_by_foreign` (created_by); UNIQUE `mitra_bw_service_date_unique` (customer_service_id,effective_date)
+
+### mitra_invoice_takedowns
+
+Permintaan take down (pembatalan) invoice mitra satu bulan yang belum dibayar; disetujui / ditolak pemegang mitras.invoices.takedown (superadmin / owner).
+
+Model: `App\Models\MitraInvoiceTakedown`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `customer_service_id` | bigint(20) unsigned |  |  | MUL |
+| `billing_period_id` | bigint(20) unsigned |  |  | MUL |
+| `billing_ids` | longtext |  |  |  |
+| `invoice_numbers` | varchar(255) |  |  |  |
+| `total_amount` | decimal(15,2) |  |  |  |
+| `reason` | varchar(500) |  |  |  |
+| `status` | varchar(20) |  | `pending` | MUL |
+| `requested_by` | bigint(20) unsigned | ya |  | MUL |
+| `decided_by` | bigint(20) unsigned | ya |  | MUL |
+| `decided_at` | timestamp | ya |  |  |
+| `decision_note` | varchar(500) | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_period_id` → `billing_periods.id` (on delete cascade); `customer_service_id` → `customer_services.id` (on delete cascade); `decided_by` → `users.id` (on delete set null); `requested_by` → `users.id` (on delete set null)
+
+**Index:** `mitra_invoice_takedowns_billing_period_id_foreign` (billing_period_id); `mitra_invoice_takedowns_customer_service_id_foreign` (customer_service_id); `mitra_invoice_takedowns_decided_by_foreign` (decided_by); `mitra_invoice_takedowns_requested_by_foreign` (requested_by); `mitra_invoice_takedowns_status_created_at_index` (status,created_at)
 
 ## Notifikasi, konfigurasi & audit
 

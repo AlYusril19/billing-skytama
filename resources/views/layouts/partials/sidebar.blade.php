@@ -147,6 +147,7 @@
         ['label' => 'Master Data', 'icon' => 'bx-package', 'children' => [
           ['label' => 'Katalog Layanan', 'can' => 'catalog.view|catalog.manage', 'route' => 'service-catalogs.index', 'active' => 'service-catalogs.*'],
           ['label' => 'Paket Layanan', 'can' => 'catalog.view|catalog.manage', 'route' => 'service-packages.index', 'active' => 'service-packages.*'],
+          ['label' => 'Rekening Perusahaan', 'can' => 'bank-accounts.manage', 'route' => 'bank-accounts.index', 'active' => 'bank-accounts.*'],
         ]],
 
         // Pengaturan aplikasi & saluran notifikasi.

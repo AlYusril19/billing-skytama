@@ -137,7 +137,7 @@ class MyCollectionController extends Controller
             'promised_date' => ['nullable', 'date', 'after_or_equal:today'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'proof' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-        ] + array_diff_key(PaymentService::bankRules(), ['transfer_date' => 1]);
+        ] + array_diff_key(PaymentService::bankRules(destinationRequired: false), ['transfer_date' => 1]);
     }
 
     public static function reportMessages(): array

@@ -10,13 +10,47 @@
 @section('content')
 
 <x-page-header title="Mitra Reseller"
-               subtitle="Satu layanan Mitra Reseller untuk semua mitra. Invoice dihitung per mitra tiap bulan: harga pokok (penjualan mitra) + biaya admin + BHP USO, dan cashback dicairkan terpisah.">
+               subtitle="Satu layanan Mitra Reseller untuk semua mitra. Tiap bulan dua invoice per mitra: tagihan internet (bandwidth prorata + biaya admin & BHP USO) dan tagihan pokok; cashback dicairkan terpisah.">
     @can('mitras.manage')
         <x-slot:actions>
             <x-button.create :href="route('mitras.create')">Daftarkan Mitra</x-button.create>
         </x-slot:actions>
     @endcan
 </x-page-header>
+
+@if($takedowns->isNotEmpty())
+    <x-card title="Permintaan take down invoice" subtitle="Menunggu persetujuan superadmin / owner. Disetujui = invoice mitra bulan itu dibatalkan." class="mb-4">
+        <x-table>
+            <caption class="visually-hidden">Permintaan take down invoice mitra</caption>
+            <thead><tr><th scope="col">Mitra</th><th scope="col">Invoice</th><th scope="col" class="text-end">Nominal</th><th scope="col">Alasan</th><th scope="col"><span class="visually-hidden">Aksi</span></th></tr></thead>
+            <tbody>
+                @foreach($takedowns as $takedown)
+                    <tr>
+                        <td><a href="{{ route('mitras.show', $takedown->customer_service_id) }}">{{ $takedown->customerService?->customer?->name }}</a></td>
+                        <td class="small">{{ $takedown->invoice_numbers }}</td>
+                        <td class="text-end">@rupiah($takedown->total_amount)</td>
+                        <td class="small">{{ $takedown->reason }}<small class="d-block text-muted">{{ $takedown->requester?->name }}, {{ $takedown->created_at->format('d/m/Y H:i') }}</small></td>
+                        <td class="text-end text-nowrap">
+                            @if($canApprove)
+                                <form action="{{ route('mitras.takedowns.approve', $takedown) }}" method="POST" class="d-inline"
+                                      onsubmit="return confirm('Batalkan invoice {{ $takedown->invoice_numbers }}?')">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-danger">Setujui</button>
+                                </form>
+                                <form action="{{ route('mitras.takedowns.reject', $takedown) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Tolak</button>
+                                </form>
+                            @else
+                                <span class="badge bg-label-warning">Menunggu</span>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </x-table>
+    </x-card>
+@endif
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-4">

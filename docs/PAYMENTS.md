@@ -84,6 +84,15 @@ Role bawaan:
 - **Setoran kolektif via transfer:** bank asal wajib. Saat disahkan, info bank diteruskan ke Payment (lewat `PaymentService::record()` yang sama). Kwitansi menampilkan bank asal.
 - **Tempat tampil:** detail tagihan (riwayat pembayaran), laporan pembayaran, dan API (`bank`, `verification` di `PaymentResource`).
 
+### 4a. Rekening tujuan (rekening perusahaan) — 2026-12-09
+
+- **Master** `company_bank_accounts` (menu **Master Data → Rekening Perusahaan**, permission `bank-accounts.manage`, admin): bank (kode `Banks`, `OTHER` + nama), nomor rekening (angka saja, unik per bank), atas nama, keterangan, urutan, aktif/nonaktif. Rekening yang sudah dipakai transaksi tidak bisa dihapus dan bank/nomornya terkunci (nonaktifkan lalu buat baru).
+- **Kolom** `destination_account_id` (nullable, FK *restrict*) di `payments`, `customer_deposits`, `collection_receipts`. Data lama tanpa rekening tujuan tetap valid.
+- **Validasi** (`PaymentService::destinationRule()` dipakai `bankRules()` & `DepositService::rules()`): untuk metode **Transfer Bank**, rekening tujuan **wajib selama ada minimal satu rekening aktif** dan harus rekening aktif. Belum ada rekening aktif → transfer tetap bisa dicatat tanpa rekening tujuan. Setoran **petugas kolektif**: opsional. Ubah info pembayaran boleh mempertahankan rekening nonaktif yang sedang dipakai. Metode selain transfer: diabaikan.
+- **Alur:** form Catat Pembayaran, Ubah Info, deposit manual, laporan petugas kolektif (+ offline sync), API. Kelebihan bayar: baris pembayaran tagihan lain & deposit `overpayment` mewarisi rekening tujuan. Setoran kolektif yang disahkan meneruskan rekening tujuan ke Payment. Kasir loket hanya tunai, jadi tidak terpengaruh.
+- **Tampil:** detail tagihan ("ke rek. BCA 123…"), kwitansi 58mm (metode "Transfer Bank ke BCA 123…"), Laporan Pembayaran (filter *Rekening tujuan* + rekap per rekening), API (`destination_account`).
+- **Pencocokan mutasi:** `GET /api/v1/payments/transfers` (`TransferReconciliationService`) — lihat [API.md](API.md) bagian 6.
+
 ## 5. Laporan Pembayaran & rekonsiliasi (`/payments/report`)
 
 - **Filter:**

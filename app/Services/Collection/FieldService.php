@@ -275,6 +275,7 @@ class FieldService
                     'sender_bank_name' => $locked->sender_bank_name,
                     'sender_account_number' => $locked->sender_account_number,
                     'sender_account_name' => $locked->sender_account_name,
+                    'destination_account_id' => $locked->destination_account_id,
                     'notes' => trim('Setoran kolektif #'.$locked->id.' oleh '.$locked->collector?->name.($locked->notes ? ' — '.$locked->notes : '')),
                 ], $actor->id);
             } catch (ValidationException $e) {

@@ -87,23 +87,40 @@ Mitra (mis. ambil 300 Mbps lalu dijual sendiri) punya **menu sendiri: Mitra Rese
 
 **Mendaftarkan mitra:** klik **Daftarkan Mitra**, isi:
 
-- **Akun Gudang (role mitra)** (opsional): akun mitra di web gudang. Nama, email, No. HP, dan alamat terisi dari akun itu. Satu akun hanya untuk satu mitra. Tombol **Daftarkan sebagai Mitra** di **Akses User** membuka form ini dengan akunnya sudah terpilih;
+- **Akun Gudang (role mitra)** (opsional): akun mitra di web gudang. Nama, email, No. HP, dan alamat terisi dari akun itu. Satu akun hanya untuk satu mitra. Setelah mitra disimpan, akun login ini **terkunci**: di **Ubah Data & Tarif** akun tampil sebagai teks (bukan pilihan) dan akun lain tidak ditawarkan. Data kontak (nama, email, HP, alamat) tetap bisa diubah. Tombol **Daftarkan sebagai Mitra** di **Akses User** membuka form ini dengan akunnya sudah terpilih;
 - **Data mitra**: nama, penanggung jawab (PIC), No. HP, email, alamat. Tidak perlu (dan tidak bisa) memilih pelanggan dari menu Pelanggan; mitra tidak tercampur dengan pelanggan SKYTAMA. Pelanggan milik mitra dikelola di sistem mitra sendiri;
 - **Bandwidth** download/upload;
 - **Tarif mitra**: *Biaya admin* dan *BHP USO* (persen dari harga pokok, bawaan dari Konfigurasi → Layanan, boleh beda per mitra) atau komponen lain. Kolom *Simulasi Harga Pokok* hanya contoh hitungan;
 - **Harga Internet per Mbps / bulan** (kosong = bawaan di Konfigurasi → Layanan, boleh beda per mitra) dan **Tanggal Cair** cashback.
 
-**Upgrade bandwidth:** buka **Ubah Data & Tarif**, ganti bandwidth (atau harga per Mbps), isi **Berlaku Mulai** dan keterangan. Perubahan tercatat di **Riwayat bandwidth**; bulan yang terkena dihitung prorata per hari (mis. 15 hari 300 Mbps + 16 hari 500 Mbps).
+**Upgrade / ubah bandwidth:** di halaman mitra, kartu **Bandwidth {bulan}** menunjukkan bulan berikutnya yang belum punya invoice beserta tagihan internetnya bila tidak diubah:
 
-**Invoice tiap bulan:** buka mitranya, di **Buat invoice bulanan** pilih bulan dan isi **Harga Pokok** = total penjualan mitra bulan itu. Rincian admin + BHP USO + total langsung terlihat sebelum disimpan. Contoh: pokok Rp 5.000.000 + admin 10% (Rp 500.000) + BHP USO 1,75% (Rp 87.500) = **Rp 5.587.500**. Bulan berikutnya penjualan berbeda → nominal berbeda. Isi juga **Jam Gangguan (SLA)**: total jam koneksi mitra terganggu bulan itu. Angka awalnya saran dari monitoring IP; ubah bila perlu. Satu invoice per bulan; salah ketik bisa diperbaiki dengan **Ubah nominal** (termasuk jam gangguan) selama invoice belum dibayar. Invoice mitra dibayar seperti tagihan biasa (Kasir / Billing). Mitra tidak ikut generate tagihan bulanan maupun Review Suspend. **Ubah Tarif** hanya berlaku untuk invoice berikutnya.
+- **Pakai hitungan sebelumnya**: bandwidth & harga per Mbps bulan lalu dilanjutkan mulai tanggal 1 (tercatat di riwayat). Tanpa klik pun angka terakhir tetap dipakai;
+- **Ada upgrade / perubahan harga?**: isi **Berlaku Mulai**, bandwidth, dan harga per Mbps baru, lalu **Catat Perubahan**. Tagihan internet bulan itu dipecah per tanggal, prorata per hari.
 
-**Cashback** dihitung otomatis per invoice, tidak diisi manual:
+Bisa juga lewat **Ubah Data & Tarif** (isi **Berlaku Mulai**).
 
-> Cashback = total invoice − (harga internet per Mbps × bandwidth + biaya admin + BHP USO)
+**Salah catat riwayat bandwidth?** Selama bulannya belum punya invoice, klik **Ubah** di baris **Riwayat bandwidth** untuk memperbaiki tanggal / Mbps / harga, atau **Hapus baris**. Baris di bulan yang sudah punya invoice bertanda **Terkunci**: take down invoice bulan itu dulu.
 
-Biaya internet diprorata per hari bila bandwidth berubah di tengah bulan, dan dipotong sesuai jam gangguan. Contoh: 300 Mbps × Rp 10.000 = Rp 3.000.000; invoice Rp 5.587.500 (pokok 5 jt + admin 500 rb + BHP USO 87,5 rb) → cashback Rp 5.587.500 − Rp 3.000.000 − Rp 587.500 = **Rp 2.000.000**. Bila penjualan di bawah biaya internet, cashback 0. Perkiraan cashback tampil di form sebelum invoice disimpan, dan di kolom **Cashback** daftar invoice.
+**Take down invoice** (invoice salah, belum dibayar sama sekali): di daftar invoice mitra klik **Take down**, isi alasan. Invoice mitra bulan itu akan dibatalkan setelah **disetujui superadmin / owner** (izin *mitras.invoices.takedown*). Permintaan yang menunggu tampil di halaman mitra dan di **Daftar Mitra**; penyetuju klik **Setujui take down** atau **Tolak**. Bila yang mengajukan sudah punya izin itu, langsung dijalankan. Setelah dibatalkan, riwayat bandwidth bulan itu bisa diperbaiki dan invoice dibuat ulang (nomor sama). Invoice yang sudah ada pembayaran tidak bisa di-take down.
 
-Cashback tidak tercetak di invoice dan tidak mengurangi tagihan. Setiap invoice mitra **lunas** dengan cashback di atas 0, muncul dokumen di **Mitra Reseller → Revenue Share**:
+**Invoice tiap bulan (bayar di akhir):** mitra membayar setelah memakai. Pemakaian satu bulan dihitung setelah bulan itu selesai dan ditagih di bulan berikutnya, mis. pemakaian **Oktober** dibuat mulai 1 November dan masuk tagihan **November**. Pemakaian bulan yang belum selesai belum bisa dibuat invoicenya. Buka mitranya, di **Buat invoice bulanan** pilih **Bulan Pemakaian**, isi **Pokok Tagihan** dan **Jam Gangguan (SLA)** (bawaan 0; klik *Pakai saran* untuk memakai angka dari monitoring IP). Sistem membuat **satu tagihan** beserta lampiran rincian internet:
+
+1. **Invoice 1, tagihan ke mitra (yang dibayar):** pokok tagihan (tanpa prorata) + **biaya admin** dan **BHP USO** dari pokok. Contoh pokok Rp 10.000.000, admin 11% + BHP USO 1,75% + admin 3% = Rp 1.575.000 → **Rp 11.575.000**.
+2. **Invoice 2, rincian tagihan internet (hanya informasi, tidak perlu dibayar):** satu baris per bandwidth yang berlaku bulan itu, harga bulanan dibagi 30 per hari (Konfigurasi → Layanan *mitra_prorate_days*), dikurangi potongan gangguan, ditambah biaya admin dan BHP USO yang sama:
+   - Internet Dedicated 200Mbps 1 November - 2 November 2026 (200 × Rp 21.000 × 2/30) = Rp 280.000
+   - Internet Dedicated 350Mbps 3 November - 30 November 2026 (350 × Rp 21.000 × 28/30) = Rp 6.860.000
+   - Biaya admin + BHP USO = Rp 1.575.000 → total **Rp 8.715.000**
+
+Rincian kedua invoice dan perkiraan cashback tampil sebelum disimpan. Rincian internet ikut tercetak sebagai lampiran invoice. Satu invoice per bulan pemakaian; salah ketik bisa diperbaiki dengan **Ubah nominal** (pokok dan jam gangguan) selama belum ada pembayaran. Invoice mitra dibayar seperti tagihan biasa (Kasir / Billing). Mitra tidak ikut generate tagihan bulanan maupun Review Suspend. **Ubah Tarif** hanya berlaku untuk invoice berikutnya.
+
+**Cashback** dihitung otomatis per bulan, tidak diisi manual:
+
+> Cashback = invoice 1 (tagihan) − invoice 2 (rincian tagihan internet)
+
+Contoh di atas: Rp 11.575.000 − Rp 8.715.000 = **Rp 2.860.000**. Gangguan (SLA) memotong rincian internet sehingga cashback bertambah. Bila rincian internet lebih besar, cashback 0.
+
+Cashback tidak mengurangi tagihan. Setelah invoice bulan itu lunas (cashback di atas 0), muncul dokumen di **Mitra Reseller → Revenue Share**:
 
 1. Status *Menunggu dicairkan*, tanggal cair = tanggal cair berikutnya setelah lunas. Filter *Jatuh tempo cair* menampilkan yang sudah waktunya.
 2. Buka dokumennya untuk mengubah nominal/tanggal bila perlu, lalu **Tandai Dicairkan** (metode & no. referensi transfer). Tombol **Dokumen** mencetak bukti revenue share terpisah dari invoice.
@@ -113,7 +130,15 @@ Cashback tidak tercetak di invoice dan tidak mengurangi tagihan. Setiap invoice 
 
 ## 7. Deposit, refund, dan layanan diputus
 
-- **Deposit**: titipan uang pelanggan. Otomatis dipakai untuk tagihan berikutnya.
+- **Deposit**: titipan uang pelanggan. Otomatis dipakai untuk tagihan berikutnya. Deposit via transfer wajib memilih **rekening tujuan** (bila sudah ada rekening aktif).
+
+### Rekening perusahaan (rekening tujuan transfer)
+
+Menu **Master Data → Rekening Perusahaan** (hak *Kelola rekening perusahaan*). Daftarkan semua rekening perusahaan yang menerima transfer pelanggan: bank, nomor rekening (angka saja, sama persis dengan di mutasi), atas nama, keterangan.
+
+- Setelah ada **minimal satu rekening aktif**, setiap pembayaran / deposit **transfer** baru wajib memilih rekening tujuan. Petugas kolektif boleh mengosongkannya.
+- Rekening yang sudah dipakai tidak bisa dihapus dan bank/nomornya terkunci. Bila rekening tidak dipakai lagi, ubah statusnya menjadi **Nonaktif** (riwayat tetap utuh).
+- Ikon daftar di tiap baris membuka Laporan Pembayaran yang difilter ke rekening itu.
 - **Putus layanan**: hari yang sudah dibayar tetapi tidak terpakai menjadi saldo. Saldo dipakai dulu untuk tunggakan, sisanya masuk **Refund Pelanggan** untuk dibayarkan kembali.
 
 ## 8. Notifikasi WhatsApp

@@ -12,7 +12,7 @@ Panduan ini untuk Anda yang setiap hari **melayani pelanggan di kantor**: meneri
    - **Nominal**: uang yang diterima.
    - **Tanggal bayar**: biasanya hari ini.
    - **Metode**: Tunai, Transfer Bank, QRIS, atau Lainnya.
-   - Kalau **Transfer Bank**: pilih **bank asal** pengirim (wajib). Nomor referensi boleh dikosongkan bila tidak ada.
+   - Kalau **Transfer Bank**: pilih **rekening tujuan** (rekening perusahaan yang menerima uang, wajib bila admin sudah mendaftarkan rekening) dan **bank asal** pengirim (wajib). Nomor referensi boleh dikosongkan bila tidak ada.
 4. Periksa ringkasannya, lalu klik **Ya, Simpan Pembayaran**.
 
 Setelah tersimpan, status tagihan langsung berubah, dan pelanggan otomatis menerima **bukti bayar lewat WhatsApp** (bila notifikasi diaktifkan).

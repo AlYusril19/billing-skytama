@@ -74,7 +74,7 @@ class PaymentAdminController extends Controller
             'payment_method' => ['required', Rule::in(array_keys(Payment::METHODS))],
             'reference_number' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
-        ] + PaymentService::bankRules(), PaymentService::bankMessages());
+        ] + PaymentService::bankRules(keepDestinationId: $payment->destination_account_id), PaymentService::bankMessages());
 
         try {
             $this->payments->updateInfo($payment, $data, $request->user());

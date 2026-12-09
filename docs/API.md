@@ -430,6 +430,9 @@ Detail billing beserta `payments`.
 | `payment_date` | date | |
 | `payment_method` | string\|null | bebas, mis. `cash`, `transfer`, `qris` |
 | `reference_number` | string\|null | |
+| `bank` | object\|null | bank **asal** transfer: `code`, `name`, `account_number`, `account_name`, `transfer_date` (null untuk non-transfer / data lama) |
+| `destination_account` | object\|null | rekening **tujuan** (rekening perusahaan penerima): `id`, `bank_code`, `bank_name`, `account_number`, `account_name`, `label`, `is_active` (null untuk non-transfer / data lama) |
+| `verification` | object | `verified`, `verified_at`, `verified_by`, `note` |
 | `notes` | string\|null | |
 | `created_by` | object\|null | `id`, `name` user yang mencatat (null bila lewat API key) |
 | `created_at` | datetime | |
@@ -445,6 +448,10 @@ Detail billing beserta `payments`.
 | `payment_method` | opsional, maks 50 |
 | `reference_number` | opsional, maks 100 |
 | `notes` | opsional, maks 1000 |
+| `sender_bank` | **wajib bila** `payment_method = transfer`; kode bank asal (`BCA`, `BNI`, `BRI`, `MANDIRI`, …, `OTHER`) |
+| `sender_bank_name` | wajib bila `sender_bank = OTHER` |
+| `sender_account_number`, `sender_account_name`, `transfer_date` | opsional (info rekening pengirim) |
+| `destination_account_id` | id rekening perusahaan (lihat `GET /bank-accounts?active=1`). **Wajib bila** `payment_method = transfer` **dan** sudah ada minimal satu rekening aktif; harus rekening aktif. Diabaikan untuk metode selain transfer |
 
 Bila sisa tagihan menjadi 0, status billing otomatis `paid`. Billing `paid`/`cancelled` → `422`.
 Pencatatan dikunci per billing, jadi dua kasir yang membayar bersamaan tidak bisa melebihi total.
@@ -455,6 +462,70 @@ Pencatatan dikunci per billing, jadi dua kasir yang membayar bersamaan tidak bis
   "data": {
     "payment": { "...": "objek pembayaran" },
     "billing": { "...": "objek billing terbaru" }
+  }
+}
+```
+
+### Rekening Perusahaan & Pencocokan Mutasi
+
+Rekening perusahaan = rekening **tujuan** transfer pelanggan. Dipilih saat mencatat pembayaran /
+deposit transfer, lalu dipakai mencocokkan data billing dengan mutasi rekening (integrasi API
+mutasi bank pihak ketiga belum dibuat; endpoint di bawah menyiapkan datanya).
+
+| Endpoint | Permission | Keterangan |
+|---|---|---|
+| `GET /bank-accounts` | `payments.view` / `payments.create` / `deposits.create` / `bank-accounts.manage` (API key: ya) | daftar rekening; `?active=1` hanya yang aktif (isi pilihan form) |
+| `POST /bank-accounts` → `201` | `bank-accounts.manage` (user login) | `bank_code` (kode bank, `OTHER` + `bank_name`), `account_number` (angka saja, unik per bank), `account_name`, `label?`, `is_active?`, `sort_order?` |
+| `PUT /bank-accounts/{id}` | `bank-accounts.manage` | field sama. `422` bila mengubah bank/nomor rekening yang **sudah dipakai** transaksi — nonaktifkan & buat rekening baru |
+| `DELETE /bank-accounts/{id}` | `bank-accounts.manage` | hanya rekening yang belum pernah dipakai (`422` bila sudah) |
+| `GET /payments/transfers` | `payments.view` (API key: ya) | uang masuk via transfer untuk dicocokkan dengan mutasi |
+
+`GET /payments` (daftar pembayaran Finance) juga menerima filter `destination_account_id`
+(id rekening, atau `none` = transfer tanpa rekening tujuan) dan `meta_summary.transfer.per_destination`
+berisi rekap jumlah & nominal per rekening tujuan.
+
+#### `GET /payments/transfers`
+
+| Parameter | Aturan |
+|---|---|
+| `start_date`, `end_date` | **wajib**, rentang maks. 92 hari |
+| `destination_account_id` | opsional: id rekening, atau `none` (transfer tanpa rekening tujuan — data lama) |
+| `date_field` | `payment_date` (default) atau `transfer_date` (pakai tanggal transfer bila diisi, jatuh ke tanggal bayar bila kosong — lebih dekat ke tanggal mutasi) |
+| `verification` | `verified` / `unverified` (deposit tidak punya status verifikasi, jadi tidak ikut bila filter ini diisi) |
+
+Isi: pembayaran tagihan dengan metode `transfer` (`type: payment`) + deposit tunai-baru dengan
+metode `transfer` (`type: deposit`, termasuk sisa kelebihan bayar `deposit_source: overpayment`),
+urut tanggal. **Satu transfer pelanggan bisa menjadi beberapa baris** (kelebihan bayar melunasi
+tagihan lain lalu sisanya jadi deposit) — barisnya berbagi tanggal, rekening tujuan & `reference_number`,
+jadi cocokkan mutasi dengan **jumlah** baris-baris tersebut. Hanya membaca; tandai cocok lewat
+`POST /payments/{id}/verify`.
+
+```json
+{
+  "data": [
+    {
+      "type": "payment",
+      "id": 812,
+      "payment_date": "2026-11-20",
+      "transfer_date": "2026-11-19",
+      "amount": "150000.00",
+      "destination_account": { "id": 1, "bank_code": "BCA", "bank_name": "BCA", "account_number": "1234567890", "account_name": "PT Skytama", "label": "Operasional", "is_active": true },
+      "sender": { "bank_code": "BRI", "bank_name": "BRI", "account_number": "555", "account_name": "Andi" },
+      "reference_number": "TRX7",
+      "invoice_number": "INV261100041",
+      "deposit_number": null,
+      "customer": { "id": 3, "name": "Andi", "service_number": "SKY-0003" },
+      "deposit_source": null,
+      "payment_id": null,
+      "verified": false,
+      "verified_at": null,
+      "created_at": "2026-11-20T09:12:00+07:00"
+    }
+  ],
+  "meta": {
+    "start_date": "2026-11-01", "end_date": "2026-11-30", "date_field": "payment_date",
+    "count": 3, "total": "375000.00",
+    "per_account": [ { "account_id": 1, "label": "BCA · 1234567890 · a.n. PT Skytama (Operasional)", "count": 2, "total": "225000.00" } ]
   }
 }
 ```
@@ -833,26 +904,39 @@ Permission `mitras.view` (baca) dan `mitras.manage` (daftar, ubah, buat / ubah i
 | Method | Path | Isi |
 |---|---|---|
 | GET | `/mitras` | Filter `search`, `status`. `meta.summary{active, unpaid_invoices, unpaid_total, cashback_pending}` |
-| GET | `/mitras/{id}` | Detail + `invoices[]` (12 terbaru) |
+| GET | `/mitras/{id}` | Detail + `invoices[]` (12 terbaru), `bandwidth_history[{id, effective_date, bandwidth_down, bandwidth_up, price_per_mbps, notes, editable}]`, `invoiced_until` (akhir bulan terakhir ber-invoice aktif), `next_month{period, confirmed, lines[]}` (tagihan internet bulan berikutnya bila bandwidth tidak diubah) |
 | POST | `/mitras` | Data mitra diisi langsung (bukan pelanggan SKYTAMA): `name` (wajib), `pic?`, `phone?`, `email?`, `address?`; `bandwidth_down` (wajib, Mbps), `bandwidth_up?` (bawaan = download), `price_components?` (bawaan = tarif Konfigurasi), `price_per_mbps?` (harga internet per Mbps per bulan; bawaan = Konfigurasi `mitra_price_per_mbps`), `cashback_payout_day?` (1–28), `activation_date?` (juga tanggal riwayat bandwidth pertama), `notes?` → 201 |
 | PUT | `/mitras/{id}` | `name`, `pic?`, `phone?`, `email?`, `address?`, `bandwidth_down`, `bandwidth_up?`, `price_per_mbps?` (kosong = tetap), `effective_date?` (tanggal berlaku perubahan bandwidth / harga per Mbps, bawaan hari ini), `bandwidth_notes?`, `price_components?`, `cashback_payout_day?`, `status?` (`active` \| `suspended` \| `terminated`), `notes?`. Tarif baru hanya untuk invoice berikutnya; perubahan bandwidth / harga per Mbps dicatat di `bandwidth_history` |
-| POST | `/mitras/{id}/invoices/preview` | `base_price`, `period?` (`YYYY-MM`, bawaan bulan ini), `sla_downtime_hours?` → `{base_price, components[{key,name,type,value,basis,amount}], total, cashback{…}, period, suggested_downtime_hours}` tanpa menyimpan. `sla_downtime_hours` kosong = saran dari monitoring IP |
-| POST | `/mitras/{id}/invoices` | `period` (`YYYY-MM`), `base_price`, `sla_downtime_hours?` (jam gangguan bulan itu, 0–744, bawaan 0), `due_date?`, `notes?` → 201. Satu invoice per mitra per bulan (422 bila sudah ada; invoice yang dibatalkan dipakai lagi) |
-| PUT | `/mitras/{id}/invoices/{billing}` | `base_price`, `sla_downtime_hours?` (kosong = angka sebelumnya), `due_date?`, `notes?` — ubah nominal & hitung ulang cashback selama invoice belum dibayar sama sekali (422 bila sudah ada pembayaran) |
+| POST | `/mitras/{id}/invoices/preview` | `base_price` (pokok tagihan), `period?` (`YYYY-MM`, bawaan bulan ini), `sla_downtime_hours?` (bawaan 0) → `{invoice{base_price, components[], fees_total, total}, internet{lines[{description, from, to, days, bandwidth_down, price_per_mbps, amount}], prorate_days, internet_subtotal, sla{downtime_hours, billed_days, deduction}, base_price, components[], fees_total, total}, cashback{invoice_total, internet_total, amount}, period, suggested_downtime_hours}` tanpa menyimpan |
+| POST | `/mitras/{id}/invoices` | **Bayar di akhir**: `period` (`YYYY-MM`) = bulan **pemakaian** yang sudah selesai (bulan berjalan → 422); invoice masuk periode tagihan bulan berikutnya (`billing_period` di respons & tiap invoice). `base_price` (pokok tagihan, > 0), `sla_downtime_hours?` (0–744, bawaan 0), `due_date?`, `notes?` → 201 bentuk invoice di bawah. **Satu tagihan** per mitra per bulan pemakaian (422 bila sudah ada; yang dibatalkan dipakai lagi) |
+| POST | `/mitras/{id}/bandwidth` | Upgrade / downgrade / ganti harga mulai tanggal: `effective_date`, `bandwidth_down`, `bandwidth_up?`, `price_per_mbps`, `notes?` → 201. Tanggal di bulan yang sudah ber-invoice atau sudah ada baris → 422 |
+| POST | `/mitras/{id}/bandwidth/carry-over` | Pakai hitungan sebelumnya: salin bandwidth & harga per Mbps terakhir ke tanggal 1 bulan berikutnya yang belum ber-invoice → 201 |
+| PUT | `/mitras/{id}/bandwidth/{change}` | Perbaiki baris riwayat (field sama dengan POST). Tanggal lama / baru di bulan yang sudah ber-invoice → 422 (take down invoice dulu) |
+| DELETE | `/mitras/{id}/bandwidth/{change}` | Hapus baris riwayat (minimal satu baris tersisa; bulan ber-invoice → 422) |
+| POST | `/mitras/{id}/invoices/{billing}/take-down` | `reason` (5–500). Ajukan pembatalan invoice mitra bulan itu; ditolak bila ada pembayaran / alokasi saldo / sudah ada permintaan menunggu. Butuh token pengguna (bukan API key). Pengaju yang memegang `mitras.invoices.takedown` → langsung dijalankan → 201 `{id, period, invoice_numbers, total_amount, reason, status, status_label, requested_by, decided_by, decided_at, decision_note}` |
+| GET | `/mitras/take-downs` | `status?` (`pending` bawaan \| `approved` \| `rejected`) (perm `mitras.view`) |
+| POST | `/mitras/take-downs/{id}/approve` | `decision_note?`. Perm `mitras.invoices.takedown` (superadmin / owner). Dicek ulang belum dibayar → invoice bulan itu `cancelled`, bisa dibuat ulang |
+| POST | `/mitras/take-downs/{id}/reject` | `decision_note?`. Perm `mitras.invoices.takedown` |
+| PUT | `/mitras/{id}/invoices/{billing}` | `base_price` (> 0), `sla_downtime_hours?` (kosong = angka sebelumnya), `due_date?`, `notes?` — tagihan, rincian internet & cashback dihitung ulang selama belum ada pembayaran (422 bila sudah) |
 
 | GET | `/mitra/me` | **Untuk token Gudang akun ber-role `mitra`** (tanpa permission): data mitranya sendiri + `invoices[]` + `revenue_shares[]{number, invoice_number, amount, payout_date, status, status_label, paid_at}`. 403 bila bukan akun mitra, 404 bila belum ditautkan admin. Akun mitra mendapat 403 di endpoint lain |
 
-`POST`/`PUT /mitras` juga menerima `mitra_user_id` (akun Gudang ber-role `mitra`, satu akun satu mitra; akun lain → 422).
+`POST`/`PUT /mitras` juga menerima `mitra_user_id` (akun Gudang ber-role `mitra`, satu akun satu mitra; akun lain → 422). Setelah tertaut, akun **terkunci** (`email` kontak tetap bebas diubah): `PUT` tanpa `mitra_user_id` = tetap, dengan akun berbeda → 422.
 
-Bentuk mitra: `{id, service_number, status, mitra{id, code (MTR00001), name, pic, phone, email, address, user_id}, bandwidth{down, up, label}, price_per_mbps, bandwidth_history[{effective_date, bandwidth_down, bandwidth_up, price_per_mbps, notes}], price_components[], cashback{payout_day}, ip_monitoring{ip_address, method, state, priority: "high"}, unpaid_invoices, unpaid_total, activation_date, notes}`. Bentuk invoice: `{id, invoice_number, period, status, base_price, price_breakdown, total_amount, cashback, paid_amount, outstanding, due_date, paid_at}`; `price_breakdown.cashback` = `{segments[{from, to, days, bandwidth_down, price_per_mbps, cost}], days_in_month, internet_cost_before_sla, sla_downtime_hours, sla_uptime_percent, internet_cost, components_total, amount}`. `{id}` = id layanan mitra; id layanan non-mitra → 404. Mitra disimpan sebagai baris `customers` dengan `is_mitra = true` (agar invoice & pembayaran berjalan) dan **tidak** muncul di `GET /customers`.
+Bentuk mitra: `{id, service_number, status, mitra{id, code (MTR00001), name, pic, phone, email, address, user_id}, bandwidth{down, up, label}, price_per_mbps, bandwidth_history[{effective_date, bandwidth_down, bandwidth_up, price_per_mbps, notes}], price_components[], cashback{payout_day}, ip_monitoring{ip_address, method, state, priority: "high"}, unpaid_invoices, unpaid_total, activation_date, notes}`. Bentuk invoice: `{id, invoice_number, period (bulan pemakaian), billing_period, status, base_price, rows[{description, note, amount}] (invoice 1: pokok + admin + BHP USO), total_amount, internet{rows[], total} (invoice 2: rincian tagihan internet, informasi), cashback, price_breakdown, paid_amount, outstanding, due_date, paid_at}`. `{id}` = id layanan mitra; id layanan non-mitra → 404. Mitra disimpan sebagai baris `customers` dengan `is_mitra = true` (agar invoice & pembayaran berjalan) dan **tidak** muncul di `GET /customers`.
 
-Contoh: tarif admin 10% & BHP USO 1,75%, `base_price` 5.000.000 → admin 500.000 + BHP USO 87.500 → `total` 5.587.500.
+**Satu tagihan per bulan pemakaian + rincian internet (informasi):**
 
-**Cashback per invoice** = total invoice − (biaya internet + komponen invoice) = harga pokok − biaya internet, minimal 0. Biaya internet = Σ segmen riwayat bandwidth (harga/Mbps × Mbps × hari segmen / hari sebulan) × (1 − jam gangguan / (hari × 24)). Contoh: 300 Mbps × Rp 10.000 sebulan penuh tanpa gangguan = 3.000.000 → cashback 5.587.500 − 3.000.000 − 587.500 = **2.000.000**.
+1. **Tagihan ke mitra** (invoice 1, yang dibayar, `total_amount`): pokok tagihan (tanpa prorata) + biaya admin & BHP USO (komponen tarif mitra, persen dari pokok).
+2. **Rincian tagihan internet** (invoice 2, hanya informasi, `price_breakdown.internet`, tidak masuk piutang): satu baris per bandwidth yang berlaku (riwayat per tanggal berlaku), `Mbps × harga/Mbps × hari / mitra_prorate_days` (bawaan 30, dibulatkan rupiah), dikurangi potongan SLA (`subtotal × jam gangguan / (hari ditagih × 24)`), ditambah biaya admin & BHP USO yang sama.
+
+Contoh pengguna (pemakaian November, admin 11% + BHP USO 1,75% + admin 3%): pokok 10.000.000 + 1.575.000 → **tagihan 11.575.000**; rincian internet 200 Mbps tgl 1–2 = 280.000 + 350 Mbps tgl 3–30 = 6.860.000 + 1.575.000 → **8.715.000**; **cashback 2.860.000**.
+
+**Cashback** = tagihan − rincian internet, minimal 0 (= pokok − biaya internet setelah SLA), disimpan di `price_breakdown.cashback`.
 
 ### Revenue share mitra (cashback, terpisah dari invoice)
 
-Permission `revenue-shares.view` (baca) dan `revenue-shares.manage` (ubah, cairkan, batalkan). Dibuat otomatis saat invoice **mitra** lunas bila cashback invoice itu (`price_breakdown.cashback.amount`) > 0; tidak mengurangi tagihan.
+Permission `revenue-shares.view` (baca) dan `revenue-shares.manage` (ubah, cairkan, batalkan). Dibuat otomatis saat invoice mitra bulan itu lunas, bila cashback (`price_breakdown.cashback.amount`) > 0; `billing_id` = invoice itu. Batal lunas → revenue share yang belum cair batal; tidak mengurangi tagihan.
 
 | Method | Path | Isi |
 |---|---|---|
@@ -951,7 +1035,7 @@ Duitku tidak aktif → `422`; Duitku menolak / tidak terhubung → `502`.
 | `payment_method` | **wajib**: `cash` \| `transfer` \| `qris` \| `other` |
 | `customer_service_id` | opsional: saldo hanya untuk layanan ini |
 | `reference_number`, `notes` | opsional |
-
+| `destination_account_id` | rekening perusahaan penerima; **wajib bila** `payment_method = transfer` dan ada rekening aktif. Diabaikan untuk metode lain |
 | `idempotency_key` | opsional, maks 64: kirim ulang dengan kunci sama tidak membuat deposit ganda |
 
 `POST /deposits/{id}/refund`: `amount` (wajib), `refund_date` (wajib), `reason` (wajib),
@@ -959,7 +1043,8 @@ Duitku tidak aktif → `422`; Duitku menolak / tidak terhubung → `502`.
 
 Objek deposit: `deposit_number` (`DEPyymm000001`), `amount`, `allocated_amount`, `refunded_amount`,
 `remaining_amount`, `source` (`manual` \| `first_billing` \| `online` \| `overpayment` \| `adjustment`),
-`is_cash` (`false` = kelebihan dari penyesuaian tagihan, bukan uang masuk), `received_date`, dll.
+`is_cash` (`false` = kelebihan dari penyesuaian tagihan, bukan uang masuk), `received_date`,
+`destination_account` (rekening tujuan transfer, atau null), dll.
 
 **Syarat tanpa tunggakan**: deposit baru (`POST /deposits`, isi saldo Duitku, pembayaran di muka
 saat layanan dibuat) ditolak `422` selama customer masih punya tagihan belum lunas. Uang pelanggan

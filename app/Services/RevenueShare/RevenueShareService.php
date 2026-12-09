@@ -17,9 +17,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * Cashback / revenue share pelanggan mitra (reseller).
  *
- * - Nominal = cashback yang dihitung di invoice mitra (price_breakdown.cashback.amount, lihat MitraCashback):
- *   invoice − (harga/Mbps × bandwidth prorata upgrade & SLA + komponen invoice); 0 = tidak ada revenue share;
- * - dibuat otomatis saat tagihan mitra LUNAS (satu per tagihan), tidak masuk invoice tagihan;
+ * - Nominal = cashback bulan itu yang disimpan di invoice mitra (price_breakdown.cashback.amount, lihat
+ *   MitraInvoicing): tagihan (pokok + admin + BHP USO) − rincian tagihan internet; 0 = tidak ada revenue share;
+ * - dibuat otomatis saat invoice mitra bulan itu LUNAS (satu per invoice), tidak masuk invoice;
  * - tanggal cair = tanggal cashback_payout_day berikutnya sejak lunas (kosong = tanggal lunas);
  * - admin boleh mengubah nominal & tanggal cair selama belum dicairkan, lalu menandai dicairkan;
  * - tagihan batal lunas (pembayaran dibatalkan) → revenue share yang belum cair ikut dibatalkan.
@@ -31,6 +31,11 @@ class RevenueShareService
     /** Dipanggil saat status tagihan berubah (Billing::updated). */
     public function billingStatusChanged(Billing $billing, ?string $from, string $to): void
     {
+        // Hanya invoice mitra (rinciannya bertanda mitra_invoice); invoice biasa tidak memicu query apa pun.
+        if (! isset(((array) $billing->price_breakdown)['mitra_invoice'])) {
+            return;
+        }
+
         if ($to === Billing::STATUS_PAID) {
             $this->accrue($billing);
         } elseif ($from === Billing::STATUS_PAID) {
@@ -42,13 +47,16 @@ class RevenueShareService
         }
     }
 
-    /** Buat revenue share untuk tagihan mitra yang lunas (idempoten per tagihan). */
+    /** Buat revenue share bulan itu bila invoice mitra lunas (idempoten per invoice). */
     public function accrue(Billing $billing, ?CarbonInterface $paidAt = null): ?RevenueShare
     {
         $service = CustomerService::withTrashed()->with('package.catalog')->find($billing->customer_service_id);
-        $amount = round((float) ($billing->price_breakdown['cashback']['amount'] ?? 0), 2);
+        if (! $service?->isMitra() || $billing->status !== Billing::STATUS_PAID) {
+            return null;
+        }
 
-        if (! $service?->isMitra() || $amount <= 0 || $billing->status !== Billing::STATUS_PAID) {
+        $amount = round((float) ($billing->price_breakdown['cashback']['amount'] ?? 0), 2);
+        if ($amount <= 0) {
             return null;
         }
 

@@ -225,7 +225,7 @@ class OfflineSyncService
         }
         $payload = array_intersect_key($data, array_flip([
             'assignment_id', 'outcome', 'amount', 'received_at', 'payment_method', 'status', 'reason', 'promised_date', 'notes',
-            'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'client_receipt_code',
+            'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'destination_account_id', 'client_receipt_code',
             'latitude', 'longitude', 'location_accuracy', 'location_at',
         ]));
 

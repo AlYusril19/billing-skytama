@@ -1,9 +1,9 @@
 # Matriks Role & Permission (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-08 07:07 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-09 11:12 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
-Total **76 permission** dalam 23 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`.
+Total **78 permission** dalam 23 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`.
 
 Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk role sistem (`Permissions::DEFAULTS`). Superadmin juga lolos semua pengecekan lewat `Gate::before` (user dengan role Gudang `superadmin` atau role Billing `superadmin`).
 
@@ -55,13 +55,14 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
 |---|---|---|---|---|---|---|---|
-| `payments.view` | Lihat daftar & laporan seluruh pembayaran | ✓ | ✓ D | ✓ D |  |  | 5 route |
-| `payments.create` | Catat pembayaran langsung (tanpa persetujuan) | ✓ | ✓ D | ✓ D |  |  | 3 route |
+| `payments.view` | Lihat daftar & laporan seluruh pembayaran | ✓ | ✓ D | ✓ D |  |  | 7 route |
+| `payments.create` | Catat pembayaran langsung (tanpa persetujuan) | ✓ | ✓ D | ✓ D |  |  | 4 route |
 | `payments.online` | Buat link & pantau pembayaran online (Duitku) | ✓ | ✓ D | ✓ D |  |  | 7 route |
 | `collection.approve-payment` | Sahkan / tolak setoran petugas kolektif menjadi pembayaran | ✓ | ✓ D | ✓ D |  |  | 12 route |
 | `payments.verify` | Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank) | ✓ | ✓ D |  |  |  | 3 route |
 | `payments.manage` | Ubah info pembayaran (bank asal, referensi, catatan) — nominal tidak bisa diubah | ✓ | ✓ D |  |  |  | 3 route |
 | `payments.reconcile` | Rekonsiliasi bank (rekap per bank & verifikasi massal) | ✓ | ✓ D |  |  |  | 1 route |
+| `bank-accounts.manage` | Kelola rekening perusahaan (rekening tujuan transfer) | ✓ | ✓ D |  |  |  | 10 route |
 
 ## Kasir (loket tunai kantor)
 
@@ -81,7 +82,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
 |---|---|---|---|---|---|---|---|
 | `deposits.view` | Lihat saldo, riwayat deposit & alokasi | ✓ | ✓ D | ✓ D |  |  | 8 route |
-| `deposits.create` | Catat deposit pelanggan | ✓ | ✓ D | ✓ D |  |  | 5 route |
+| `deposits.create` | Catat deposit pelanggan | ✓ | ✓ D | ✓ D |  |  | 6 route |
 | `deposits.allocate` | Alokasikan saldo ke tagihan | ✓ | ✓ D |  |  |  | 2 route |
 | `deposits.refund` | Refund saldo pelanggan | ✓ | ✓ D |  |  |  | 6 route |
 
@@ -129,8 +130,9 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
 |---|---|---|---|---|---|---|---|
-| `mitras.view` | Lihat daftar mitra reseller, rincian tarif, dan invoice mitra | ✓ | ✓ D |  |  |  | 4 route |
-| `mitras.manage` | Daftarkan / ubah mitra (bandwidth, tarif admin & BHP USO, cashback) dan buat / ubah invoice bulanan mitra | ✓ | ✓ D |  |  |  | 11 route |
+| `mitras.view` | Lihat daftar mitra reseller, rincian tarif, dan invoice mitra | ✓ | ✓ D |  |  |  | 5 route |
+| `mitras.manage` | Daftarkan / ubah mitra (bandwidth, tarif admin & BHP USO, cashback), buat / ubah invoice bulanan mitra, dan ajukan take down invoice | ✓ | ✓ D |  |  |  | 22 route |
+| `mitras.invoices.takedown` | Setujui / tolak take down invoice mitra yang belum dibayar (untuk superadmin / owner) | ✓ |  |  |  |  | 4 route |
 
 ## Revenue Share Mitra
 
@@ -211,6 +213,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `payments.verify` | `payments.view` |
 | `payments.manage` | `payments.view` |
 | `payments.reconcile` | `payments.view`, `payments.verify` |
+| `bank-accounts.manage` | `payments.view` |
 | `collection.approve-payment` | `payments.view` |
 
 ## Larangan kombinasi

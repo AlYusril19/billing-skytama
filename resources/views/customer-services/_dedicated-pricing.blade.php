@@ -16,9 +16,9 @@
     <div class="row">
         <div class="col-md-4">
             @if($mitra ?? false)
-                <label class="form-label" for="{{ $id }}-simulate">Simulasi Harga Pokok (Rp)</label>
+                <label class="form-label" for="{{ $id }}-simulate">Simulasi Pokok Tagihan (Rp)</label>
                 <input type="number" id="{{ $id }}-simulate" class="form-control js-base" min="0" step="1000" value="{{ $pricing['simulate'] ?? 5000000 }}">
-                <div class="form-text">Hanya contoh hitungan, tidak disimpan. Harga pokok asli (penjualan mitra) diisi tiap bulan saat membuat invoice.</div>
+                <div class="form-text">Hanya contoh hitungan, tidak disimpan. Pokok tagihan asli diisi tiap bulan saat membuat invoice; biaya admin & BHP USO masuk tagihan internet.</div>
             @else
                 <x-form.input type="number" name="base_price" label="Harga Pokok Kesepakatan (Rp)" min="0" step="1000" required class="js-base"
                               :value="$pricing['base_price'] ?? ''" help="Hasil kesepakatan sales; harga paket hanya acuan." />
@@ -93,9 +93,9 @@
     <div class="js-cashback border rounded p-3 mb-3" @unless($showCashback ?? false) hidden @endunless>
         <p class="fw-semibold mb-1">Cashback mitra (revenue share)</p>
         @if($mitra ?? false)
-            <p class="form-text mt-0">Cashback dihitung per invoice: <strong>total invoice − (harga internet/Mbps × bandwidth + biaya admin + BHP USO)</strong>.
-                Biaya internet diprorata per hari bila bandwidth berubah di tengah bulan dan dipotong jam gangguan (SLA) yang diisi saat membuat invoice.
-                Dokumen Revenue Share dibuat saat invoice lunas, terpisah dari invoice.</p>
+            <p class="form-text mt-0">Tiap bulan dibuat dua invoice: <strong>tagihan internet</strong> (harga/Mbps × bandwidth, prorata per hari bila bandwidth berubah,
+                dipotong jam gangguan, ditambah biaya admin & BHP USO dari pokok) dan <strong>tagihan pokok</strong>.
+                Cashback = tagihan pokok − tagihan internet; dokumen Revenue Share dibuat saat keduanya lunas.</p>
         @else
             <p class="form-text mt-0">Tidak masuk invoice tagihan. Setelah tagihan mitra lunas dibuat dokumen Revenue Share terpisah yang dicairkan admin.</p>
         @endif
@@ -109,7 +109,7 @@
                 @if($internet['editing'] ?? false)
                     <div class="col-md-6">
                         <x-form.input type="date" name="effective_date" label="Berlaku Mulai" :value="today()->toDateString()"
-                                      help="Tanggal berlaku bila bandwidth / harga per Mbps berubah (upgrade). Bulan berjalan dihitung prorata per hari." />
+                                      help="Tanggal berlaku bila bandwidth / harga per Mbps berubah (upgrade / downgrade). Tagihan internet bulan itu dipecah per tanggal, prorata per hari." />
                     </div>
                     <div class="col-md-6">
                         <x-form.input name="bandwidth_notes" label="Keterangan Perubahan" maxlength="255" placeholder="mis. Upgrade 300 → 500 Mbps" />

@@ -130,7 +130,7 @@
                             </div>
                         </div>
                     </div>
-                    @include('payments._bank-fields', ['form' => 'report-form', 'compact' => true])
+                    @include('payments._bank-fields', ['form' => 'report-form', 'compact' => true, 'destinationOptional' => true])
                     <div class="mb-3">
                         <label for="proof" class="form-label">Foto bukti (opsional)</label>
                         <input type="file" id="proof" name="proof" accept="image/*" capture="environment" class="form-control @error('proof') is-invalid @enderror">

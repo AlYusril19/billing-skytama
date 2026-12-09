@@ -33,7 +33,7 @@ class CollectionReceipt extends Model
 
     protected $fillable = [
         'assignment_id', 'visit_id', 'billing_id', 'collector_user_id', 'amount', 'received_at', 'device_recorded_at', 'payment_method',
-        'reference_number', 'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'notes', 'proof_path', 'status', 'reviewed_by', 'reviewed_at', 'review_note', 'payment_id',
+        'reference_number', 'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'destination_account_id', 'notes', 'proof_path', 'status', 'reviewed_by', 'reviewed_at', 'review_note', 'payment_id',
     ];
 
     protected $casts = [
@@ -42,6 +42,12 @@ class CollectionReceipt extends Model
         'device_recorded_at' => 'datetime',
         'reviewed_at' => 'datetime',
     ];
+
+    /** Rekening perusahaan penerima transfer (null bila bukan transfer / data lama). */
+    public function destinationAccount(): BelongsTo
+    {
+        return $this->belongsTo(CompanyBankAccount::class, 'destination_account_id');
+    }
 
     public function assignment(): BelongsTo
     {

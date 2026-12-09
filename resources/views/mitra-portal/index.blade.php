@@ -37,7 +37,7 @@
     </div>
 </div>
 
-<x-card title="Rincian tarif" subtitle="Invoice tiap bulan = harga pokok (penjualan bulan itu) + komponen di bawah." class="mb-4">
+<x-card title="Rincian tarif" subtitle="Tiap bulan dua invoice: tagihan internet (bandwidth prorata per hari + komponen di bawah, dihitung dari pokok tagihan) dan tagihan pokok." class="mb-4">
     <table class="table table-sm mb-0">
         <thead><tr><th scope="col">Komponen</th><th scope="col">Tarif</th><th scope="col">Dasar</th></tr></thead>
         <tbody>
@@ -48,13 +48,13 @@
                     <td class="small text-muted">{{ \App\Services\CustomerService\DedicatedPricing::basisLabel($c, $components) }}</td>
                 </tr>
             @empty
-                <tr><td colspan="3" class="text-muted">Tanpa komponen (invoice = harga pokok).</td></tr>
+                <tr><td colspan="3" class="text-muted">Tanpa biaya admin / BHP USO.</td></tr>
             @endforelse
         </tbody>
     </table>
     <p class="mb-0 mt-3 small">Harga internet Rp {{ number_format((float) $service->price_per_mbps, 0, ',', '.') }} per Mbps per bulan.
-        Cashback tiap invoice = total invoice − (harga internet × bandwidth, prorata upgrade & gangguan + biaya admin + BHP USO),
-        dibuat saat invoice lunas{{ $service->cashback_payout_day ? ' dan dicairkan tanggal '.$service->cashback_payout_day : '' }}.</p>
+        Cashback tiap bulan = tagihan pokok − tagihan internet (harga internet × bandwidth prorata & gangguan + biaya admin + BHP USO),
+        dibuat saat kedua invoice lunas{{ $service->cashback_payout_day ? ' dan dicairkan tanggal '.$service->cashback_payout_day : '' }}.</p>
 </x-card>
 
 <x-card title="Invoice" class="mb-4">
@@ -63,9 +63,8 @@
         <thead>
             <tr>
                 <th scope="col">Invoice</th>
-                <th scope="col">Bulan</th>
-                <th scope="col" class="text-end">Harga pokok</th>
-                <th scope="col">Komponen</th>
+                <th scope="col">Pemakaian</th>
+                <th scope="col">Rincian</th>
                 <th scope="col" class="text-end">Total</th>
                 <th scope="col" class="text-end">Cashback</th>
                 <th scope="col">Status</th>
@@ -79,19 +78,33 @@
                         <a href="{{ route('mitra-portal.invoice', $invoice) }}" class="fw-semibold" target="_blank" rel="noopener">{{ $invoice->invoice_number }}</a>
                         <small class="text-muted d-block">jatuh tempo {{ $invoice->due_date?->format('d/m/Y') }}</small>
                     </td>
-                    <td class="text-nowrap">{{ $invoice->period_start?->translatedFormat('F Y') }}</td>
-                    <td class="text-end">@rupiah($breakdown['base_price'] ?? 0)</td>
+                    <td class="text-nowrap">{{ $invoice->period_start?->translatedFormat('F Y') }}
+                        @if($invoice->billingPeriod)<small class="text-muted d-block">ditagih {{ \Illuminate\Support\Carbon::create($invoice->billingPeriod->year, $invoice->billingPeriod->month, 1)->translatedFormat('F Y') }}</small>@endif</td>
                     <td class="small">
-                        @foreach($breakdown['components'] ?? [] as $c)
-                            {{ $c['name'] }} @rupiah($c['amount'] ?? 0)@if(! $loop->last)<br>@endif
+                        @foreach($invoice->mitraInvoiceRows() ?? [] as $row)
+                            <span class="d-block">{{ $row['description'] }}: @rupiah($row['amount'])</span>
                         @endforeach
+                        @if($invoice->mitraInternetRows() !== null)
+                            <details class="mt-1">
+                                <summary class="text-muted">Rincian tagihan internet (informasi): @rupiah($invoice->mitraInternetTotal())</summary>
+                                @foreach($invoice->mitraInternetRows() as $row)
+                                    <span class="d-block">{{ $row['description'] }}: {{ $row['amount'] < 0 ? '−' : '' }}@rupiah(abs($row['amount']))</span>
+                                @endforeach
+                            </details>
+                        @endif
                     </td>
                     <td class="text-end fw-semibold">@rupiah($invoice->total_amount)</td>
-                    <td class="text-end">@isset($breakdown['cashback'])@rupiah($breakdown['cashback']['amount'] ?? 0)@else - @endisset</td>
+                    <td class="text-end">
+                        @if(isset($breakdown['cashback']))
+                            @rupiah($invoice->mitraCashback())
+                        @else
+                            -
+                        @endif
+                    </td>
                     <td><span class="badge bg-label-{{ $invoiceColors[$invoice->status] ?? 'secondary' }}">{{ $invoiceLabels[$invoice->status] ?? $invoice->status }}</span></td>
                 </tr>
             @empty
-                <tr><td colspan="7"><x-empty text="Belum ada invoice." /></td></tr>
+                <tr><td colspan="6"><x-empty text="Belum ada invoice." /></td></tr>
             @endforelse
         </tbody>
     </x-table>

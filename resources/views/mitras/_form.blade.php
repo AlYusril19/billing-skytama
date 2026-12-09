@@ -7,7 +7,16 @@
 
 <x-card title="Data mitra" subtitle="Diisi langsung di sini; mitra tidak tercampur dengan pelanggan di menu Pelanggan. Pelanggan milik mitra dikelola di sistem mitra sendiri." class="mb-4">
     @php($customer = $service->customer)
+    @php($linkedAccount = $customer?->mitra_user_id ? \App\Models\User::find($customer->mitra_user_id) : null)
     <div class="row">
+        @if($linkedAccount)
+            {{-- Sudah tertaut: akun & email terkunci (tidak bisa diganti dari sini). --}}
+            <div class="col-12 mb-3">
+                <p class="form-label mb-1">Akun Gudang (role mitra)</p>
+                <p class="mb-0"><i class="bx bx-lock-alt me-1" aria-hidden="true"></i>{{ $linkedAccount->name }} — {{ $linkedAccount->email }}</p>
+                <p class="form-text mb-0">Akun login sudah ditautkan dan terkunci (tidak bisa diganti). Data kontak di bawah tetap bisa diubah.</p>
+            </div>
+        @else
         <div class="col-12">
             <x-form.select name="mitra_user_id" label="Akun Gudang (role mitra)" id="mitra-account" placeholder="-- Tanpa akun login --"
                            help="Akun mitra di web gudang. Akun ini login ke Billing dan hanya melihat halaman mitranya sendiri (invoice, cashback, status koneksi). Data di bawah terisi dari akun Gudang; boleh diubah.">
@@ -23,6 +32,7 @@
                 <p class="form-text mt-n2">Belum ada akun Gudang ber-role mitra yang bisa ditautkan (akun muncul setelah login pertama ke Billing).</p>
             @endif
         </div>
+        @endif
         <div class="col-md-6">
             <x-form.input name="name" label="Nama Mitra" :value="$customer?->name" required maxlength="255" placeholder="mis. CV Net Sukamaju" />
         </div>

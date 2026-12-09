@@ -11,6 +11,7 @@ use App\Models\DepositRefund;
 use App\Models\Payment;
 use App\Services\Audit\AuditLogger;
 use App\Services\Notification\BillingNotifier;
+use App\Services\Payment\PaymentService;
 use Carbon\Carbon;
 use DomainException;
 use Illuminate\Support\Collection;
@@ -73,6 +74,8 @@ class DepositService
             'reference_number' => ['nullable', 'string', 'max:100'],
             'customer_service_id' => ['nullable', 'integer'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            // Rekening perusahaan penerima — wajib untuk transfer selama ada rekening aktif.
+            'destination_account_id' => PaymentService::destinationRule(),
         ];
     }
 
@@ -122,6 +125,9 @@ class DepositService
                 'is_cash' => $data['is_cash'] ?? ($source !== 'adjustment'),
                 'payment_method' => $data['payment_method'] ?? null,
                 'reference_number' => $data['reference_number'] ?? null,
+                // Hanya untuk transfer (overpayment mewarisi dari pembayarannya).
+                'destination_account_id' => ($data['payment_method'] ?? null) === Payment::METHOD_TRANSFER
+                    ? ($data['destination_account_id'] ?? null ?: null) : null,
                 'received_date' => $data['received_date'] ?? today()->toDateString(),
                 'notes' => $data['notes'] ?? null,
                 'payment_id' => $data['payment_id'] ?? null,
@@ -139,6 +145,7 @@ class DepositService
                 'is_cash' => $deposit->is_cash,
                 'payment_method' => $deposit->payment_method,
                 'reference_number' => $deposit->reference_number,
+                'destination_account_id' => $deposit->destination_account_id,
                 'received_date' => $deposit->received_date->toDateString(),
                 'customer_service_id' => $deposit->customer_service_id,
             ], $deposit->deposit_number.' · '.$customer->name, ['customer_id' => $customer->id]);

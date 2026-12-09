@@ -5,19 +5,157 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Billing;
 use App\Models\CustomerService;
+use App\Models\MitraBandwidthChange;
+use App\Models\MitraInvoiceTakedown;
 use App\Services\CustomerService\DedicatedPricing;
 use App\Services\Mitra\MitraService;
+use App\Services\Mitra\MitraTakedownService;
 use DomainException;
 use Illuminate\Http\Request;
 
 /**
  * API mitra reseller. Satu paket sistem untuk semua mitra; invoice dihitung per mitra tiap bulan:
  * harga pokok (penjualan mitra) + biaya admin % + BHP USO % (+ komponen lain) sesuai tarif mitra.
- * Lihat: mitras.view; daftar / ubah / invoice: mitras.manage.
+ * Lihat: mitras.view; daftar / ubah / invoice / riwayat bandwidth / ajukan take down: mitras.manage;
+ * setujui / tolak take down: mitras.invoices.takedown (superadmin / owner).
  */
 class MitraController extends Controller
 {
-    public function __construct(private MitraService $mitras) {}
+    public function __construct(private MitraService $mitras, private MitraTakedownService $takedownService) {}
+
+    /** POST /mitras/{service}/bandwidth/carry-over — lanjutkan bandwidth & harga terakhir ke bulan berikutnya yang belum ber-invoice */
+    public function carryOverBandwidth(CustomerService $service)
+    {
+        $this->ensure($service);
+
+        return $this->guard(fn () => response()->json(['data' => $this->presentBandwidth($this->mitras->carryOverBandwidth($service))], 201));
+    }
+
+    /** POST /mitras/{service}/bandwidth {effective_date, bandwidth_down, bandwidth_up?, price_per_mbps, notes?} — upgrade / ganti harga */
+    public function storeBandwidth(Request $request, CustomerService $service)
+    {
+        $this->ensure($service);
+        $data = $request->validate(MitraService::bandwidthRules());
+
+        return $this->guard(fn () => response()->json(['data' => $this->presentBandwidth($this->mitras->addBandwidth($service, $data))], 201));
+    }
+
+    /** PUT /mitras/{service}/bandwidth/{change} — perbaiki riwayat (hanya bulan belum ber-invoice) */
+    public function updateBandwidth(Request $request, CustomerService $service, MitraBandwidthChange $change)
+    {
+        $this->ensure($service);
+        $data = $request->validate(MitraService::bandwidthRules());
+
+        return $this->guard(fn () => response()->json(['data' => $this->presentBandwidth($this->mitras->updateBandwidth($service, $change, $data))]));
+    }
+
+    /** DELETE /mitras/{service}/bandwidth/{change} — hapus riwayat yang salah (hanya bulan belum ber-invoice) */
+    public function destroyBandwidth(CustomerService $service, MitraBandwidthChange $change)
+    {
+        $this->ensure($service);
+
+        return $this->guard(function () use ($service, $change) {
+            $this->mitras->deleteBandwidth($service, $change);
+
+            return response()->json(['message' => 'Riwayat bandwidth dihapus.']);
+        });
+    }
+
+    /** POST /mitras/{service}/invoices/{billing}/take-down {reason} — ajukan take down invoice bulan itu (belum dibayar) */
+    public function requestTakedown(Request $request, CustomerService $service, Billing $billing)
+    {
+        $this->ensure($service);
+        abort_unless($billing->customer_service_id === $service->id, 404);
+        $this->requireUser($request);
+        $data = $request->validate(MitraTakedownService::requestRules());
+
+        return $this->guard(fn () => response()->json(['data' => $this->presentTakedown(
+            $this->takedownService->request($billing, $data['reason'], $request->user())
+        )], 201));
+    }
+
+    /** GET /mitras/take-downs?status= — permintaan take down (bawaan: menunggu) */
+    public function takedowns(Request $request)
+    {
+        $status = $request->validate(['status' => ['nullable', 'in:pending,approved,rejected']])['status'] ?? MitraInvoiceTakedown::STATUS_PENDING;
+
+        return response()->json(['data' => MitraInvoiceTakedown::query()->where('status', $status)
+            ->with(['customerService.customer', 'requester', 'decider', 'billingPeriod'])->latest('id')->limit(100)->get()
+            ->map(fn ($t) => $this->presentTakedown($t))->values()]);
+    }
+
+    /** POST /mitras/take-downs/{takedown}/approve {decision_note?} — invoice bulan itu dibatalkan */
+    public function approveTakedown(Request $request, MitraInvoiceTakedown $takedown)
+    {
+        $this->requireUser($request);
+        $data = $request->validate(MitraTakedownService::decisionRules());
+
+        return $this->guard(fn () => response()->json(['data' => $this->presentTakedown(
+            $this->takedownService->approve($takedown, $request->user(), $data['decision_note'] ?? null)
+        )]));
+    }
+
+    /** POST /mitras/take-downs/{takedown}/reject {decision_note?} */
+    public function rejectTakedown(Request $request, MitraInvoiceTakedown $takedown)
+    {
+        $this->requireUser($request);
+        $data = $request->validate(MitraTakedownService::decisionRules());
+
+        return $this->guard(fn () => response()->json(['data' => $this->presentTakedown(
+            $this->takedownService->reject($takedown, $request->user(), $data['decision_note'] ?? null)
+        )]));
+    }
+
+    /** Take down dicatat atas nama pengaju / penyetuju: butuh token pengguna (Bearer), bukan API key server. */
+    private function requireUser(Request $request): void
+    {
+        abort_unless($request->user() !== null, 403, 'Take down invoice mitra butuh token pengguna (Bearer), bukan API key.');
+    }
+
+    private function guard(\Closure $fn)
+    {
+        try {
+            return $fn();
+        } catch (DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function presentBandwidth(MitraBandwidthChange $h): array
+    {
+        return [
+            'id' => $h->id,
+            'effective_date' => $h->effective_date->toDateString(),
+            'bandwidth_down' => $h->bandwidth_down,
+            'bandwidth_up' => $h->bandwidth_up,
+            'price_per_mbps' => (float) $h->price_per_mbps,
+            'notes' => $h->notes,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function presentTakedown(MitraInvoiceTakedown $t): array
+    {
+        $t->loadMissing(['customerService.customer', 'requester', 'decider', 'billingPeriod']);
+
+        return [
+            'id' => $t->id,
+            'mitra_service_id' => $t->customer_service_id,
+            'mitra_name' => $t->customerService?->customer?->name,
+            'period' => $t->billingPeriod ? sprintf('%04d-%02d', $t->billingPeriod->year, $t->billingPeriod->month) : null,
+            'invoice_numbers' => $t->invoice_numbers,
+            'total_amount' => (float) $t->total_amount,
+            'reason' => $t->reason,
+            'status' => $t->status,
+            'status_label' => $t->statusLabel(),
+            'requested_by' => $t->requester?->name,
+            'decided_by' => $t->decider?->name,
+            'decided_at' => $t->decided_at?->toDateTimeString(),
+            'decision_note' => $t->decision_note,
+            'created_at' => $t->created_at?->toDateTimeString(),
+        ];
+    }
 
     /** GET /mitras?search=&status=&per_page= */
     public function index(Request $request)
@@ -62,8 +200,8 @@ class MitraController extends Controller
     }
 
     /**
-     * POST /mitras/{service}/invoices/preview {base_price, period?: Y-m, sla_downtime_hours?} — hitung tanpa menyimpan.
-     * Termasuk cashback bulan itu; sla_downtime_hours kosong = saran dari monitoring IP.
+     * POST /mitras/{service}/invoices/preview {base_price, period?: Y-m, sla_downtime_hours?} — hitung tanpa menyimpan:
+     * {internet, pokok, cashback, period, suggested_downtime_hours}. sla_downtime_hours kosong = 0.
      */
     public function preview(Request $request, CustomerService $service)
     {
@@ -75,11 +213,10 @@ class MitraController extends Controller
             'sla_downtime_hours' => $rules['sla_downtime_hours'],
         ]);
         $period = $data['period'] ?? now()->format('Y-m');
-        $suggested = $this->mitras->suggestedDowntime($service, $period);
 
-        return response()->json(['data' => $this->mitras->preview($service, $data['base_price'], $period, $data['sla_downtime_hours'] ?? $suggested) + [
+        return response()->json(['data' => $this->mitras->preview($service, $data['base_price'], $period, $data['sla_downtime_hours'] ?? 0) + [
             'period' => $period,
-            'suggested_downtime_hours' => $suggested,
+            'suggested_downtime_hours' => $this->mitras->suggestedDowntime($service, $period),
         ]]);
     }
 
@@ -163,13 +300,15 @@ class MitraController extends Controller
             ],
             'bandwidth' => ['down' => $s->bandwidth_down, 'up' => $s->bandwidth_up, 'label' => $s->bandwidthLabel()],
             'price_per_mbps' => $s->price_per_mbps !== null ? (float) $s->price_per_mbps : null,
-            'bandwidth_history' => $s->bandwidthChanges->map(fn ($h) => [
-                'effective_date' => $h->effective_date->toDateString(),
-                'bandwidth_down' => $h->bandwidth_down,
-                'bandwidth_up' => $h->bandwidth_up,
-                'price_per_mbps' => (float) $h->price_per_mbps,
-                'notes' => $h->notes,
+            'bandwidth_history' => $s->bandwidthChanges->map(fn ($h) => $this->presentBandwidth($h) + [
+                'editable' => $this->mitras->bandwidthEditable($s, $h),
             ])->values(),
+            'invoiced_until' => $this->mitras->invoicedUntil($s)?->toDateString(),
+            'next_month' => (function () use ($s) {
+                $plan = $this->mitras->nextMonthPlan($s);
+
+                return ['period' => $plan['month']->format('Y-m'), 'confirmed' => $plan['confirmed'], 'lines' => $plan['lines']];
+            })(),
             'price_components' => $components,
             // Cashback dihitung per invoice (invoices[].cashback), bukan nominal tetap.
             'cashback' => ['payout_day' => $s->cashback_payout_day],
@@ -186,18 +325,35 @@ class MitraController extends Controller
         ];
     }
 
+    /**
+     * Satu bulan invoice mitra: {period, internet, pokok (null bila pokok 0), cashback}.
+     *
+     * @param  array<string, Billing>  $billings
+     * @return array<string, mixed>
+     */
     /** @return array<string, mixed> */
+    private function billingPeriodOf(Billing $b): ?string
+    {
+        $p = $b->billingPeriod;
+
+        return $p ? sprintf('%04d-%02d', $p->year, $p->month) : null;
+    }
+
     private function presentInvoice(Billing $b): array
     {
         return [
             'id' => $b->id,
             'invoice_number' => $b->invoice_number,
-            'period' => $b->period_start?->format('Y-m'),
+            'period' => $b->period_start?->format('Y-m'), // bulan pemakaian
+            'billing_period' => $this->billingPeriodOf($b),
             'status' => $b->status,
             'base_price' => (float) ($b->price_breakdown['base_price'] ?? 0),
-            'price_breakdown' => $b->price_breakdown,
+            'rows' => $b->mitraInvoiceRows(), // invoice 1: pokok + admin + BHP USO (yang dibayar)
             'total_amount' => (float) $b->total_amount,
-            'cashback' => (float) ($b->price_breakdown['cashback']['amount'] ?? 0),
+            // Invoice 2: rincian tagihan internet, hanya informasi (bukan tagihan).
+            'internet' => ['rows' => $b->mitraInternetRows(), 'total' => $b->mitraInternetTotal()],
+            'cashback' => $b->mitraCashback(), // invoice 1 − invoice 2
+            'price_breakdown' => $b->price_breakdown,
             'paid_amount' => $b->paidAmount(),
             'outstanding' => $b->outstandingAmount(),
             'due_date' => $b->due_date?->toDateString(),

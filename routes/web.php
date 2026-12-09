@@ -347,6 +347,10 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
     Route::get('payments/{payment}/edit', [PaymentAdminController::class, 'edit'])->middleware('perm:payments.manage')->name('payments.edit');
     Route::put('payments/{payment}', [PaymentAdminController::class, 'update'])->middleware(['perm:payments.manage', 'throttle:action'])->name('payments.update');
 
+    // Rekening perusahaan (rekening tujuan transfer) — dipilih saat catat pembayaran transfer.
+    Route::resource('bank-accounts', \App\Http\Controllers\CompanyBankAccountController::class)
+        ->except(['show'])->middleware('perm:bank-accounts.manage');
+
     // ── Suspend / toleransi ───────────────────────────────────────────────
     Route::middleware('perm:billings.suspension')->group(function () {
         Route::get('billings/suspension-review', [BillingController::class, 'suspensionReview'])
@@ -429,6 +433,15 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         Route::put('mitras/{service}', [MitraController::class, 'update'])->name('mitras.update');
         Route::post('mitras/{service}/invoices', [MitraController::class, 'invoice'])->name('mitras.invoices.store');
         Route::put('mitras/{service}/invoices/{billing}', [MitraController::class, 'reviseInvoice'])->name('mitras.invoices.update');
+        Route::post('mitras/{service}/invoices/{billing}/take-down', [MitraController::class, 'requestTakedown'])->name('mitras.invoices.takedown');
+        Route::post('mitras/{service}/bandwidth', [MitraController::class, 'storeBandwidth'])->name('mitras.bandwidth.store');
+        Route::post('mitras/{service}/bandwidth/lanjutkan', [MitraController::class, 'carryOverBandwidth'])->name('mitras.bandwidth.carry-over');
+        Route::put('mitras/{service}/bandwidth/{change}', [MitraController::class, 'updateBandwidth'])->name('mitras.bandwidth.update');
+        Route::delete('mitras/{service}/bandwidth/{change}', [MitraController::class, 'destroyBandwidth'])->name('mitras.bandwidth.destroy');
+    });
+    Route::middleware(['perm:mitras.invoices.takedown', 'throttle:action'])->group(function () {
+        Route::post('mitras/take-down/{takedown}/setujui', [MitraController::class, 'approveTakedown'])->name('mitras.takedowns.approve');
+        Route::post('mitras/take-down/{takedown}/tolak', [MitraController::class, 'rejectTakedown'])->name('mitras.takedowns.reject');
     });
     Route::get('mitras/{service}', [MitraController::class, 'show'])->middleware('perm:mitras.view')->name('mitras.show');
 

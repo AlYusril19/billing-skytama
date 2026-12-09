@@ -157,6 +157,13 @@ Route::prefix('v1')
                 ->middleware('perm:billings.view')->name('billings.show');
             // Daftar & rekonsiliasi pembayaran (Finance). Tidak butuh penugasan kolektif.
             Route::get('payments', [PaymentController::class, 'all'])->middleware('perm:payments.view,reports.view')->name('payments.all');
+            // Uang masuk via transfer + rekening tujuan — untuk pencocokan mutasi bank (hanya baca).
+            Route::get('payments/transfers', [\App\Http\Controllers\Api\V1\BankAccountController::class, 'transfers'])->middleware('perm:payments.view')->name('payments.transfers');
+            // Rekening perusahaan (rekening tujuan transfer).
+            Route::get('bank-accounts', [\App\Http\Controllers\Api\V1\BankAccountController::class, 'index'])->middleware('perm:payments.view,payments.create,deposits.create,bank-accounts.manage')->name('bank-accounts.index');
+            Route::post('bank-accounts', [\App\Http\Controllers\Api\V1\BankAccountController::class, 'store'])->middleware(['perm:bank-accounts.manage', 'throttle:action'])->name('bank-accounts.store');
+            Route::put('bank-accounts/{bankAccount}', [\App\Http\Controllers\Api\V1\BankAccountController::class, 'update'])->middleware(['perm:bank-accounts.manage', 'throttle:action'])->name('bank-accounts.update');
+            Route::delete('bank-accounts/{bankAccount}', [\App\Http\Controllers\Api\V1\BankAccountController::class, 'destroy'])->middleware(['perm:bank-accounts.manage', 'throttle:action'])->name('bank-accounts.destroy');
             Route::post('payments/{payment}/verify', [PaymentController::class, 'verify'])->middleware(['perm:payments.verify', 'throttle:action'])->name('payments.verify');
             Route::put('payments/{payment}', [PaymentController::class, 'update'])->middleware(['perm:payments.manage', 'throttle:action'])->name('payments.update');
 
@@ -304,6 +311,7 @@ Route::prefix('v1')
             // Mitra reseller: satu paket sistem, invoice dihitung per mitra tiap bulan
             Route::middleware('perm:mitras.view')->group(function () {
                 Route::get('mitras', [MitraController::class, 'index'])->name('mitras.index');
+                Route::get('mitras/take-downs', [MitraController::class, 'takedowns'])->name('mitras.takedowns.index');
                 Route::get('mitras/{service}', [MitraController::class, 'show'])->name('mitras.show');
             });
             Route::middleware(['perm:mitras.manage', 'throttle:action'])->group(function () {
@@ -312,6 +320,15 @@ Route::prefix('v1')
                 Route::post('mitras/{service}/invoices/preview', [MitraController::class, 'preview'])->name('mitras.invoices.preview');
                 Route::post('mitras/{service}/invoices', [MitraController::class, 'invoice'])->name('mitras.invoices.store');
                 Route::put('mitras/{service}/invoices/{billing}', [MitraController::class, 'reviseInvoice'])->name('mitras.invoices.update');
+                Route::post('mitras/{service}/invoices/{billing}/take-down', [MitraController::class, 'requestTakedown'])->name('mitras.invoices.takedown');
+                Route::post('mitras/{service}/bandwidth', [MitraController::class, 'storeBandwidth'])->name('mitras.bandwidth.store');
+                Route::post('mitras/{service}/bandwidth/carry-over', [MitraController::class, 'carryOverBandwidth'])->name('mitras.bandwidth.carry-over');
+                Route::put('mitras/{service}/bandwidth/{change}', [MitraController::class, 'updateBandwidth'])->name('mitras.bandwidth.update');
+                Route::delete('mitras/{service}/bandwidth/{change}', [MitraController::class, 'destroyBandwidth'])->name('mitras.bandwidth.destroy');
+            });
+            Route::middleware(['perm:mitras.invoices.takedown', 'throttle:action'])->group(function () {
+                Route::post('mitras/take-downs/{takedown}/approve', [MitraController::class, 'approveTakedown'])->name('mitras.takedowns.approve');
+                Route::post('mitras/take-downs/{takedown}/reject', [MitraController::class, 'rejectTakedown'])->name('mitras.takedowns.reject');
             });
 
             // Revenue share / cashback mitra (terpisah dari invoice tagihan)

@@ -3,6 +3,7 @@
 namespace App\Services\Payment;
 
 use App\Models\Billing;
+use App\Models\CompanyBankAccount;
 use App\Models\CustomerDeposit;
 use App\Models\Payment;
 use App\Models\User;
@@ -12,6 +13,7 @@ use App\Services\Notification\BillingNotifier;
 use App\Support\Banks;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -102,6 +104,7 @@ class PaymentService
                 'sender_bank' => $payment->sender_bank,
                 'sender_bank_name' => $payment->sender_bank_name,
                 'transfer_date' => $payment->transfer_date?->toDateString(),
+                'destination_account_id' => $payment->destination_account_id,
                 'billing_status' => $billing->status,
                 'outstanding' => max($remaining - $amount, 0),
             ], $billing->invoice_number, ['billing_id' => $billing->id, 'customer_id' => $billing->customer_id]);
@@ -151,6 +154,7 @@ class PaymentService
                     'received_date' => $data['payment_date'],
                     'payment_method' => $data['payment_method'] ?? null,
                     'reference_number' => $data['reference_number'] ?? null,
+                    'destination_account_id' => $payment->destination_account_id,
                     'customer_service_id' => $locked->customer_service_id,
                     'source' => 'overpayment',
                     'payment_id' => $payment->id,
@@ -242,10 +246,16 @@ class PaymentService
      * Info bank asal: hanya untuk metode transfer. Bank asal wajib; nomor referensi,
      * rekening & nama pengirim opsional (keputusan user 2026-11-28). Metode lain tidak
      * diwajibkan dan isian bank diabaikan.
+     *
+     * Rekening tujuan (rekening perusahaan penerima): wajib untuk transfer selama ada
+     * rekening aktif (keputusan user 2026-12-09); $destinationRequired false = opsional
+     * (setoran petugas kolektif). $keepDestinationId: rekening nonaktif yang sedang
+     * dipakai pembayaran yang diubah tetap boleh dipilih.
      */
-    public static function bankRules(string $methodField = 'payment_method'): array
+    public static function bankRules(string $methodField = 'payment_method', bool $destinationRequired = true, ?int $keepDestinationId = null): array
     {
         return [
+            'destination_account_id' => self::destinationRule($methodField, $destinationRequired, $keepDestinationId),
             'sender_bank' => ['nullable', "required_if:{$methodField},".Payment::METHOD_TRANSFER, 'string', 'in:'.implode(',', Banks::codes())],
             'sender_bank_name' => ['nullable', 'required_if:sender_bank,'.Banks::OTHER, 'string', 'max:100'],
             'sender_account_number' => ['nullable', 'string', 'max:50'],
@@ -254,19 +264,52 @@ class PaymentService
         ];
     }
 
+    /** Aturan rekening tujuan (dipakai juga deposit). */
+    public static function destinationRule(string $methodField = 'payment_method', bool $required = true, ?int $keepId = null): array
+    {
+        return array_values(array_filter([
+            'nullable',
+            $required && CompanyBankAccount::hasActive() ? "required_if:{$methodField},".Payment::METHOD_TRANSFER : null,
+            'integer',
+            Rule::exists('company_bank_accounts', 'id')->where(fn ($q) => $q->where(fn ($q) => $q
+                ->where('is_active', true)->when($keepId, fn ($q, $id) => $q->orWhere('id', $id)))),
+        ]));
+    }
+
     public static function bankMessages(): array
     {
         return [
             'sender_bank.required_if' => 'Bank asal wajib diisi untuk pembayaran transfer bank.',
             'sender_bank.in' => 'Bank asal tidak dikenal. Pilih "Lainnya" lalu tulis nama banknya.',
             'sender_bank_name.required_if' => 'Tulis nama bank asal.',
+            'destination_account_id.required_if' => 'Pilih rekening tujuan (rekening perusahaan yang menerima transfer).',
+            'destination_account_id.exists' => 'Rekening tujuan tidak ditemukan atau sudah nonaktif.',
         ];
     }
 
     /** Kolom bank yang disimpan — kosong untuk selain transfer. */
     public static function bankFields(array $data): array
     {
-        if (($data['payment_method'] ?? null) !== Payment::METHOD_TRANSFER || blank($data['sender_bank'] ?? null)) {
+        if (($data['payment_method'] ?? null) !== Payment::METHOD_TRANSFER) {
+            return [];
+        }
+
+        return self::destinationFields($data) + self::senderFields($data);
+    }
+
+    /** Rekening tujuan (rekening perusahaan) — hanya untuk transfer. */
+    public static function destinationFields(array $data): array
+    {
+        if (($data['payment_method'] ?? null) !== Payment::METHOD_TRANSFER || blank($data['destination_account_id'] ?? null)) {
+            return [];
+        }
+
+        return ['destination_account_id' => (int) $data['destination_account_id']];
+    }
+
+    private static function senderFields(array $data): array
+    {
+        if (blank($data['sender_bank'] ?? null)) {
             return [];
         }
         $bank = (string) $data['sender_bank'];
@@ -304,6 +347,7 @@ class PaymentService
                 'note' => $note,
                 'payment_method' => $locked->payment_method,
                 'sender_bank' => $locked->sender_bank,
+                'destination_account_id' => $locked->destination_account_id,
                 'reference_number' => $locked->reference_number,
             ], $locked->billing?->invoice_number, ['billing_id' => $locked->billing_id], $actor);
 
@@ -324,7 +368,7 @@ class PaymentService
 
         return DB::transaction(function () use ($payment, $data, $actor) {
             $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
-            $fields = ['payment_method', 'reference_number', 'notes', 'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'transfer_date'];
+            $fields = ['payment_method', 'reference_number', 'notes', 'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'transfer_date', 'destination_account_id'];
             $old = collect($locked->only($fields))->map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : $v)->all();
 
             $bank = self::bankFields($data);
@@ -337,6 +381,7 @@ class PaymentService
                 'sender_account_number' => $bank['sender_account_number'] ?? null,
                 'sender_account_name' => $bank['sender_account_name'] ?? null,
                 'transfer_date' => $bank['transfer_date'] ?? null,
+                'destination_account_id' => $bank['destination_account_id'] ?? null,
             ]);
             $new = collect($locked->only($fields))->map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : $v)->all();
 

@@ -47,6 +47,8 @@ erDiagram
     CUSTOMERS ||--|{ REVENUE_SHARES : "customer_id"
     CUSTOMER_SERVICES ||--|{ REVENUE_SHARES : "customer_service_id"
     CUSTOMER_SERVICES ||--|{ MITRA_BANDWIDTH_CHANGES : "customer_service_id"
+    BILLING_PERIODS ||--|{ MITRA_INVOICE_TAKEDOWNS : "billing_period_id"
+    CUSTOMER_SERVICES ||--|{ MITRA_INVOICE_TAKEDOWNS : "customer_service_id"
 ```
 
 ## Penagihan kolektif

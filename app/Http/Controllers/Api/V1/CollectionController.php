@@ -94,7 +94,7 @@ class CollectionController extends Controller
             'payment_method' => ['required', Rule::in(array_keys(CollectionReceipt::METHODS))],
             'notes' => ['nullable', 'string', 'max:500'],
             'proof' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-        ] + array_diff_key(PaymentService::bankRules(), ['transfer_date' => 1]), PaymentService::bankMessages());
+        ] + array_diff_key(PaymentService::bankRules(destinationRequired: false), ['transfer_date' => 1]), PaymentService::bankMessages());
 
         try {
             $receipt = $this->field->submitReceipt($assignment, $this->user($request), $data, $request->file('proof'));

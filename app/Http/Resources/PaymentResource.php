@@ -26,6 +26,8 @@ class PaymentResource extends JsonResource
                 'account_name' => $this->sender_account_name,
                 'transfer_date' => $this->transfer_date?->toDateString(),
             ] : null,
+            // Rekening perusahaan penerima transfer (null untuk non-transfer / data lama).
+            'destination_account' => $this->destination_account_id ? $this->destinationAccount?->toApiArray() : null,
             'verification' => [
                 'verified' => $this->verified_at !== null,
                 'verified_at' => $this->verified_at?->toIso8601String(),

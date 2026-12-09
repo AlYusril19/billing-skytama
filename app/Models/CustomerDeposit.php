@@ -30,7 +30,7 @@ class CustomerDeposit extends Model
     protected $fillable = [
         'deposit_number', 'customer_id', 'customer_service_id',
         'amount', 'allocated_amount', 'refunded_amount',
-        'source', 'is_cash', 'payment_method', 'reference_number', 'received_date', 'notes',
+        'source', 'is_cash', 'payment_method', 'reference_number', 'destination_account_id', 'received_date', 'notes',
         'payment_id', 'online_payment_id', 'billing_id', 'idempotency_key', 'created_by',
     ];
 
@@ -41,6 +41,12 @@ class CustomerDeposit extends Model
         'is_cash' => 'boolean',
         'received_date' => 'date',
     ];
+
+    /** Rekening perusahaan penerima transfer (null bila bukan transfer / data lama). */
+    public function destinationAccount(): BelongsTo
+    {
+        return $this->belongsTo(CompanyBankAccount::class, 'destination_account_id');
+    }
 
     public function customer(): BelongsTo
     {

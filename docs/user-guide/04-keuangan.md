@@ -12,8 +12,8 @@ Verifikasi **tidak mengubah** status tagihan. Fungsinya sebagai stempel "sudah d
 
 1. Buka **Laporan → Laporan Pembayaran**.
 2. Pilih rentang tanggal, misalnya tombol **Hari ini** atau **Bulan ini**.
-3. Filter **Metode = Transfer Bank** dan pilih **bank** yang mau dicocokkan, misalnya BRI.
-4. Buka mutasi rekening bank yang sama, lalu cocokkan **nominal, tanggal, dan nama pengirim**.
+3. Pilih **Rekening tujuan** (rekening perusahaan yang mutasinya Anda buka), atau filter **Metode = Transfer Bank** dan pilih **bank asal**, misalnya BRI. Rekap *per rekening tujuan* di kartu Rekap Transfer Bank menunjukkan total yang seharusnya masuk ke tiap rekening.
+4. Buka mutasi rekening tersebut, lalu cocokkan **nominal, tanggal, dan nama pengirim**. Pilihan *Transfer tanpa rekening tujuan* menampilkan data lama yang belum diisi rekeningnya (bisa dilengkapi lewat Ubah Info).
 5. Yang cocok: klik tombol **✓ verifikasi** di baris tersebut, atau centang beberapa sekaligus lalu verifikasi massal (butuh hak rekonsiliasi).
 6. Yang **tidak** ditemukan di mutasi: jangan diverifikasi. Tanyakan ke kasir yang mencatatnya (namanya tertera) dan tulis catatan.
 
@@ -25,7 +25,7 @@ Salah centang? Verifikasi bisa dibatalkan, tetapi **wajib menulis alasan**. Alas
 
 ## Mengubah info pembayaran
 
-Dengan hak **kelola info pembayaran**, Anda bisa memperbaiki *metode, bank asal, nomor referensi, rekening pengirim, dan catatan*.
+Dengan hak **kelola info pembayaran**, Anda bisa memperbaiki *metode, rekening tujuan, bank asal, nomor referensi, rekening pengirim, dan catatan*.
 
 **Nominal, tanggal bayar, dan tagihan tidak bisa diubah** oleh siapa pun lewat aplikasi. Bila nominalnya salah, koordinasikan dengan admin untuk koreksi yang tercatat.
 

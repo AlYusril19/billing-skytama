@@ -55,6 +55,7 @@ class BillingController extends Controller
             'payments.depositAllocation.deposit',
             'payments.creator:id,name',
             'payments.verifier:id,name',
+            'payments.destinationAccount',
             'compensationApplications.compensation',
         ]);
 
@@ -297,6 +298,7 @@ class BillingController extends Controller
             'totalTransactions' => $byMethod->sum('transactions'),
             'totalAmount' => $byMethod->sum('total'),
             'bankChips' => $payments->bankChips($filters),
+            'destinationAccounts' => \App\Models\CompanyBankAccount::query()->ordered()->get(),
             'transfer' => $payments->transferRecap($filters),
             'cash' => [
                 'billing_payments' => round($billingCash, 2),

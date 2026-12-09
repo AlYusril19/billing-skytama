@@ -32,6 +32,8 @@ class CustomerDepositResource extends JsonResource
             'is_cash' => $this->is_cash,
             'payment_method' => $this->payment_method,
             'reference_number' => $this->reference_number,
+            // Rekening perusahaan penerima (transfer); null bila bukan transfer / data lama.
+            'destination_account' => $this->destination_account_id ? $this->destinationAccount?->toApiArray() : null,
             'received_date' => $this->received_date?->toDateString(),
             'notes' => $this->notes,
             'billing_id' => $this->billing_id,

@@ -17,6 +17,8 @@ User baru muncul di Billing setelah **login pertama kali** dengan akun Gudangnya
 
 Butuh peran lain, misalnya **Finance** atau **Teknisi**? Buat di **Role & Permission → Tambah Role**, lalu pilih **paket** yang tersedia: *Petugas Kolektif, Admin Penagihan, Kasir, Finance (Verifikasi & Rekonsiliasi), Pengesah Setoran Kolektif*. Untuk teknisi, centang grup **Jaringan**.
 
+**Owner yang ikut menyetujui take down invoice mitra:** buat / ubah role owner dan centang **Setujui / tolak take down invoice mitra** (grup Mitra Reseller, `mitras.invoices.takedown`). Hak ini tidak diberikan ke admin; superadmin selalu punya.
+
 Form role membantu Anda dengan dua cara:
 
 - Mencentang satu hak otomatis mencentang hak lain yang dibutuhkannya.

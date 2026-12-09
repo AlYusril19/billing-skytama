@@ -4,6 +4,7 @@ namespace Tests\Feature\Finance;
 
 use App\Models\Billing;
 use App\Models\CustomerService;
+use App\Models\MitraInvoiceTakedown;
 use App\Models\NetworkMonitorEvent;
 use App\Models\RevenueShare;
 use App\Models\ServiceCatalog;
@@ -14,9 +15,9 @@ use App\Services\Billing\BillingService;
 
 /**
  * Mitra reseller (menu sendiri): satu paket sistem "Mitra Reseller", tidak ikut generate bulanan.
- * Tiap bulan admin mengisi harga pokok (penjualan mitra) → invoice = pokok + biaya admin % + BHP USO %
- * sesuai tarif mitra itu. Cashback = invoice − (harga/Mbps × bandwidth prorata upgrade & SLA + komponen invoice),
- * dihitung per invoice; revenue share dibuat saat invoice lunas, terpisah dari invoice.
+ * Bayar di akhir: tiap bulan pemakaian admin mengisi pokok tagihan → SATU tagihan ke mitra (pokok + admin + BHP USO);
+ * rincian tagihan internet (bandwidth prorata per hari − SLA + admin & BHP USO) hanya informasi.
+ * Cashback = tagihan − rincian internet; revenue share dibuat saat tagihan lunas.
  */
 class MitraResellerTest extends FinanceTestCase
 {
@@ -51,7 +52,7 @@ class MitraResellerTest extends FinanceTestCase
     public function test_mitra_has_own_menu_and_single_hidden_package(): void
     {
         $this->travelTo('2026-11-06');
-        $this->get(route('mitras.create'))->assertOk()->assertSee('Simulasi Harga Pokok')->assertSee('BHP USO');
+        $this->get(route('mitras.create'))->assertOk()->assertSee('Simulasi Pokok Tagihan')->assertSee('BHP USO');
 
         $mitra = $this->registerMitra();
         \App\Models\Configuration::where('key', 'mitra_price_per_mbps')->update(['value' => '7500']);
@@ -113,124 +114,274 @@ class MitraResellerTest extends FinanceTestCase
         $this->assertSame('Sari', $mitra->customer->fresh()->pic);
     }
 
-    public function test_monthly_invoice_from_base_price_and_cashback_after_paid(): void
+    public function test_user_example_november_invoice_internet_breakdown_and_cashback(): void
     {
-        $this->travelTo('2026-11-06');
-        // 300 Mbps × Rp 10.000 = biaya internet Rp 3.000.000 sebulan penuh.
-        $mitra = $this->registerMitra(['activation_date' => '2026-11-01']);
+        // Contoh pengguna (2026-12-09): pokok 10.000.000, admin 11% + BHP USO 1,75% + admin 3% = 1.575.000;
+        // internet 200 Mbps 1–2 Nov 280.000 + 350 Mbps 3–30 Nov 6.860.000 = 7.140.000.
+        $this->travelTo('2026-11-01');
+        $mitra = $this->registerMitra(['bandwidth_down' => 200, 'price_per_mbps' => 21000, 'activation_date' => '2026-11-01', 'price_components' => [
+            ['name' => 'Biaya admin', 'type' => 'percent', 'value' => 11, 'basis' => 'base'],
+            ['name' => 'BHP USO', 'type' => 'percent', 'value' => 1.75, 'basis' => 'base'],
+            ['name' => 'admin', 'type' => 'percent', 'value' => 3, 'basis' => 'base'],
+        ]]);
+        $this->post(route('mitras.bandwidth.store', $mitra), ['effective_date' => '2026-11-03', 'bandwidth_down' => 350, 'price_per_mbps' => 21000])
+            ->assertSessionHasNoErrors();
 
-        // Generate bulanan melewati mitra (tagihan mitra dibuat manual per bulan).
-        app(BillingService::class)->generate($this->period(2026, 11));
+        $this->travelTo('2026-12-01');
+        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-11', 'base_price' => 10000000])->assertSessionHasNoErrors();
+        $invoice = Billing::where('customer_service_id', $mitra->id)->sole();
+
+        // Invoice 1 (dibayar mitra) = pokok + admin + BHP USO.
+        $this->assertEquals(11575000, $invoice->total_amount);
+        $this->assertEquals([10000000, 1100000, 175000, 300000], array_column($invoice->mitraInvoiceRows(), 'amount'));
+        // Invoice 2 (informasi) = internet + admin + BHP USO yang sama.
+        $this->assertEquals([280000, 6860000, 1100000, 175000, 300000], array_column($invoice->mitraInternetRows(), 'amount'));
+        $this->assertEquals(8715000, $invoice->mitraInternetTotal());
+        // Cashback = invoice 1 − invoice 2.
+        $this->assertEquals(2860000, $invoice->mitraCashback());
+
+        $this->get(route('billings.invoice', $invoice))->assertOk()
+            ->assertSee('Pokok tagihan mitra, pemakaian November 2026')->assertSee('11.575.000')
+            ->assertSee('Rincian Tagihan Internet')->assertSee('Internet Dedicated 350Mbps 3 November - 30 November 2026')
+            ->assertSee('8.715.000')->assertSee('2.860.000');
+        $this->get(route('mitras.show', $mitra))->assertOk()->assertSee($invoice->invoice_number)->assertSee('2.860.000');
+
+        // Lunas → revenue share 2.860.000.
+        $this->post(route('billings.payments.store', $invoice), ['amount' => 11575000, 'payment_date' => '2026-12-01', 'payment_method' => 'cash'])
+            ->assertSessionHasNoErrors();
+        $this->assertEquals(2860000, RevenueShare::sole()->amount);
+    }
+
+    public function test_monthly_invoice_and_cashback_after_paid(): void
+    {
+        // Kasus Oktober: 275 Mbps @ Rp 26.000 → 350 Mbps @ Rp 21.000 (24 Okt) → 200 Mbps @ Rp 21.000 (30 Okt).
+        $this->travelTo('2026-10-01');
+        $mitra = $this->registerMitra(['bandwidth_down' => 275, 'price_per_mbps' => 26000, 'activation_date' => '2026-10-01']);
+        $this->travelTo('2026-11-05');
+        foreach ([['2026-10-24', 350], ['2026-10-30', 200]] as [$date, $mbps]) {
+            $this->put(route('mitras.update', $mitra), [
+                'name' => $mitra->customer->name, 'bandwidth_down' => $mbps, 'price_per_mbps' => 21000, 'price_components' => self::COMPONENTS,
+                'effective_date' => $date, 'bandwidth_notes' => "Ubah ke {$mbps} Mbps", 'cashback_payout_day' => 10,
+            ])->assertSessionHasNoErrors();
+        }
+
+        // Generate bulanan melewati mitra (invoice mitra dibuat manual per bulan).
+        app(BillingService::class)->generate($this->period(2026, 10));
         $this->assertSame(0, Billing::where('customer_service_id', $mitra->id)->count());
 
-        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-11', 'base_price' => 5000000, 'notes' => 'Penjualan Nov'])
+        // Bayar di akhir: pemakaian November belum selesai → belum bisa ditagih.
+        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-11', 'base_price' => 1])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'belum selesai'));
+        // Pokok wajib > 0 (itulah yang ditagih).
+        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-10', 'base_price' => 0])->assertSessionHas('error');
+
+        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-10', 'base_price' => 10000000, 'notes' => 'Oktober'])
             ->assertSessionHasNoErrors()->assertSessionHas('success');
-        $billing = Billing::where('customer_service_id', $mitra->id)->sole();
-        $this->assertEquals(5587500, $billing->total_amount, '5 jt + admin 10% (500.000) + BHP USO 1,75% (87.500)');
-        $this->assertEquals(5000000, $billing->price_breakdown['base_price']);
-        $this->assertSame([500000.0, 87500.0], array_map('floatval', array_column($billing->price_breakdown['components'], 'amount')));
-        $this->assertSame('2026-11-01', $billing->period_start->toDateString());
-        $this->assertSame('2026-11-30', $billing->period_end->toDateString());
-        $this->assertSame('Mitra Reseller', $billing->package_name);
-        // Cashback = 5.587.500 − (3.000.000 internet + 587.500 admin & BHP USO) = 2.000.000.
-        $cashback = $billing->price_breakdown['cashback'];
-        $this->assertEquals(3000000, $cashback['internet_cost']);
-        $this->assertEquals(587500, $cashback['components_total']);
-        $this->assertEquals(2000000, $cashback['amount']);
-        $this->get(route('billings.show', $billing))->assertOk()->assertSee('BHP USO');
-        $this->get(route('billings.invoice', $billing))->assertOk()->assertDontSee('Cashback');
+        $invoice = Billing::where('customer_service_id', $mitra->id)->sole();
+        // Pemakaian Oktober ditagih di periode November, jatuh tempo November; period_start/end = Oktober.
+        $this->assertSame([2026, 11], [$invoice->billingPeriod->year, $invoice->billingPeriod->month]);
+        $this->assertSame('2026-11', $invoice->due_date->format('Y-m'));
+        $this->assertSame(['2026-10-01', '2026-10-31'], [$invoice->period_start->toDateString(), $invoice->period_end->toDateString()]);
 
-        // Satu invoice per bulan; salah input → ubah nominal selama belum dibayar (cashback ikut dihitung ulang).
-        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-11', 'base_price' => 1])->assertSessionHas('error');
-        $this->put(route('mitras.invoices.update', [$mitra, $billing]), ['base_price' => 6000000])->assertSessionHasNoErrors();
-        $this->assertEquals(6705000, $billing->fresh()->total_amount);
-        $this->assertEquals(3000000, $billing->fresh()->price_breakdown['cashback']['amount']);
+        // Invoice 1: pokok 10.000.000 + admin 10% & BHP USO 1,75% = 11.175.000.
+        $this->assertEquals(11175000, $invoice->total_amount);
+        // Invoice 2 (informasi): baris bandwidth prorata (harga bulanan / 30 per hari) + admin & BHP USO yang sama.
+        $lines = $invoice->price_breakdown['internet']['lines'];
+        $this->assertSame([
+            'Internet Dedicated 275Mbps 1 Oktober - 23 Oktober 2026',
+            'Internet Dedicated 350Mbps 24 Oktober - 29 Oktober 2026',
+            'Internet Dedicated 200Mbps 30 Oktober - 31 Oktober 2026',
+        ], array_column($lines, 'description'));
+        $this->assertEquals([5481667, 1470000, 280000], array_column($lines, 'amount'));
+        $this->assertEquals(7231667 + 1175000, $invoice->mitraInternetTotal());
+        // Cashback = 11.175.000 − 8.406.667.
+        $this->assertEquals(2768333, $invoice->mitraCashback());
 
-        // Upgrade 300 → 500 Mbps berlaku 16 Des: biaya internet Desember prorata hari (15 hari 300 + 16 hari 500).
-        $this->put(route('mitras.update', $mitra), [
-            'name' => $mitra->customer->name, 'bandwidth_down' => 500, 'price_components' => self::COMPONENTS,
-            'effective_date' => '2026-12-16', 'bandwidth_notes' => 'Upgrade 500 Mbps', 'cashback_payout_day' => 10,
-        ])->assertSessionHasNoErrors();
-        $this->assertSame(['2026-11-01', '2026-12-16'], $mitra->bandwidthChanges()->get()->map(fn ($h) => $h->effective_date->toDateString())->all());
+        $this->get(route('billings.show', $invoice))->assertOk()->assertSee('Internet Dedicated 350Mbps 24 Oktober - 29 Oktober 2026')->assertSee('tidak ditagih');
+        $this->get(route('mitras.show', $mitra))->assertOk()->assertSee($invoice->invoice_number)->assertSee('2.768.333')->assertSee('Ubah ke 350 Mbps');
 
-        // Gangguan 2 Des 10:00–12:30 (2,5 jam) tercatat monitoring IP → disarankan di form invoice.
+        // Satu invoice per bulan pemakaian.
+        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-10', 'base_price' => 1])->assertSessionHas('error');
+
+        // Gangguan 2 Okt 10:00–12:30 tercatat monitoring IP → disarankan (tidak otomatis dipakai).
         NetworkMonitorEvent::create([
             'kind' => 'client', 'customer_service_id' => $mitra->id, 'label' => 'mitra',
-            'started_at' => '2026-12-02 10:00:00', 'ended_at' => '2026-12-02 12:30:00', 'duration_seconds' => 9000,
+            'started_at' => '2026-10-02 10:00:00', 'ended_at' => '2026-10-02 12:30:00', 'duration_seconds' => 9000,
         ]);
-        $this->getJson(route('mitras.invoices.preview', [$mitra, 'period' => '2026-12', 'base_price' => 5000000]))->assertOk()
+        $this->getJson(route('mitras.invoices.preview', [$mitra, 'period' => '2026-10', 'base_price' => 10000000]))->assertOk()
             ->assertJsonPath('data.suggested_downtime_hours', 2.5)
-            ->assertJsonPath('data.cashback.sla_downtime_hours', 2.5)
-            ->assertJsonCount(2, 'data.cashback.segments');
-        $this->get(route('mitras.show', $mitra))->assertOk()->assertSee('Upgrade 500 Mbps')->assertSee('Riwayat bandwidth');
+            ->assertJsonPath('data.invoice.total', 11175000)
+            ->assertJsonPath('data.internet.sla.deduction', 0)
+            ->assertJsonCount(3, 'data.internet.lines');
 
-        // Admin mengisi 7,44 jam (1% dari 744 jam Desember): internet 4.032.258,06 × 99% = 3.991.935,48.
-        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-12', 'base_price' => 5000000, 'sla_downtime_hours' => 7.44])
-            ->assertSessionHasNoErrors();
-        $dec = Billing::where('customer_service_id', $mitra->id)->where('id', '!=', $billing->id)->sole();
-        $this->assertEquals(5587500, $dec->total_amount, 'SLA & upgrade tidak mengubah invoice');
-        $this->assertEquals(4032258.06, $dec->price_breakdown['cashback']['internet_cost_before_sla']);
-        $this->assertEquals(3991935.48, $dec->price_breakdown['cashback']['internet_cost']);
-        $this->assertEquals(1008064.52, $dec->price_breakdown['cashback']['amount']);
-        $this->assertSame([15, 16], array_column($dec->price_breakdown['cashback']['segments'], 'days'));
-        $this->get(route('mitras.show', $mitra))->assertOk()->assertSee($billing->invoice_number)->assertSee('6.705.000')->assertSee('1.008.065');
+        // Jam gangguan 7,2 jam dari 31 hari: potongan 7.231.667 × 7,2 / 744 = 69.984 (hanya rincian internet → cashback naik).
+        $this->put(route('mitras.invoices.update', [$mitra, $invoice]), ['base_price' => 10000000, 'sla_downtime_hours' => 7.2])->assertSessionHasNoErrors();
+        $this->assertEquals(11175000, $invoice->fresh()->total_amount, 'tagihan tidak kena prorata / SLA');
+        $this->assertEquals(8406667 - 69984, $invoice->fresh()->mitraInternetTotal());
+        $this->assertEquals(11175000 - 8336683, $invoice->fresh()->mitraCashback());
+        $this->get(route('billings.invoice', $invoice))->assertOk()->assertSee('Potongan SLA (gangguan 7,2 jam)')->assertSee('69.984');
 
-        $this->assertSame(0, RevenueShare::count(), 'belum lunas');
+        // Revenue share dibuat setelah invoice lunas.
         $this->travelTo('2026-11-12');
-        $this->post(route('billings.payments.store', $billing), [
-            'amount' => 6705000, 'payment_date' => '2026-11-12', 'payment_method' => 'cash',
+        $this->post(route('billings.payments.store', $invoice), [
+            'amount' => 11175000, 'payment_date' => '2026-11-12', 'payment_method' => 'cash',
         ])->assertSessionHasNoErrors();
-
+        $this->put(route('mitras.invoices.update', [$mitra, $invoice]), ['base_price' => 1])->assertSessionHas('error');
         $share = RevenueShare::sole();
+        $this->assertSame($invoice->id, $share->billing_id);
         $this->assertSame('pending', $share->status);
-        $this->assertEquals(3000000, $share->amount, 'cashback hasil hitung invoice, di luar invoice');
+        $this->assertEquals(2838317, $share->amount);
         $this->assertSame('2026-12-10', $share->payout_date->toDateString());
-        $this->assertEquals(6705000, $billing->fresh()->total_amount, 'cashback tidak mengurangi invoice');
-
-        // Invoice lunas tidak bisa diubah nominalnya.
-        $this->put(route('mitras.invoices.update', [$mitra, $billing]), ['base_price' => 1])->assertSessionHas('error');
 
         $this->get(route('mitras.show', $mitra))->assertOk()->assertSee($share->number);
         $this->get(route('revenue-shares.document', $share))->assertOk()->assertSee('REVENUE SHARE MITRA');
+
+        // Batal lunas → revenue share yang belum cair dibatalkan; lunas lagi → aktif lagi.
+        $invoice->refresh()->update(['status' => Billing::STATUS_UNPAID, 'paid_at' => null]);
+        $this->assertSame('cancelled', $share->fresh()->status);
+        $invoice->refresh()->update(['status' => Billing::STATUS_PAID, 'paid_at' => now()]);
+        $this->assertSame('pending', $share->fresh()->status);
         $this->post(route('revenue-shares.pay', $share), ['payout_method' => 'transfer', 'payout_reference' => 'TRF-1'])->assertSessionHasNoErrors();
         $this->assertSame('paid', $share->fresh()->status);
 
-        // Lunas dibatalkan → revenue share dibatalkan (contoh invoice Desember).
-        $dec->update(['status' => Billing::STATUS_PAID, 'paid_at' => now()]);
-        $decShare = RevenueShare::where('billing_id', $dec->id)->sole();
-        $this->assertEquals(1008064.52, $decShare->amount);
-        $dec->update(['status' => Billing::STATUS_UNPAID, 'paid_at' => null]);
-        $this->assertSame('cancelled', $decShare->fresh()->status);
+        // Tagihan internet lebih besar dari tagihan → cashback 0, tidak ada revenue share baru.
+        $this->travelTo('2026-12-01');
+        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-11', 'base_price' => 1000000])->assertSessionHasNoErrors();
+        $nov = Billing::where('customer_service_id', $mitra->id)->whereDate('period_start', '2026-11-01')->sole();
+        $this->assertEquals(1117500, $nov->total_amount);
+        $this->assertEquals(200 * 21000 + 117500, $nov->mitraInternetTotal(), '200 Mbps × 21.000 × 30/30 + admin & BHP USO');
+        $this->assertEquals(0, $nov->mitraCashback());
+    }
 
-        // Penjualan di bawah biaya internet → cashback 0, tidak ada revenue share.
-        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2027-01', 'base_price' => 1000000])->assertSessionHasNoErrors();
-        $jan = Billing::where('customer_service_id', $mitra->id)->latest('id')->first();
-        $this->assertEquals(0, $jan->price_breakdown['cashback']['amount']);
-        $jan->update(['status' => Billing::STATUS_PAID, 'paid_at' => now()]);
-        $this->assertSame(0, RevenueShare::where('billing_id', $jan->id)->count());
+    public function test_bandwidth_history_correction_next_month_and_takedown_with_approval(): void
+    {
+        $this->travelTo('2026-10-01');
+        $mitra = $this->registerMitra(['bandwidth_down' => 275, 'price_per_mbps' => 26000, 'activation_date' => '2026-10-01']);
+
+        // Sebelum invoice dibuat: riwayat bandwidth bisa ditambah, diperbaiki, dihapus.
+        $this->travelTo('2026-10-20');
+        $this->post(route('mitras.bandwidth.store', $mitra), ['effective_date' => '2026-10-24', 'bandwidth_down' => 530, 'price_per_mbps' => 21000])
+            ->assertSessionHasNoErrors();
+        $wrong = $mitra->bandwidthChanges()->whereDate('effective_date', '2026-10-24')->sole();
+        $this->put(route('mitras.bandwidth.update', [$mitra, $wrong]), [
+            'effective_date' => '2026-10-24', 'bandwidth_down' => 350, 'price_per_mbps' => 21000, 'notes' => 'Salah ketik 530',
+        ])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame(350, $wrong->fresh()->bandwidth_down);
+        $this->post(route('mitras.bandwidth.store', $mitra), ['effective_date' => '2026-10-28', 'bandwidth_down' => 100, 'price_per_mbps' => 21000]);
+        $this->post(route('mitras.bandwidth.store', $mitra), ['effective_date' => '2026-10-30', 'bandwidth_down' => 200, 'price_per_mbps' => 21000]);
+        $this->post(route('mitras.bandwidth.store', $mitra), ['effective_date' => '2026-10-30', 'bandwidth_down' => 1, 'price_per_mbps' => 1])
+            ->assertSessionHasErrors('effective_date');
+        $extra = $mitra->bandwidthChanges()->whereDate('effective_date', '2026-10-28')->sole();
+        $this->delete(route('mitras.bandwidth.destroy', [$mitra, $extra]))->assertSessionHas('success');
+        $this->assertSame(3, $mitra->bandwidthChanges()->count());
+        $this->assertSame(275, $mitra->fresh()->bandwidth_down, 'bandwidth saat ini = riwayat yang sudah berlaku (1 Okt)');
+        $this->get(route('mitras.show', $mitra))->assertOk()->assertSee('Bandwidth Oktober 2026')->assertSee('Salah ketik 530');
+
+        // Invoice Oktober dibuat → riwayat Oktober terkunci.
+        $this->travelTo('2026-11-05');
+        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-10', 'base_price' => 10000000])->assertSessionHasNoErrors();
+        $invoice = Billing::where('customer_service_id', $mitra->id)->sole();
+        $this->assertEquals(8406667, $invoice->mitraInternetTotal());
+        $this->put(route('mitras.bandwidth.update', [$mitra, $wrong]), [
+            'effective_date' => '2026-10-24', 'bandwidth_down' => 400, 'price_per_mbps' => 21000,
+        ])->assertSessionHas('error');
+        $this->assertSame(350, $wrong->fresh()->bandwidth_down);
+        $this->delete(route('mitras.bandwidth.destroy', [$mitra, $wrong]))->assertSessionHas('error');
+        $this->put(route('mitras.update', $mitra), [
+            'name' => $mitra->customer->name, 'bandwidth_down' => 999, 'price_components' => self::COMPONENTS, 'effective_date' => '2026-10-15',
+        ])->assertSessionHasErrors('effective_date');
+        $this->get(route('mitras.show', $mitra))->assertOk()->assertSee('Terkunci');
+
+        // Bulan berikutnya: pakai hitungan sebelumnya, lalu catat upgrade & harga baru.
+        $this->get(route('mitras.show', $mitra))->assertOk()->assertSee('Bandwidth November 2026')->assertSee('Pakai hitungan sebelumnya (200 Mbps');
+        $this->post(route('mitras.bandwidth.carry-over', $mitra))->assertSessionHas('success');
+        $carried = $mitra->bandwidthChanges()->whereDate('effective_date', '2026-11-01')->sole();
+        $this->assertSame([200, 21000.0], [$carried->bandwidth_down, (float) $carried->price_per_mbps]);
+        $this->post(route('mitras.bandwidth.store', $mitra), [
+            'effective_date' => '2026-11-16', 'bandwidth_down' => 300, 'price_per_mbps' => 20000, 'notes' => 'Upgrade 300 Mbps',
+        ])->assertSessionHasNoErrors();
+        $this->getJson(route('mitras.invoices.preview', [$mitra, 'period' => '2026-11', 'base_price' => 0]))->assertOk()
+            ->assertJsonPath('data.internet.lines.0.amount', 200 * 21000 * 15 / 30)
+            ->assertJsonPath('data.internet.lines.1.amount', 300 * 20000 * 15 / 30);
+        $this->get(route('mitras.show', $mitra))->assertOk()->assertSee('Bandwidth bulan ini sudah dicatat');
+
+        // Take down: admin mengajukan, superadmin / owner menyetujui.
+        $admin = User::factory()->create(['role' => 'staff']);
+        $admin->assignRole('admin');
+        $this->actingAs($admin);
+        $this->post(route('mitras.invoices.takedown', [$mitra, $invoice]), ['reason' => 'x'])->assertSessionHasErrors('reason');
+        $this->post(route('mitras.invoices.takedown', [$mitra, $invoice]), ['reason' => 'Riwayat bandwidth salah'])
+            ->assertSessionHas('success');
+        $takedown = MitraInvoiceTakedown::sole();
+        $this->assertSame('pending', $takedown->status);
+        $this->assertSame('unpaid', $invoice->fresh()->status, 'belum disetujui');
+        $this->post(route('mitras.invoices.takedown', [$mitra, $invoice]), ['reason' => 'Dobel ajukan'])->assertSessionHas('error');
+        $this->post(route('mitras.takedowns.approve', $takedown))->assertForbidden();
+        $this->get(route('mitras.index'))->assertOk()->assertSee('Permintaan take down invoice')->assertDontSee('Setujui</button>', false);
+
+        $this->actingAs($this->user); // superadmin
+        $this->get(route('mitras.show', $mitra))->assertOk()->assertSee('Setujui take down');
+        $this->post(route('mitras.takedowns.approve', $takedown), ['decision_note' => 'OK'])->assertSessionHas('success');
+        $this->assertSame('approved', $takedown->fresh()->status);
+        $this->assertSame('cancelled', $invoice->fresh()->status);
+
+        // Setelah di-take down, riwayat Oktober bisa diperbaiki lagi dan invoice dibuat ulang (nomor sama).
+        $this->put(route('mitras.bandwidth.update', [$mitra, $wrong]), [
+            'effective_date' => '2026-10-25', 'bandwidth_down' => 350, 'price_per_mbps' => 21000,
+        ])->assertSessionHas('success');
+        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-10', 'base_price' => 10000000])->assertSessionHasNoErrors();
+        $this->assertSame('unpaid', $invoice->fresh()->status);
+        $this->assertSame(24, $invoice->fresh()->price_breakdown['internet']['lines'][0]['days'], '275 Mbps kini 1–24 Okt');
+
+        // Sudah ada pembayaran → tidak bisa di-take down; permintaan lain bisa ditolak.
+        $this->post(route('billings.payments.store', $invoice), ['amount' => 100000, 'payment_date' => '2026-11-05', 'payment_method' => 'cash'])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($admin);
+        $this->post(route('mitras.invoices.takedown', [$mitra, $invoice]), ['reason' => 'Coba take down'])->assertSessionHas('error');
+        $this->actingAs($this->user);
+        $this->travelTo('2026-12-01');
+        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-11', 'base_price' => 5000000])->assertSessionHasNoErrors();
+        $nov = Billing::where('customer_service_id', $mitra->id)->whereDate('period_start', '2026-11-01')->sole();
+        $this->actingAs($admin);
+        $this->post(route('mitras.invoices.takedown', [$mitra, $nov]), ['reason' => 'Coba lagi'])->assertSessionHas('success');
+        $this->actingAs($this->user);
+        $this->post(route('mitras.takedowns.reject', MitraInvoiceTakedown::latest('id')->first()))->assertSessionHas('success');
+        $this->assertSame('unpaid', $nov->fresh()->status);
+
+        // Superadmin yang mengajukan langsung dijalankan.
+        $this->post(route('mitras.invoices.takedown', [$mitra, $nov]), ['reason' => 'Langsung'])->assertSessionHas('success');
+        $this->assertSame('cancelled', $nov->fresh()->status);
     }
 
     public function test_mitra_rates_change_and_status_do_not_touch_existing_invoices(): void
     {
         $this->travelTo('2026-11-06');
         $mitra = $this->registerMitra();
+        $this->travelTo('2026-12-01');
         $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-11', 'base_price' => 5000000])->assertSessionHasNoErrors();
         $billing = Billing::where('customer_service_id', $mitra->id)->sole();
+        // Tagihan = pokok 5.000.000 + admin 500.000 + BHP USO 87.500; rincian internet mulai 6 Nov:
+        // 300 Mbps × 10.000 × 25/30 = 2.500.000 + 587.500.
+        $this->assertEquals(5587500, $billing->total_amount);
+        $this->assertEquals(3087500, $billing->mitraInternetTotal());
 
         $this->put(route('mitras.update', $mitra), [
             'name' => $mitra->customer->name,
-            'bandwidth_down' => 500, 'bandwidth_up' => 250, 'status' => 'suspended',
+            'bandwidth_down' => 500, 'bandwidth_up' => 250, 'status' => 'suspended', 'effective_date' => '2026-12-01',
             'price_components' => [['name' => 'BHP USO', 'type' => 'percent', 'value' => 2, 'basis' => 'base']],
         ])->assertSessionHasNoErrors();
 
         $mitra->refresh();
         $this->assertSame('500/250 Mbps', $mitra->bandwidthLabel());
         $this->assertSame('suspended', $mitra->status);
-        $this->assertEquals(5587500, $billing->fresh()->total_amount, 'suspend mitra tidak memotong invoice (tanpa prorata)');
+        $this->assertEquals(5587500, $billing->fresh()->total_amount, 'invoice yang sudah ada tidak berubah');
         $this->assertSame('unpaid', $billing->fresh()->status);
 
+        $this->travelTo('2027-01-02');
         $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-12', 'base_price' => 5000000])->assertSessionHasNoErrors();
-        $this->assertEquals(5100000, Billing::where('customer_service_id', $mitra->id)->latest('id')->first()->total_amount, 'tarif baru: BHP USO 2% saja');
+        $dec = Billing::where('customer_service_id', $mitra->id)->latest('id')->first();
+        $this->assertEquals(5000000 + 100000, $dec->total_amount, 'pokok + tarif baru BHP USO 2% dari pokok');
+        $this->assertEquals(5166667 + 100000, $dec->mitraInternetTotal(), '500 Mbps × 10.000 × 31/30 + BHP USO 2%');
 
         // Ubah paket biasa ditolak untuk mitra.
         $package = ServicePackage::create(['service_catalog_id' => ServiceCatalog::create(['code' => 'HOME', 'name' => 'Home'])->id, 'package_code' => 'P1', 'name' => 'Home 20', 'monthly_price' => 150000, 'is_active' => true]);
@@ -252,29 +403,46 @@ class MitraResellerTest extends FinanceTestCase
             ->assertJsonPath('data.bandwidth_history.0.bandwidth_down', 200)
             ->json('data.id');
 
-        // admin bawaan 0% + BHP USO 1,75%; cashback = 1.000.000 − 200 Mbps × 1.000 = 800.000.
+        // Internet 200 Mbps × 1.000 × 30/30 = 200.000 + BHP USO 1,75% dari pokok (admin bawaan 0%) = 217.500;
+        // tagihan = pokok 1.000.000 + BHP USO 17.500 = 1.017.500; cashback = 1.017.500 − 217.500.
         $this->api()->postJson("/api/v1/mitras/{$id}/invoices/preview", ['base_price' => 1000000, 'period' => '2026-11'])->assertOk()
-            ->assertJsonPath('data.total', 1017500)
-            ->assertJsonPath('data.cashback.internet_cost', 200000)
+            ->assertJsonPath('data.internet.lines.0.amount', 200000)
+            ->assertJsonPath('data.internet.total', 217500)
+            ->assertJsonPath('data.invoice.total', 1017500)
             ->assertJsonPath('data.cashback.amount', 800000)
             ->assertJsonPath('data.suggested_downtime_hours', 0);
 
+        $this->travelTo('2026-12-01');
         $invoice = $this->api()->postJson("/api/v1/mitras/{$id}/invoices", ['period' => '2026-11', 'base_price' => 1000000])->assertCreated()
-            ->assertJsonPath('data.total_amount', 1017500)
-            ->assertJsonPath('data.base_price', 1000000)
             ->assertJsonPath('data.period', '2026-11')
+            ->assertJsonPath('data.billing_period', '2026-12')
+            ->assertJsonPath('data.total_amount', 1017500)
+            ->assertJsonPath('data.internet.total', 217500)
             ->assertJsonPath('data.cashback', 800000)
             ->json('data.id');
         $this->api()->postJson("/api/v1/mitras/{$id}/invoices", ['period' => '2026-11', 'base_price' => 5])->assertUnprocessable();
         $this->api()->putJson("/api/v1/mitras/{$id}/invoices/{$invoice}", ['base_price' => 2000000])->assertOk()
-            ->assertJsonPath('data.total_amount', 2035000);
+            ->assertJsonPath('data.total_amount', 2035000)
+            ->assertJsonPath('data.internet.total', 235000)
+            ->assertJsonPath('data.cashback', 1800000);
 
         $this->api()->getJson('/api/v1/mitras')->assertOk()
             ->assertJsonPath('data.0.id', $id)
             ->assertJsonPath('meta.summary.unpaid_invoices', 1);
         $this->api()->getJson("/api/v1/mitras/{$id}")->assertOk()->assertJsonCount(1, 'data.invoices');
-        $this->api()->putJson("/api/v1/mitras/{$id}", ['name' => 'CV Net API', 'bandwidth_down' => 250])->assertOk()->assertJsonPath('data.bandwidth.down', 250);
+        $this->api()->putJson("/api/v1/mitras/{$id}", ['name' => 'CV Net API', 'bandwidth_down' => 250, 'effective_date' => '2026-12-01'])->assertOk()->assertJsonPath('data.bandwidth.down', 250);
         $this->api('customers.view')->getJson('/api/v1/customers')->assertOk()->assertJsonMissing(['name' => 'CV Net API']);
+
+        // Riwayat bandwidth & bulan berikutnya lewat API; daftar take down.
+        $this->api()->getJson("/api/v1/mitras/{$id}")->assertOk()
+            ->assertJsonPath('data.invoiced_until', '2026-11-30')
+            ->assertJsonPath('data.next_month.period', '2026-12')
+            ->assertJsonPath('data.bandwidth_history.0.editable', false);
+        $this->api()->postJson("/api/v1/mitras/{$id}/bandwidth", ['effective_date' => '2026-11-20', 'bandwidth_down' => 300, 'price_per_mbps' => 900])
+            ->assertUnprocessable();
+        $this->api()->postJson("/api/v1/mitras/{$id}/bandwidth", ['effective_date' => '2026-12-15', 'bandwidth_down' => 300, 'price_per_mbps' => 900])
+            ->assertCreated()->assertJsonPath('data.bandwidth_down', 300);
+        $this->api()->getJson('/api/v1/mitras/take-downs')->assertOk()->assertJsonCount(0, 'data');
 
         // Layanan biasa bukan mitra → 404; tanpa permission manage → 403.
         $regular = $this->makeService($this->makeCustomer(), $this->user);
@@ -304,6 +472,18 @@ class MitraResellerTest extends FinanceTestCase
             ->assertSessionHasErrors('mitra_user_id');
         $this->get(route('users.index'))->assertOk()->assertSee('CV Mitra Gudang');
 
+        // Akun login tertaut terkunci (halaman ubah tidak menawarkan akun lain); email kontak tetap bisa diubah.
+        $spare = User::factory()->create(['name' => 'Akun Mitra Cadangan', 'role' => 'mitra']);
+        $this->get(route('mitras.edit', $mitra))->assertOk()->assertSee('terkunci')
+            ->assertDontSee('Akun Mitra Cadangan')->assertDontSee('name="mitra_user_id"', false);
+        $edit = ['name' => 'CV Mitra Gudang', 'email' => 'lain@contoh.test', 'bandwidth_down' => 300, 'price_components' => self::COMPONENTS,
+            'cashback_payout_day' => 10, 'effective_date' => '2026-11-06'];
+        $this->put(route('mitras.update', $mitra), $edit)->assertSessionHasNoErrors();
+        $this->assertSame([$account->id, 'lain@contoh.test'], [$mitra->customer->fresh()->mitra_user_id, $mitra->customer->fresh()->email]);
+        $this->put(route('mitras.update', $mitra), $edit + ['mitra_user_id' => $spare->id])->assertSessionHasErrors('mitra_user_id');
+        $this->assertSame($account->id, $mitra->customer->fresh()->mitra_user_id);
+
+        $this->travelTo('2026-12-01');
         $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-11', 'base_price' => 5000000])->assertSessionHasNoErrors();
         $billing = Billing::where('customer_service_id', $mitra->id)->sole();
         $other = $this->registerMitra(['name' => 'Mitra Lain']);
@@ -315,7 +495,7 @@ class MitraResellerTest extends FinanceTestCase
         $this->get(route('billings.dashboard'))->assertRedirect(route('mitra-portal.index'));
         $this->get(route('mitras.index'))->assertRedirect(route('mitra-portal.index'));
         $this->get(route('mitra-portal.index'))->assertOk()
-            ->assertSee('CV Mitra Gudang')->assertSee($billing->invoice_number)->assertSee('5.587.500')->assertSee('BHP USO')
+            ->assertSee('CV Mitra Gudang')->assertSee($billing->invoice_number)->assertSee('5.587.500')->assertSee('BHP USO')->assertSee('Rincian tagihan internet')
             ->assertDontSee($otherBilling->invoice_number)->assertDontSee('Daftar Mitra');
         $this->get(route('mitra-portal.invoice', $billing))->assertOk()->assertSee($billing->invoice_number);
         $this->get(route('mitra-portal.invoice', $otherBilling))->assertNotFound();
@@ -325,6 +505,7 @@ class MitraResellerTest extends FinanceTestCase
             ->assertJsonPath('data.mitra.name', 'CV Mitra Gudang')
             ->assertJsonPath('data.mitra.user_id', $account->id)
             ->assertJsonPath('data.invoices.0.total_amount', 5587500)
+            ->assertJsonPath('data.invoices.0.cashback', 2500000)
             ->assertJsonCount(1, 'data.invoices');
         $this->withHeaders(['Authorization' => 'Bearer mitra-token'])->getJson('/api/v1/mitras')->assertForbidden();
 

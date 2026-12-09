@@ -27,10 +27,11 @@ use Illuminate\Validation\ValidationException;
  * Mitra reseller (keputusan pengguna 2026-12-08):
  * - satu layanan sistem "Mitra Reseller" untuk semua mitra (tidak tampil di katalog / paket / daftar layanan);
  * - tiap mitra punya bandwidth, harga internet per Mbps, dan tarif (biaya admin %, BHP USO %, komponen lain) sendiri;
- * - tagihan TIDAK dibuat generate bulanan: tiap bulan admin memasukkan harga pokok (total penjualan mitra),
- *   sistem menghitung pokok + biaya admin + BHP USO lalu membuat invoice mitra di periode itu;
- * - cashback dihitung per invoice (MitraCashback): invoice − (harga/Mbps × bandwidth prorata upgrade & SLA
- *   + komponen invoice); dokumen revenue share dibuat saat invoice lunas (RevenueShareService).
+ * - tagihan TIDAK dibuat generate bulanan: tiap bulan admin memasukkan pokok tagihan (+ jam gangguan),
+ *   sistem membuat DUA invoice (MitraInvoicing, kasus nyata pengguna 2026-12-09):
+ *   1) tagihan internet = baris bandwidth prorata per hari (riwayat bandwidth) − potongan SLA + biaya admin & BHP USO dari pokok;
+ *   2) tagihan pokok = pokok apa adanya (tanpa prorata);
+ * - cashback = tagihan pokok − tagihan internet (min 0); revenue share dibuat saat kedua invoice lunas (RevenueShareService).
  */
 class MitraService
 {
@@ -39,7 +40,7 @@ class MitraService
         private BillingService $billing,
         private BillingPeriodService $periods,
         private AuditLogger $audit,
-        private MitraCashback $cashback,
+        private MitraInvoicing $invoicing,
         private ConfigurationService $config,
     ) {}
 
@@ -128,11 +129,13 @@ class MitraService
     public static function invoiceRules(): array
     {
         return [
+            // Bulan PEMAKAIAN (bayar di akhir): invoice masuk periode bulan berikutnya.
             'period' => ['required', 'date_format:Y-m'],
+            // Pokok tagihan bulan itu: invoice pokok (tanpa prorata) & dasar biaya admin + BHP USO.
             'base_price' => ['required', 'numeric', 'min:0', 'max:9999999999'],
             'due_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:150'],
-            // Jam gangguan bulan itu (SLA); memotong biaya internet sehingga cashback naik.
+            // Jam gangguan bulan itu (SLA); memotong tagihan internet.
             'sla_downtime_hours' => ['nullable', 'numeric', 'min:0', 'max:744'],
         ];
     }
@@ -226,6 +229,24 @@ class MitraService
         return $id;
     }
 
+    /**
+     * Akun Gudang yang sudah ditautkan terkunci: tidak bisa diganti / dilepas lewat Ubah Data
+     * (mengirim akun lain → 422; tidak mengirim = tetap). Belum tertaut → boleh memilih sekali.
+     */
+    private function lockedAccount(array $data, ?Customer $customer): ?int
+    {
+        $current = $customer?->mitra_user_id;
+        if (! $current) {
+            return $this->linkedUser($data, $customer);
+        }
+
+        if (array_key_exists('mitra_user_id', $data) && (int) $data['mitra_user_id'] !== (int) $current) {
+            throw ValidationException::withMessages(['mitra_user_id' => 'Akun Gudang mitra ini sudah ditautkan dan tidak bisa diganti.']);
+        }
+
+        return (int) $current;
+    }
+
     /** Kode mitra MTR00001, terpisah dari kode pelanggan SKYTAMA. */
     private function nextCode(): string
     {
@@ -261,8 +282,9 @@ class MitraService
             // Mitra disimpan sebagai baris customers (is_mitra) agar invoice & pembayaran berjalan,
             // tetapi tidak tampil di menu Pelanggan. Pelanggan milik mitra ada di project terpisah.
             $code = $this->nextCode();
+            $linked = $this->linkedUser($data);
             $customer = Customer::create($this->identity($data) + [
-                'mitra_user_id' => $this->linkedUser($data),
+                'mitra_user_id' => $linked,
                 'customer_code' => $code,
                 'nik' => $code, // kolom wajib & unik; mitra tidak memakai NIK pelanggan
                 'google_maps_url' => '',
@@ -332,6 +354,13 @@ class MitraService
             || $attributes['bandwidth_up'] !== (int) $service->bandwidth_up
             || round($attributes['price_per_mbps'], 2) !== round((float) $service->price_per_mbps, 2);
         $effective = Carbon::parse($data['effective_date'] ?? today())->toDateString();
+        if ($changed) {
+            try {
+                $this->ensureNotInvoiced($service, $effective);
+            } catch (\DomainException $e) {
+                throw ValidationException::withMessages(['effective_date' => $e->getMessage()]);
+            }
+        }
 
         DB::transaction(function () use ($service, $attributes, $data, $changed, $effective) {
             $service->update($attributes);
@@ -339,14 +368,239 @@ class MitraService
                 $this->recordBandwidth($service, $effective, $data['bandwidth_notes'] ?? 'Perubahan bandwidth / harga per Mbps');
             }
             $customer = $service->customer()->first();
+            $linked = $this->lockedAccount($data, $customer);
             $customer?->update($this->identity($data) + [
-                'mitra_user_id' => $this->linkedUser($data, $customer),
+                'mitra_user_id' => $linked,
                 'updated_by' => Auth::id(),
             ]);
         });
         $this->audit->record('mitra.updated', 'services', $service, $before, $this->auditValues($service->fresh()), $service->service_number);
 
         return $service->fresh(['customer', 'package.catalog']);
+    }
+
+    /** @return array<string, mixed> aturan ubah satu baris riwayat bandwidth */
+    public static function bandwidthRules(): array
+    {
+        return [
+            'effective_date' => ['required', 'date'],
+            'bandwidth_down' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'bandwidth_up' => ['nullable', 'integer', 'min:1', 'max:1000000'],
+            'price_per_mbps' => ['required', 'numeric', 'min:0', 'max:9999999999'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    /** Akhir bulan terakhir yang sudah punya invoice mitra aktif (belum dibatalkan / di-take down). */
+    public function invoicedUntil(CustomerService $service): ?Carbon
+    {
+        $end = Billing::query()
+            ->where('customer_service_id', $service->id)
+            ->where('status', '!=', Billing::STATUS_CANCELLED)
+            ->max('period_end');
+
+        return $end ? Carbon::parse($end)->startOfDay() : null;
+    }
+
+    /**
+     * Riwayat bandwidth hanya boleh diubah untuk tanggal setelah bulan yang sudah ber-invoice
+     * (mengubahnya akan membuat invoice lama tidak cocok lagi).
+     *
+     * @throws \DomainException
+     */
+    public function ensureNotInvoiced(CustomerService $service, string ...$dates): void
+    {
+        $until = $this->invoicedUntil($service);
+        if (! $until) {
+            return;
+        }
+
+        foreach ($dates as $date) {
+            if (Carbon::parse($date)->startOfDay()->lte($until)) {
+                throw new \DomainException('Tanggal '.Carbon::parse($date)->format('d/m/Y').' masuk bulan yang sudah punya invoice (s.d. '
+                    .$until->translatedFormat('F Y').'). Take down invoice bulan itu dulu bila riwayat bandwidth salah.');
+            }
+        }
+    }
+
+    /** Baris riwayat yang masih boleh diubah / dihapus (berlaku setelah bulan terakhir ber-invoice). */
+    public function bandwidthEditable(CustomerService $service, MitraBandwidthChange $change, ?Carbon $until = null): bool
+    {
+        $until ??= $this->invoicedUntil($service);
+
+        return ! $until || Carbon::parse($change->effective_date)->startOfDay()->gt($until);
+    }
+
+    /** Bayar di akhir: pemakaian bulan $usage ditagih di periode bulan berikutnya. */
+    public static function billingMonthFor(Carbon $usage): Carbon
+    {
+        return $usage->copy()->startOfMonth()->addMonthNoOverflow();
+    }
+
+    /** Bulan berikutnya yang belum ber-invoice (awal bulan); tanpa invoice = bulan mulai mitra / bulan ini. */
+    public function nextUninvoicedMonth(CustomerService $service): Carbon
+    {
+        $until = $this->invoicedUntil($service);
+        if ($until) {
+            return $until->copy()->addDay()->startOfMonth();
+        }
+
+        $first = MitraBandwidthChange::query()->where('customer_service_id', $service->id)->min('effective_date');
+
+        return Carbon::parse($first ?? today())->startOfMonth();
+    }
+
+    /**
+     * Rencana bandwidth bulan berikutnya yang belum ber-invoice: baris tagihan internet bila tidak diubah
+     * (melanjutkan hitungan sebelumnya) + nilai terakhir sebagai isian awal perubahan.
+     *
+     * @return array{month: Carbon, lines: list<array<string, mixed>>, last: ?MitraBandwidthChange, confirmed: bool}
+     */
+    public function nextMonthPlan(CustomerService $service): array
+    {
+        $month = $this->nextUninvoicedMonth($service);
+        $last = MitraBandwidthChange::query()->where('customer_service_id', $service->id)
+            ->whereDate('effective_date', '<=', $month->copy()->endOfMonth()->toDateString())
+            ->orderByDesc('effective_date')->first();
+
+        return [
+            'month' => $month,
+            'lines' => $this->invoicing->internetLines($service, $month),
+            'last' => $last,
+            // Sudah ada baris riwayat di bulan itu (dilanjutkan / diubah eksplisit).
+            'confirmed' => MitraBandwidthChange::query()->where('customer_service_id', $service->id)
+                ->whereDate('effective_date', '>=', $month->toDateString())
+                ->whereDate('effective_date', '<=', $month->copy()->endOfMonth()->toDateString())->exists(),
+        ];
+    }
+
+    /**
+     * Pakai hitungan sebelumnya untuk bulan berikutnya: salin bandwidth & harga per Mbps terakhir
+     * ke tanggal 1 bulan itu (tercatat di riwayat sebagai konfirmasi).
+     */
+    public function carryOverBandwidth(CustomerService $service): MitraBandwidthChange
+    {
+        $this->ensureMitra($service);
+        $plan = $this->nextMonthPlan($service);
+        $last = $plan['last'] ?? throw new \DomainException('Belum ada riwayat bandwidth untuk dilanjutkan.');
+        $date = $plan['month']->toDateString();
+
+        if (Carbon::parse($last->effective_date)->toDateString() === $date) {
+            return $last; // sudah ada baris di tanggal 1
+        }
+
+        $row = MitraBandwidthChange::create([
+            'customer_service_id' => $service->id,
+            'effective_date' => $date,
+            'bandwidth_down' => $last->bandwidth_down,
+            'bandwidth_up' => $last->bandwidth_up,
+            'price_per_mbps' => $last->price_per_mbps,
+            'notes' => 'Lanjut dari bulan sebelumnya ('.$plan['month']->translatedFormat('F Y').')',
+            'created_by' => Auth::id(),
+        ]);
+        $this->audit->record('mitra.bandwidth_carried_over', 'services', $service, null,
+            $row->only(['effective_date', 'bandwidth_down', 'price_per_mbps']), $service->service_number);
+
+        return $row;
+    }
+
+    /** Tambah perubahan bandwidth / harga per Mbps (upgrade, downgrade, ganti harga) mulai tanggal tertentu. */
+    public function addBandwidth(CustomerService $service, array $data): MitraBandwidthChange
+    {
+        $this->ensureMitra($service);
+        $date = Carbon::parse($data['effective_date'])->toDateString();
+        $this->ensureNotInvoiced($service, $date);
+
+        $clash = MitraBandwidthChange::query()->where('customer_service_id', $service->id)->whereDate('effective_date', $date)->first();
+        if ($clash) {
+            throw ValidationException::withMessages(['effective_date' => 'Sudah ada riwayat bandwidth di tanggal itu; ubah baris itu saja.']);
+        }
+
+        $row = DB::transaction(function () use ($service, $data, $date) {
+            $row = MitraBandwidthChange::create([
+                'customer_service_id' => $service->id,
+                'effective_date' => $date,
+                'bandwidth_down' => (int) $data['bandwidth_down'],
+                'bandwidth_up' => filled($data['bandwidth_up'] ?? null) ? (int) $data['bandwidth_up'] : (int) $data['bandwidth_down'],
+                'price_per_mbps' => round((float) $data['price_per_mbps'], 2),
+                'notes' => $data['notes'] ?? null,
+                'created_by' => Auth::id(),
+            ]);
+            $this->syncCurrentBandwidth($service);
+
+            return $row;
+        });
+        $this->audit->record('mitra.bandwidth_changed', 'services', $service, null,
+            $row->only(['effective_date', 'bandwidth_down', 'bandwidth_up', 'price_per_mbps', 'notes']), $service->service_number);
+
+        return $row;
+    }
+
+    /** Perbaiki satu baris riwayat bandwidth (tanggal, Mbps, harga per Mbps, keterangan) sebelum bulannya ber-invoice. */
+    public function updateBandwidth(CustomerService $service, MitraBandwidthChange $change, array $data): MitraBandwidthChange
+    {
+        $this->ensureMitra($service);
+        abort_unless($change->customer_service_id === $service->id, 404);
+        $date = Carbon::parse($data['effective_date'])->toDateString();
+        $this->ensureNotInvoiced($service, Carbon::parse($change->effective_date)->toDateString(), $date);
+
+        $clash = MitraBandwidthChange::query()->where('customer_service_id', $service->id)
+            ->whereKeyNot($change->id)->whereDate('effective_date', $date)->exists();
+        if ($clash) {
+            throw ValidationException::withMessages(['effective_date' => 'Sudah ada riwayat bandwidth di tanggal itu; ubah baris itu saja.']);
+        }
+
+        $before = $change->only(['effective_date', 'bandwidth_down', 'bandwidth_up', 'price_per_mbps', 'notes']);
+        DB::transaction(function () use ($service, $change, $data, $date) {
+            $change->update([
+                'effective_date' => $date,
+                'bandwidth_down' => (int) $data['bandwidth_down'],
+                'bandwidth_up' => filled($data['bandwidth_up'] ?? null) ? (int) $data['bandwidth_up'] : (int) $data['bandwidth_down'],
+                'price_per_mbps' => round((float) $data['price_per_mbps'], 2),
+                'notes' => $data['notes'] ?? $change->notes,
+            ]);
+            $this->syncCurrentBandwidth($service);
+        });
+        $this->audit->record('mitra.bandwidth_corrected', 'services', $service, $before,
+            $change->fresh()->only(['effective_date', 'bandwidth_down', 'bandwidth_up', 'price_per_mbps', 'notes']), $service->service_number);
+
+        return $change->fresh();
+    }
+
+    /** Hapus satu baris riwayat bandwidth yang salah (minimal satu baris tersisa) sebelum bulannya ber-invoice. */
+    public function deleteBandwidth(CustomerService $service, MitraBandwidthChange $change): void
+    {
+        $this->ensureMitra($service);
+        abort_unless($change->customer_service_id === $service->id, 404);
+        $this->ensureNotInvoiced($service, Carbon::parse($change->effective_date)->toDateString());
+
+        if (MitraBandwidthChange::query()->where('customer_service_id', $service->id)->count() <= 1) {
+            throw new \DomainException('Riwayat bandwidth terakhir tidak bisa dihapus; ubah saja nilainya.');
+        }
+
+        $before = $change->only(['effective_date', 'bandwidth_down', 'bandwidth_up', 'price_per_mbps', 'notes']);
+        DB::transaction(function () use ($service, $change) {
+            $change->delete();
+            $this->syncCurrentBandwidth($service);
+        });
+        $this->audit->record('mitra.bandwidth_deleted', 'services', $service, $before, null, $service->service_number);
+    }
+
+    /** Bandwidth & harga per Mbps "saat ini" di layanan = riwayat terbaru yang sudah berlaku (atau yang pertama). */
+    private function syncCurrentBandwidth(CustomerService $service): void
+    {
+        $rows = MitraBandwidthChange::query()->where('customer_service_id', $service->id)->orderBy('effective_date')->get();
+        $current = $rows->filter(fn ($r) => Carbon::parse($r->effective_date)->lte(today()))->last() ?? $rows->first();
+        if (! $current) {
+            return;
+        }
+
+        $service->update([
+            'bandwidth_down' => $current->bandwidth_down,
+            'bandwidth_up' => $current->bandwidth_up ?? $current->bandwidth_down,
+            'price_per_mbps' => $current->price_per_mbps,
+            'updated_by' => Auth::id(),
+        ]);
     }
 
     /** Harga per Mbps dari input; kosong = harga mitra saat ini, lalu bawaan Konfigurasi. */
@@ -375,36 +629,28 @@ class MitraService
     }
 
     /**
-     * Rincian satu bulan: harga pokok (penjualan mitra) + komponen tarif mitra.
-     * Dengan $period (Y-m) ikut dihitung cashback bulan itu (biaya internet prorata upgrade & SLA).
+     * Rincian satu bulan tanpa menyimpan: tagihan internet (baris bandwidth prorata − SLA + admin & BHP USO),
+     * tagihan pokok, dan cashback.
      *
-     * @return array{base_price: float, components: list<array<string, mixed>>, total: float, cashback?: array<string, mixed>}
+     * @return array{internet: array<string, mixed>, pokok: array<string, mixed>, cashback: array<string, mixed>}
      */
-    public function preview(CustomerService $service, mixed $basePrice, ?string $period = null, mixed $downtimeHours = null): array
+    public function preview(CustomerService $service, mixed $basePrice, string $period, mixed $downtimeHours = 0): array
     {
         $this->ensureMitra($service);
-        $components = $service->price_components === null ? null : (array) $service->price_components;
-        $breakdown = $this->pricing->fromInput($basePrice, $components);
 
-        if ($period !== null) {
-            $breakdown['cashback'] = $this->cashback->calculate(
-                $service,
-                Carbon::createFromFormat('Y-m-d', $period.'-01'),
-                $breakdown,
-                (float) ($downtimeHours ?? 0)
-            );
-        }
-
-        return $breakdown;
+        return $this->invoicing->build($service, Carbon::createFromFormat('Y-m-d', $period.'-01'), $basePrice, $downtimeHours ?? 0);
     }
 
     /** Saran jam gangguan (SLA) bulan $period dari riwayat monitoring IP. */
     public function suggestedDowntime(CustomerService $service, string $period): float
     {
-        return $this->cashback->suggestedDowntimeHours($service, Carbon::createFromFormat('Y-m-d', $period.'-01'));
+        return $this->invoicing->suggestedDowntimeHours($service, Carbon::createFromFormat('Y-m-d', $period.'-01'));
     }
 
-    /** Buat invoice mitra untuk satu bulan. */
+    /**
+     * Buat invoice mitra satu bulan pemakaian: tagihan (pokok + admin + BHP USO) beserta rincian tagihan internet
+     * (informasi) dan cashback.
+     */
     public function invoice(CustomerService $service, array $data): Billing
     {
         $this->ensureMitra($service);
@@ -413,29 +659,45 @@ class MitraService
             throw new \DomainException('Mitra belum aktif.');
         }
 
-        $period = $this->periods->findOrCreateFor(Carbon::createFromFormat('Y-m-d', $data['period'].'-01'));
+        // Bayar di akhir: pemakaian bulan X dihitung setelah bulan X selesai, ditagih di periode bulan X+1.
+        $usage = Carbon::createFromFormat('Y-m-d', $data['period'].'-01')->startOfDay();
+        if ($usage->copy()->endOfMonth()->gte(today())) {
+            throw new \DomainException('Pemakaian '.$usage->translatedFormat('F Y').' belum selesai. Mitra bayar di akhir: invoice bulan itu dibuat mulai '
+                .$usage->copy()->addMonthNoOverflow()->translatedFormat('j F Y').'.');
+        }
+
+        $plan = $this->preview($service, $data['base_price'], $data['period'], $data['sla_downtime_hours'] ?? 0);
+        if ($plan['invoice']['total'] <= 0) {
+            throw new \DomainException('Pokok tagihan bulan itu harus diisi (lebih dari 0).');
+        }
+
+        $period = $this->periods->findOrCreateFor(self::billingMonthFor($usage));
 
         return $this->billing->billMitra(
             $period,
             $service,
-            $this->preview($service, $data['base_price'], $data['period'], $data['sla_downtime_hours'] ?? 0),
+            $plan,
             filled($data['due_date'] ?? null) ? Carbon::parse($data['due_date'])->startOfDay() : null,
             $data['notes'] ?? null,
         );
     }
 
-    /** Ubah nominal invoice mitra yang belum dibayar. */
+    /** Ubah pokok / jam gangguan invoice mitra (belum dibayar); tagihan & rincian internet dihitung ulang. */
     public function revise(Billing $billing, array $data): Billing
     {
         $service = $billing->customerService;
         $this->ensureMitra($service);
 
-        // Jam gangguan kosong = pakai angka di invoice sebelumnya.
-        $downtime = $data['sla_downtime_hours'] ?? ($billing->price_breakdown['cashback']['sla_downtime_hours'] ?? 0);
+        // Jam gangguan kosong = pakai angka di rincian internet sebelumnya.
+        $downtime = $data['sla_downtime_hours'] ?? ($billing->price_breakdown['internet']['sla']['downtime_hours'] ?? 0);
+        $plan = $this->preview($service, $data['base_price'], Carbon::parse($billing->period_start)->format('Y-m'), $downtime);
+        if ($plan['invoice']['total'] <= 0) {
+            throw new \DomainException('Pokok tagihan harus lebih dari 0. Bila invoice salah, gunakan take down.');
+        }
 
         return $this->billing->reviseMitra(
             $billing,
-            $this->preview($service, $data['base_price'], Carbon::parse($billing->period_start)->format('Y-m'), $downtime),
+            $plan,
             filled($data['due_date'] ?? null) ? Carbon::parse($data['due_date'])->startOfDay() : null,
             $data['notes'] ?? null,
         );

@@ -41,7 +41,7 @@ class PaymentReceiptController extends Controller
             return redirect()->route('cashier.receipt', [$payment->cashier_receipt_id] + $request->only('cetak', 'ulang'));
         }
 
-        $payment->load('billing.customer', 'billing.billingPeriod', 'creator:id,name');
+        $payment->load('billing.customer', 'billing.billingPeriod', 'creator:id,name', 'destinationAccount');
         $billing = $payment->billing;
         $number = $payment->receiptNumber();
 
@@ -72,7 +72,7 @@ class PaymentReceiptController extends Controller
             'deposit' => 0.0,
             'cash' => null,
             'change' => null,
-            'method' => $payment->methodLabel(),
+            'method' => $payment->methodLabel().($payment->destinationLabel() ? ' ke '.$payment->destinationLabel() : ''),
             'paidOff' => $after <= 0,
             'staff' => $payment->creator?->name,
             'staffRole' => 'Petugas',

@@ -24,7 +24,7 @@ Setelah bertemu (atau mendatangi) pelanggan, buka namanya lalu isi **Laporan pen
 ### Pelanggan membayar
 
 1. Pilih **Bayar**.
-2. Isi **Nominal diterima** dan **Cara bayar** (tunai, transfer, QRIS). Untuk transfer, pilih bank asalnya.
+2. Isi **Nominal diterima** dan **Cara bayar** (tunai, transfer, QRIS). Untuk transfer, pilih bank asalnya dan, bila tahu, rekening perusahaan tujuan transfernya (boleh dikosongkan, admin bisa melengkapinya).
 3. Kalau bayarnya **sebagian**, aplikasi akan menampilkan *"Bayar sebagian, kurang Rp…"*. Isi **alasannya** dan, bila ada, **janji pelunasan**.
 4. Boleh lampirkan **foto bukti** (opsional).
 5. Klik **Simpan Laporan**.

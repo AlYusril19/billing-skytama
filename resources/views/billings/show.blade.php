@@ -130,7 +130,24 @@
                             <tr><th scope="row" class="fw-normal">Dibayar sebelum migrasi</th><td class="text-end">−@rupiah($opening['paid_before_cutover'])</td></tr>
                         @endif
                     @else
-                    @if($billing->price_breakdown)
+                    @if($mitraRows = $billing->mitraInvoiceRows())
+                        @foreach($mitraRows as $row)
+                            <tr><th scope="row" class="fw-normal">{{ $row['description'] }}
+                                @if($row['note'])<small class="text-muted d-block">{{ $row['note'] }}</small>@endif</th>
+                                <td class="text-end">{{ $row['amount'] < 0 ? '−' : '' }}@rupiah(abs($row['amount']))</td></tr>
+                        @endforeach
+                        @if($internetRows = $billing->mitraInternetRows())
+                            {{-- Rincian tagihan internet: hanya informasi, tidak masuk total tagihan. --}}
+                            <tr><th scope="row" colspan="2" class="pt-3">Rincian tagihan internet <small class="text-muted fw-normal">(informasi, tidak ditagih)</small></th></tr>
+                            @foreach($internetRows as $row)
+                                <tr class="text-muted"><th scope="row" class="fw-normal ps-3">{{ $row['description'] }}
+                                    @if($row['note'])<small class="d-block">{{ $row['note'] }}</small>@endif</th>
+                                    <td class="text-end">{{ $row['amount'] < 0 ? '−' : '' }}@rupiah(abs($row['amount']))</td></tr>
+                            @endforeach
+                            <tr class="text-muted"><th scope="row" class="fw-normal ps-3">Total tagihan internet</th><td class="text-end">@rupiah($billing->mitraInternetTotal())</td></tr>
+                            <tr><th scope="row" class="fw-normal ps-3">Cashback (tagihan − tagihan internet)</th><td class="text-end">@rupiah($billing->mitraCashback())</td></tr>
+                        @endif
+                    @elseif($billing->price_breakdown)
                         <tr><th scope="row" class="fw-normal">Harga pokok kesepakatan</th><td class="text-end">@rupiah($billing->price_breakdown['base_price'])</td></tr>
                         @foreach($billing->price_breakdown['components'] ?? [] as $component)
                             <tr><th scope="row" class="fw-normal ps-3">+ {{ $component['name'] }}
@@ -253,6 +270,9 @@
                                             <small class="d-block fw-semibold">{{ $payment->bankLabel() }}</small>
                                             @if($payment->sender_account_name || $payment->sender_account_number)<small class="d-block text-muted">{{ trim($payment->sender_account_name.' '.$payment->sender_account_number) }}</small>@endif
                                             @if($payment->transfer_date)<small class="d-block text-muted">transfer {{ $payment->transfer_date->format('d/m/Y') }}</small>@endif
+                                        @endif
+                                        @if($payment->destinationLabel())
+                                            <small class="d-block text-muted">ke rek. {{ $payment->destinationLabel() }}</small>
                                         @endif
                                         <small class="d-block text-muted">oleh {{ $payment->creator?->name ?? 'Sistem' }}</small>
                                     </td>

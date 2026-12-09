@@ -195,6 +195,91 @@ class Billing extends Model
         return $this->billing_term === CustomerService::TERM_POSTPAID;
     }
 
+    /** Invoice mitra reseller (rincian bertanda mitra_invoice)? */
+    public function isMitraInvoice(): bool
+    {
+        return isset(((array) $this->price_breakdown)['mitra_invoice']);
+    }
+
+    /**
+     * Baris invoice 1 (tagihan ke mitra): pokok tagihan + biaya admin & BHP USO dari pokok.
+     *
+     * @return list<array{description: string, note: ?string, amount: float}>|null
+     */
+    public function mitraInvoiceRows(): ?array
+    {
+        $b = (array) $this->price_breakdown;
+        if (! isset($b['mitra_invoice'])) {
+            return null;
+        }
+
+        $month = isset($b['month']) ? \Carbon\Carbon::createFromFormat('Y-m-d', $b['month'].'-01')->translatedFormat('F Y') : '';
+
+        return [
+            ['description' => trim('Pokok tagihan mitra, pemakaian '.$month), 'note' => null, 'amount' => (float) ($b['base_price'] ?? 0)],
+            ...self::feeRows($b),
+        ];
+    }
+
+    /**
+     * Baris invoice 2 (rincian tagihan internet, hanya informasi): bandwidth prorata, potongan SLA,
+     * biaya admin & BHP USO yang sama dengan invoice 1.
+     *
+     * @return list<array{description: string, note: ?string, amount: float}>|null
+     */
+    public function mitraInternetRows(): ?array
+    {
+        $i = ((array) $this->price_breakdown)['internet'] ?? null;
+        if (! is_array($i)) {
+            return null;
+        }
+
+        $rupiah = fn ($v) => 'Rp '.number_format((float) $v, 0, ',', '.');
+        $rows = [];
+        foreach ($i['lines'] ?? [] as $line) {
+            $rows[] = [
+                'description' => $line['description'],
+                'note' => $line['bandwidth_down'].' Mbps × '.$rupiah($line['price_per_mbps']).' × '.$line['days'].'/'.($i['prorate_days'] ?? 30).' hari',
+                'amount' => (float) $line['amount'],
+            ];
+        }
+        if ((float) ($i['sla']['deduction'] ?? 0) > 0) {
+            $hours = rtrim(rtrim(number_format((float) $i['sla']['downtime_hours'], 2, ',', '.'), '0'), ',');
+            $rows[] = ['description' => 'Potongan SLA (gangguan '.$hours.' jam)', 'note' => null, 'amount' => -(float) $i['sla']['deduction']];
+        }
+
+        return [...$rows, ...self::feeRows($i)];
+    }
+
+    /** Total rincian tagihan internet (invoice 2). */
+    public function mitraInternetTotal(): float
+    {
+        return (float) (((array) $this->price_breakdown)['internet']['total'] ?? 0);
+    }
+
+    /** Cashback / revenue share bulan itu = invoice 1 − invoice 2 (minimal 0). */
+    public function mitraCashback(): float
+    {
+        return (float) (((array) $this->price_breakdown)['cashback']['amount'] ?? 0);
+    }
+
+    /** Baris biaya admin / BHP USO (komponen tarif mitra, persen dari pokok). */
+    private static function feeRows(array $b): array
+    {
+        $rupiah = fn ($v) => 'Rp '.number_format((float) $v, 0, ',', '.');
+        $rows = [];
+        foreach ($b['components'] ?? [] as $c) {
+            $rate = ($c['type'] ?? '') === 'percent' ? rtrim(rtrim(number_format((float) $c['value'], 4, ',', '.'), '0'), ',').'% ' : '';
+            $rows[] = [
+                'description' => $c['name'],
+                'note' => $rate.'dari pokok tagihan '.$rupiah($b['base_price'] ?? 0),
+                'amount' => (float) ($c['amount'] ?? 0),
+            ];
+        }
+
+        return $rows;
+    }
+
     /** Harga langganan setelah prorata (tagihan lama: harga bulanan penuh). */
     public function subscriptionAmount(): float
     {

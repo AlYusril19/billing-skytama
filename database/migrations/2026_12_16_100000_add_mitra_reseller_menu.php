@@ -18,12 +18,18 @@ use Spatie\Permission\PermissionRegistrar;
  * - customers.mitra_user_id: akun Gudang ber-role "mitra" yang ditautkan ke mitra ini (1 akun = 1 mitra);
  *   akun itu login ke Billing dan hanya melihat halaman mitranya sendiri.
  * - customer_services.price_per_mbps + mitra_bandwidth_changes: harga internet per Mbps & riwayat
- *   bandwidth (tanggal berlaku) untuk menghitung cashback:
- *   cashback = invoice − (harga/Mbps × bandwidth prorata hari & SLA + komponen invoice).
+ *   bandwidth (tanggal berlaku) → tagihan internet mitra dihitung per segmen, prorata per hari.
+ * - Invoice mitra = satu baris billings per bulan pemakaian (pokok + admin + BHP USO); rincian tagihan
+ *   internet (informasi) & cashback disimpan di billings.price_breakdown (tanpa kolom baru).
+ * - mitra_invoice_takedowns: permintaan take down (batalkan) invoice mitra satu bulan yang belum dibayar;
+ *   diajukan admin, dijalankan setelah disetujui pemegang mitras.invoices.takedown (superadmin / owner).
  */
 return new class extends Migration
 {
     private const PERMISSIONS = ['mitras.view', 'mitras.manage'];
+
+    /** Hanya superadmin (semua izin) atau role yang diberi khusus (mis. owner); tidak diberikan ke admin. */
+    private const APPROVER_PERMISSIONS = ['mitras.invoices.takedown'];
 
     public function up(): void
     {
@@ -51,14 +57,43 @@ return new class extends Migration
             $table->unique(['customer_service_id', 'effective_date'], 'mitra_bw_service_date_unique');
         });
 
+        Schema::create('mitra_invoice_takedowns', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('customer_service_id')->constrained('customer_services')->cascadeOnDelete();
+            $table->foreignId('billing_period_id')->constrained('billing_periods')->cascadeOnDelete();
+            $table->json('billing_ids');                      // invoice bulan itu saat diajukan
+            $table->string('invoice_numbers', 255);
+            $table->decimal('total_amount', 15, 2);
+            $table->string('reason', 500);
+            $table->string('status', 20)->default('pending'); // pending | approved | rejected
+            $table->foreignId('requested_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('decided_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('decided_at')->nullable();
+            $table->string('decision_note', 500)->nullable();
+            $table->timestamps();
+
+            $table->index(['status', 'created_at']);
+        });
+
         DB::table('configurations')->insertOrIgnore([
-            'key' => 'mitra_price_per_mbps',
-            'value' => '0',
-            'type' => 'number',
-            'group' => 'service',
-            'description' => 'Harga internet mitra per Mbps per bulan (bawaan; bisa beda per mitra)',
-            'created_at' => now(),
-            'updated_at' => now(),
+            [
+                'key' => 'mitra_price_per_mbps',
+                'value' => '0',
+                'type' => 'number',
+                'group' => 'service',
+                'description' => 'Harga internet mitra per Mbps per bulan (bawaan; bisa beda per mitra)',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'key' => 'mitra_prorate_days',
+                'value' => '30',
+                'type' => 'integer',
+                'group' => 'service',
+                'description' => 'Pembagi hari prorata tagihan internet mitra (30 = harga bulanan / 30 per hari; 0 = jumlah hari bulan itu)',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
         ]);
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -66,11 +101,15 @@ return new class extends Migration
             $permission = Permission::findOrCreate($name, 'web');
             Role::where('name', Permissions::ADMIN)->where('guard_name', 'web')->first()?->givePermissionTo($permission);
         }
+        foreach (self::APPROVER_PERMISSIONS as $name) {
+            Permission::findOrCreate($name, 'web');
+        }
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('mitra_invoice_takedowns');
         Schema::dropIfExists('mitra_bandwidth_changes');
         Schema::table('customer_services', fn (Blueprint $table) => $table->dropColumn('price_per_mbps'));
 
@@ -80,8 +119,8 @@ return new class extends Migration
             $table->dropColumn('is_mitra');
         });
 
-        DB::table('configurations')->where('key', 'mitra_price_per_mbps')->delete();
-        Permission::whereIn('name', self::PERMISSIONS)->where('guard_name', 'web')->delete();
+        DB::table('configurations')->whereIn('key', ['mitra_price_per_mbps', 'mitra_prorate_days'])->delete();
+        Permission::whereIn('name', [...self::PERMISSIONS, ...self::APPROVER_PERMISSIONS])->where('guard_name', 'web')->delete();
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 };

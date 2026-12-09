@@ -10,7 +10,7 @@
     </x-slot:actions>
 </x-page-header>
 
-<form action="{{ route('deposits.store') }}" method="POST" novalidate>
+<form action="{{ route('deposits.store') }}" method="POST" id="deposit-form" novalidate>
     @csrf
     {{-- Cegah deposit ganda bila form terkirim dua kali. --}}
     <input type="hidden" name="form_token" value="{{ old('form_token', (string) \Illuminate\Support\Str::uuid()) }}">
@@ -60,6 +60,9 @@
             </div>
             <div class="col-md-6">
                 <x-form.input name="reference_number" label="No. Referensi" :value="old('reference_number')" placeholder="No. transfer / bukti (opsional)" />
+            </div>
+            <div class="col-12">
+                @include('payments._destination-account', ['form' => 'deposit-form'])
             </div>
             <div class="col-12">
                 <x-form.textarea name="notes" label="Catatan" rows="2">{{ old('notes') }}</x-form.textarea>

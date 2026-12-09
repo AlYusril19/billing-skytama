@@ -131,6 +131,19 @@
 
                 <tbody>
 
+                    @if($mitraRows = $billing->mitraInvoiceRows())
+                        {{-- Invoice mitra reseller: baris bandwidth prorata / biaya admin & BHP USO / pokok tagihan. --}}
+                        @foreach($mitraRows as $row)
+                            <tr>
+                                <td>
+                                    {{ $row['description'] }}
+                                    @if($row['note'])<small class="text-muted d-block">{{ $row['note'] }}</small>@endif
+                                </td>
+                                <td class="text-end">{{ $row['amount'] < 0 ? '- ' : '' }}Rp {{ number_format(abs($row['amount']), 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                    @else
+
                     <tr>
 
                         <td>
@@ -176,6 +189,8 @@
                         </td>
 
                     </tr>
+
+                    @endif
 
                     @if($billing->installation_fee > 0)
 
@@ -240,6 +255,29 @@
                 </tbody>
 
             </table>
+
+            @if($internetRows = $billing->mitraInternetRows())
+                {{-- Invoice mitra: lampiran rincian tagihan internet (invoice 2), hanya informasi, bukan tagihan. --}}
+                <p class="fw-semibold mt-4 mb-1">Rincian Tagihan Internet (informasi, lampiran {{ $billing->invoice_number }})</p>
+                <p class="small text-muted mb-2">Tidak perlu dibayar. Selisih total tagihan dengan rincian ini dikembalikan ke mitra sebagai cashback.</p>
+                <table class="table table-sm">
+                    <tbody>
+                        @foreach($internetRows as $row)
+                            <tr>
+                                <td>
+                                    {{ $row['description'] }}
+                                    @if($row['note'])<small class="text-muted d-block">{{ $row['note'] }}</small>@endif
+                                </td>
+                                <td class="text-end">{{ $row['amount'] < 0 ? '- ' : '' }}Rp {{ number_format(abs($row['amount']), 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-semibold"><td>Total tagihan internet</td><td class="text-end">Rp {{ number_format($billing->mitraInternetTotal(), 0, ',', '.') }}</td></tr>
+                        <tr class="fw-semibold"><td>Cashback (total tagihan − tagihan internet)</td><td class="text-end">Rp {{ number_format($billing->mitraCashback(), 0, ',', '.') }}</td></tr>
+                    </tfoot>
+                </table>
+            @endif
 
         </div>
 

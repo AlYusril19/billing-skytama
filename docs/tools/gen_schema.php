@@ -48,7 +48,8 @@ $modules = [
         'opening_balance_batches' => 'Batch impor saldo awal (migrasi piutang dari pembukuan lama): total, total kontrol, ID tagihan/deposit di items, status posted/reverted.',
     ],
     'Pembayaran & saldo' => [
-        'payments' => 'Pembayaran tagihan (manual, Duitku, deposit, setoran kolektif yang disahkan). Info bank transfer & verifikasi.',
+        'payments' => 'Pembayaran tagihan (manual, Duitku, deposit, setoran kolektif yang disahkan). Info bank transfer (bank asal & rekening tujuan) & verifikasi.',
+        'company_bank_accounts' => 'Rekening perusahaan = rekening tujuan transfer pelanggan (bank, nomor, atas nama, aktif). Dirujuk payments / customer_deposits / collection_receipts.destination_account_id untuk pencocokan mutasi; bank & nomor dikunci setelah dipakai.',
         'online_payments' => 'Transaksi Duitku (checkout, status, callback) untuk tagihan / isi saldo.',
         'customer_deposits' => 'Saldo / deposit pelanggan (manual, kelebihan bayar, online, refund layanan).',
         'deposit_allocations' => 'Pemakaian saldo deposit untuk membayar tagihan.',
@@ -82,6 +83,7 @@ $modules = [
         'network_monitor_events' => 'Riwayat gangguan client (PPPoE / dedicated, priority high di details) / router / area; dipangkas 90 hari setelah selesai.',
         'revenue_shares' => 'Revenue share / cashback pelanggan mitra per tagihan lunas (terpisah dari invoice), dicairkan admin.',
         'mitra_bandwidth_changes' => 'Riwayat bandwidth & harga internet per Mbps mitra reseller per tanggal berlaku (dasar hitung cashback prorata upgrade).',
+        'mitra_invoice_takedowns' => 'Permintaan take down (pembatalan) invoice mitra satu bulan yang belum dibayar; disetujui / ditolak pemegang mitras.invoices.takedown (superadmin / owner).',
     ],
     'Notifikasi, konfigurasi & audit' => [
         'notification_logs' => 'Antrian & riwayat WhatsApp / Telegram (pending/sending/sent/failed).',
@@ -245,7 +247,7 @@ file_put_contents($root.'/docs/database/SCHEMA.md', implode("\n", $out));
 
 // ── ERD (Mermaid) per kelompok, dari foreign key aktual ──
 $erdGroups = [
-    'Inti: pelanggan, layanan, tagihan, pembayaran' => ['customers', 'customer_services', 'service_packages', 'service_catalogs', 'service_package_changes', 'billing_periods', 'billings', 'payments', 'online_payments', 'customer_deposits', 'deposit_allocations', 'deposit_refunds', 'service_refunds', 'customer_compensations', 'compensation_applications', 'collection_targets', 'opening_balance_batches', 'cashier_receipts', 'receipt_prints', 'receipt_reprint_requests', 'revenue_shares', 'mitra_bandwidth_changes'],
+    'Inti: pelanggan, layanan, tagihan, pembayaran' => ['customers', 'customer_services', 'service_packages', 'service_catalogs', 'service_package_changes', 'billing_periods', 'billings', 'payments', 'online_payments', 'customer_deposits', 'deposit_allocations', 'deposit_refunds', 'service_refunds', 'customer_compensations', 'compensation_applications', 'collection_targets', 'opening_balance_batches', 'cashier_receipts', 'receipt_prints', 'receipt_reprint_requests', 'revenue_shares', 'mitra_bandwidth_changes', 'mitra_invoice_takedowns'],
     'Penagihan kolektif' => ['users', 'collection_collectors', 'collection_teams', 'collection_village_pics', 'collection_assignments', 'collection_assignment_billings', 'collection_visits', 'collection_receipts', 'collection_collector_targets', 'collection_sync_items', 'collection_sync_states', 'collection_duty_sessions', 'collection_locations', 'billings', 'customers', 'payments', 'billing_periods'],
     'Jaringan MikroTik' => ['customer_services', 'service_connections', 'network_routers', 'network_actions', 'network_action_logs', 'network_sync_logs', 'network_monitor_events'],
     'Portal pelanggan' => ['customers', 'customer_accounts', 'customer_account_tokens', 'customer_change_requests', 'online_payments'],
