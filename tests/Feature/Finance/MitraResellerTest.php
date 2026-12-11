@@ -495,7 +495,7 @@ class MitraResellerTest extends FinanceTestCase
         $this->get(route('billings.dashboard'))->assertRedirect(route('mitra-portal.index'));
         $this->get(route('mitras.index'))->assertRedirect(route('mitra-portal.index'));
         $this->get(route('mitra-portal.index'))->assertOk()
-            ->assertSee('CV Mitra Gudang')->assertSee($billing->invoice_number)->assertSee('5.587.500')->assertSee('BHP USO')->assertSee('Rincian tagihan internet')
+            ->assertSee('CV Mitra Gudang')->assertSee($billing->invoice_number)->assertSee('5.587.500')
             ->assertDontSee($otherBilling->invoice_number)->assertDontSee('Daftar Mitra');
         $this->get(route('mitra-portal.invoice', $billing))->assertOk()->assertSee($billing->invoice_number);
         $this->get(route('mitra-portal.invoice', $otherBilling))->assertNotFound();

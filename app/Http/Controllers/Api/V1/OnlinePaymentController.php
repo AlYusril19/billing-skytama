@@ -7,8 +7,12 @@ use App\Http\Resources\OnlinePaymentResource;
 use App\Models\OnlinePayment;
 use App\Services\Billing\BillingQueryService;
 use App\Services\PaymentGateway\DuitkuException;
+use App\Services\PaymentGateway\GatewayFeeService;
+use App\Services\PaymentGateway\GatewayPaymentFeedService;
 use App\Services\PaymentGateway\OnlinePaymentQueryService;
 use App\Services\PaymentGateway\OnlinePaymentService;
+use DomainException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
@@ -62,5 +66,36 @@ class OnlinePaymentController extends Controller
         }
 
         return new OnlinePaymentResource($result->load('billing'));
+    }
+
+    /**
+     * GET /payments/gateway — uang masuk lewat payment gateway untuk finance:
+     * nominal, biaya admin, uang bersih, tanggal settlement (perm:payments.view, API key: ya).
+     */
+    public function gateway(Request $request, GatewayPaymentFeedService $feed): JsonResponse
+    {
+        $filters = $request->validate(GatewayPaymentFeedService::rules());
+
+        try {
+            $result = $feed->feed($filters);
+        } catch (DomainException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => ['end_date' => [$e->getMessage()]]], 422);
+        }
+
+        return response()->json(['data' => $result['rows'], 'meta' => $result['summary']]);
+    }
+
+    /** PUT /online-payments/{id}/fee — isi / koreksi biaya admin gateway secara manual. */
+    public function updateFee(Request $request, OnlinePayment $onlinePayment, GatewayFeeService $fees)
+    {
+        $data = $request->validate(['fee' => ['required', 'numeric', 'min:0']]);
+
+        try {
+            $online = $fees->setManual($onlinePayment, (float) $data['fee'], $request->attributes->get('api_key_principal') ? null : $request->user());
+        } catch (DomainException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => ['fee' => [$e->getMessage()]]], 422);
+        }
+
+        return new OnlinePaymentResource($online->load('billing'));
     }
 }

@@ -1,9 +1,9 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-09 11:12.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-09 18:55.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
-Total **78 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+Total **81 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
 
 ## Daftar isi
 
@@ -12,8 +12,8 @@ Total **78 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-inde
 - **Pembayaran & saldo**: [payments](#payments), [company_bank_accounts](#company_bank_accounts), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
 - **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states), [collection_duty_sessions](#collection_duty_sessions), [collection_locations](#collection_locations)
 - **Portal pelanggan**: [customer_accounts](#customer_accounts), [customer_account_tokens](#customer_account_tokens), [customer_change_requests](#customer_change_requests)
-- **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs), [network_monitor_events](#network_monitor_events), [revenue_shares](#revenue_shares), [mitra_bandwidth_changes](#mitra_bandwidth_changes), [mitra_invoice_takedowns](#mitra_invoice_takedowns)
-- **Notifikasi, konfigurasi & audit**: [notification_logs](#notification_logs), [user_notifications](#user_notifications), [comments](#comments), [comment_mentions](#comment_mentions), [chat_conversations](#chat_conversations), [chat_messages](#chat_messages), [configurations](#configurations), [audit_logs](#audit_logs)
+- **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs), [network_monitor_events](#network_monitor_events), [revenue_shares](#revenue_shares), [mitra_bandwidth_changes](#mitra_bandwidth_changes), [mitra_invoice_takedowns](#mitra_invoice_takedowns), [mitra_payment_confirmations](#mitra_payment_confirmations)
+- **Notifikasi, konfigurasi & audit**: [notification_logs](#notification_logs), [user_notifications](#user_notifications), [comments](#comments), [comment_mentions](#comment_mentions), [chat_conversations](#chat_conversations), [chat_messages](#chat_messages), [configurations](#configurations), [audit_logs](#audit_logs), [integration_settings](#integration_settings), [api_clients](#api_clients)
 - **Landing page**: [landing_settings](#landing_settings), [landing_banners](#landing_banners), [landing_addon_services](#landing_addon_services), [landing_posts](#landing_posts), [landing_gallery_items](#landing_gallery_items), [landing_package_displays](#landing_package_displays), [landing_promos](#landing_promos), [landing_promo_package](#landing_promo_package)
 - **User & hak akses**: [users](#users), [roles](#roles), [permissions](#permissions), [role_has_permissions](#role_has_permissions), [model_has_roles](#model_has_roles), [model_has_permissions](#model_has_permissions), [password_reset_tokens](#password_reset_tokens)
 - **Infrastruktur Laravel**: [sessions](#sessions), [cache](#cache), [cache_locks](#cache_locks), [jobs](#jobs), [job_batches](#job_batches), [failed_jobs](#failed_jobs), [migrations](#migrations)
@@ -660,8 +660,12 @@ Model: `App\Models\OnlinePayment`
 | `status` | varchar(20) |  | `pending` | MUL |
 | `payment_code` | varchar(20) | ya |  |  |
 | `fee` | decimal(15,2) | ya |  |  |
+| `net_amount` | decimal(15,2) | ya |  |  |
+| `fee_source` | varchar(10) | ya |  |  |
+| `fee_checked_at` | timestamp | ya |  |  |
 | `expires_at` | timestamp | ya |  |  |
 | `paid_at` | timestamp | ya |  |  |
+| `settlement_date` | date | ya |  |  |
 | `last_checked_at` | timestamp | ya |  |  |
 | `payment_id` | bigint(20) unsigned | ya |  | MUL |
 | `needs_review` | tinyint(1) |  | `0` |  |
@@ -673,7 +677,7 @@ Model: `App\Models\OnlinePayment`
 
 **Foreign key:** `billing_id` → `billings.id` (on delete cascade); `created_by` → `users.id` (on delete set null); `customer_account_id` → `customer_accounts.id` (on delete set null); `customer_id` → `customers.id` (on delete set null); `customer_service_id` → `customer_services.id` (on delete set null); `payment_id` → `payments.id` (on delete set null)
 
-**Index:** `online_payments_billing_id_status_index` (billing_id,status); `online_payments_created_by_foreign` (created_by); `online_payments_customer_account_id_foreign` (customer_account_id); `online_payments_customer_id_purpose_index` (customer_id,purpose); `online_payments_customer_service_id_foreign` (customer_service_id); UNIQUE `online_payments_merchant_order_id_unique` (merchant_order_id); `online_payments_payment_id_foreign` (payment_id); `online_payments_reference_index` (reference); `online_payments_status_expires_at_index` (status,expires_at)
+**Index:** `online_payments_billing_id_status_index` (billing_id,status); `online_payments_created_by_foreign` (created_by); `online_payments_customer_account_id_foreign` (customer_account_id); `online_payments_customer_id_purpose_index` (customer_id,purpose); `online_payments_customer_service_id_foreign` (customer_service_id); UNIQUE `online_payments_merchant_order_id_unique` (merchant_order_id); `online_payments_payment_id_foreign` (payment_id); `online_payments_reference_index` (reference); `online_payments_status_expires_at_index` (status,expires_at); `online_payments_status_paid_at_index` (status,paid_at)
 
 ### customer_deposits
 
@@ -1427,6 +1431,40 @@ Model: `App\Models\MitraInvoiceTakedown`
 
 **Index:** `mitra_invoice_takedowns_billing_period_id_foreign` (billing_period_id); `mitra_invoice_takedowns_customer_service_id_foreign` (customer_service_id); `mitra_invoice_takedowns_decided_by_foreign` (decided_by); `mitra_invoice_takedowns_requested_by_foreign` (requested_by); `mitra_invoice_takedowns_status_created_at_index` (status,created_at)
 
+### mitra_payment_confirmations
+
+Konfirmasi pembayaran manual dari portal mitra: bukti transfer, bank asal, rekening tujuan, nominal, tanggal; diputuskan pemegang payments.create (diterima → payment_id).
+
+Model: `App\Models\MitraPaymentConfirmation`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `billing_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_service_id` | bigint(20) unsigned |  |  | MUL |
+| `amount` | decimal(15,2) |  |  |  |
+| `transfer_date` | date |  |  |  |
+| `sender_bank` | varchar(20) |  |  |  |
+| `sender_bank_name` | varchar(100) | ya |  |  |
+| `sender_account_number` | varchar(50) | ya |  |  |
+| `sender_account_name` | varchar(100) | ya |  |  |
+| `destination_account_id` | bigint(20) unsigned | ya |  | MUL |
+| `reference_number` | varchar(100) | ya |  |  |
+| `notes` | text | ya |  |  |
+| `proof_path` | varchar(255) |  |  |  |
+| `status` | varchar(20) |  | `pending` | MUL |
+| `submitted_by` | bigint(20) unsigned | ya |  | MUL |
+| `decided_by` | bigint(20) unsigned | ya |  | MUL |
+| `decided_at` | timestamp | ya |  |  |
+| `decision_note` | varchar(500) | ya |  |  |
+| `payment_id` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `customer_service_id` → `customer_services.id` (on delete cascade); `decided_by` → `users.id` (on delete set null); `destination_account_id` → `company_bank_accounts.id` (on delete set null); `payment_id` → `payments.id` (on delete set null); `submitted_by` → `users.id` (on delete set null)
+
+**Index:** `mitra_payment_confirmations_billing_id_status_index` (billing_id,status); `mitra_payment_confirmations_customer_service_id_foreign` (customer_service_id); `mitra_payment_confirmations_decided_by_foreign` (decided_by); `mitra_payment_confirmations_destination_account_id_foreign` (destination_account_id); `mitra_payment_confirmations_payment_id_foreign` (payment_id); `mitra_payment_confirmations_status_index` (status); `mitra_payment_confirmations_submitted_by_foreign` (submitted_by)
+
 ## Notifikasi, konfigurasi & audit
 
 ### notification_logs
@@ -1627,6 +1665,56 @@ Model: `App\Models\AuditLog` · Trigger: `audit_logs_no_update` (BEFORE UPDATE),
 | `created_at` | timestamp |  | `current_timestamp()` | MUL |
 
 **Index:** `audit_logs_auditable_type_auditable_id_index` (auditable_type,auditable_id); `audit_logs_created_at_index` (created_at); `audit_logs_event_index` (event); `audit_logs_module_created_at_index` (module,created_at); `audit_logs_user_id_created_at_index` (user_id,created_at)
+
+### integration_settings
+
+Koneksi API keluar diatur dari web (Gudang, WhatsApp, Telegram, Duitku), menimpa .env; satu baris per field, rahasia terenkripsi APP_KEY.
+
+Model: `App\Models\IntegrationSetting`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `service` | varchar(40) |  |  | MUL |
+| `key` | varchar(60) |  |  |  |
+| `value` | text | ya |  |  |
+| `is_secret` | tinyint(1) |  | `0` |  |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `updated_by` → `users.id` (on delete set null)
+
+**Index:** UNIQUE `integration_settings_service_key_unique` (service,key); `integration_settings_updated_by_foreign` (updated_by)
+
+### api_clients
+
+Klien API per project (web teknisi, web finance): hash SHA-256 API key, permission, whitelist IP, terakhir dipakai.
+
+Model: `App\Models\ApiClient`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `code` | varchar(40) |  |  | UNI |
+| `name` | varchar(100) |  |  |  |
+| `description` | varchar(255) | ya |  |  |
+| `key_prefix` | varchar(16) |  |  |  |
+| `key_hash` | char(64) |  |  | UNI |
+| `permissions` | longtext |  |  |  |
+| `allowed_ips` | longtext | ya |  |  |
+| `is_active` | tinyint(1) |  | `1` |  |
+| `last_used_at` | timestamp | ya |  |  |
+| `last_used_ip` | varchar(45) | ya |  |  |
+| `key_rotated_at` | timestamp | ya |  |  |
+| `created_by` | bigint(20) unsigned | ya |  | MUL |
+| `updated_by` | bigint(20) unsigned | ya |  | MUL |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `created_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+
+**Index:** UNIQUE `api_clients_code_unique` (code); `api_clients_created_by_foreign` (created_by); UNIQUE `api_clients_key_hash_unique` (key_hash); `api_clients_updated_by_foreign` (updated_by)
 
 ## Landing page
 

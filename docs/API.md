@@ -16,14 +16,44 @@ Ada dua cara, untuk dua jenis klien:
 | Klien | Cara | Header |
 |---|---|---|
 | **Frontend (user login)** | Token dari `POST /auth/login` | `Authorization: Bearer <token>` |
-| **Server-to-server** (aplikasi lain) | API key dari `.env` (`BILLING_API_KEY`) | `X-API-Key: <key>` |
+| **Server-to-server** (web / aplikasi lain) | API key **per project** dari menu *Sistem → Klien API* (disarankan), atau key lama dari `.env` (`BILLING_API_KEY`) | `X-API-Key: <key>` |
 
 > API key **jangan pernah** dipakai di frontend/browser.
 
+### API key per project (klien API)
+
+Setiap web / aplikasi yang mengambil data Billing (mis. `web-teknisi`, `web-finance`) diberi API key sendiri oleh
+superadmin di menu **Sistem → Klien API** (atau `POST /system/api-clients`, lihat bagian 8b):
+
+- Key berbentuk `skb_` + 48 karakter acak, **ditampilkan sekali** saat dibuat / diganti; Billing hanya menyimpan hash SHA-256.
+- Hak akses = daftar permission yang dicentang untuk project itu (bawaan **hanya baca**: semua `*.view` kecuali `audit.view`).
+  Route di luar izinnya → `403`.
+- Opsional **whitelist IP / CIDR**: request dari IP lain → `403` `IP ... tidak diizinkan untuk API key project ini.`
+- Project dinonaktifkan / dihapus / key diganti → key lama langsung `401`.
+- Aksi tulis lewat key project tercatat di audit dengan aktor `API <Nama> (<kode>)`; daftar project menampilkan
+  *terakhir dipakai* (waktu & IP).
+
+```http
+GET /api/v1/customers HTTP/1.1
+Host: billing.skytama.id
+Accept: application/json
+X-API-Key: skb_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+Contoh pembagian izin:
+
+| Project | Izin yang disarankan |
+|---|---|
+| `web-teknisi` | `customers.view`, `services.view`, `network.view`, `network.monitoring.view` |
+| `web-finance` | `billings.view`, `payments.view`, `reports.view` (sesuaikan dengan daftar permission di [PERMISSIONS.md](permissions/PERMISSIONS.md)) |
+
+Key lama `BILLING_API_KEY` di `.env` **tetap berlaku** sebagai cadangan agar integrasi yang sudah jalan tidak putus
+(hak aksesnya `BILLING_API_PERMISSIONS`). Setelah semua integrasi pindah ke key project, kosongkan `BILLING_API_KEY`.
+
 **Hak akses (Phase 10).** Setiap endpoint dibatasi permission yang sama dengan menu web
 (lihat bagian 8). User Bearer memakai role Billing miliknya. API key **default hanya baca**
-(semua permission `*.view` kecuali audit); untuk integrasi yang menulis data, isi
-`BILLING_API_PERMISSIONS` di `.env` (dipisah koma, mis. `customers.view,customers.create`).
+(semua permission `*.view` kecuali audit). Key project memakai izin yang dicentang di *Klien API*; key `.env` lama
+memakai `BILLING_API_PERMISSIONS` (dipisah koma, mis. `customers.view,customers.create`).
 
 ### Alur login frontend
 
@@ -479,10 +509,39 @@ mutasi bank pihak ketiga belum dibuat; endpoint di bawah menyiapkan datanya).
 | `PUT /bank-accounts/{id}` | `bank-accounts.manage` | field sama. `422` bila mengubah bank/nomor rekening yang **sudah dipakai** transaksi — nonaktifkan & buat rekening baru |
 | `DELETE /bank-accounts/{id}` | `bank-accounts.manage` | hanya rekening yang belum pernah dipakai (`422` bila sudah) |
 | `GET /payments/transfers` | `payments.view` (API key: ya) | uang masuk via transfer untuk dicocokkan dengan mutasi |
+| `GET /payments/gateway` | `payments.view` (API key: ya) | uang masuk via payment gateway (Duitku): nominal, biaya admin, uang bersih, tanggal settlement |
 
 `GET /payments` (daftar pembayaran Finance) juga menerima filter `destination_account_id`
 (id rekening, atau `none` = transfer tanpa rekening tujuan) dan `meta_summary.transfer.per_destination`
 berisi rekap jumlah & nominal per rekening tujuan.
+
+#### `GET /payments/gateway`
+
+Transaksi pembayaran online (Duitku) yang **sudah lunas**, untuk website finance. Hanya membaca.
+
+| Parameter | Aturan |
+|---|---|
+| `start_date`, `end_date` | **wajib**, rentang maks. 92 hari |
+| `date_field` | `paid_at` (default, waktu lunas) atau `settlement_date` (tanggal dana dicairkan Duitku ke rekening) |
+| `fee_status` | `known` (biaya admin sudah diketahui) / `unknown` |
+| `payment_code` | kode metode Duitku, mis. `BC`, `SP` |
+| `purpose` | `billing` (bayar tagihan) / `deposit` (isi saldo) |
+
+Tiap baris: `merchant_order_id`, `reference`, `purpose`, `payment_code`, `payment_method_label`,
+`paid_at`, `settlement_date`, `amount` (nominal kotor yang dibayar pelanggan), `fee` (biaya admin
+gateway), `net_amount` (uang bersih diterima perusahaan), `fee_known`, `fee_source` (`gateway` = dari
+API cek status Duitku, `manual` = diisi admin), `invoice_number`, `deposit_number`, `customer`,
+`payment_id`, `needs_review`. Nominal berupa string 2 desimal.
+
+**Biaya admin bisa belum diketahui** (`fee`/`net_amount` = `null`, `fee_known: false`): callback
+Duitku tidak membawa biaya admin, jadi biaya diambil terjadwal dari API cek status Duitku
+(`payments:sync-gateway-fees`, menit 15 & 45 tiap jam, dicoba ulang tiap 6 jam selama 30 hari) atau
+diisi admin. Baris seperti itu **tidak ikut** `meta.fee_total` / `meta.net_total`.
+
+`meta`: `fee_bearer` (`merchant` = biaya dipotong dari dana diterima, `net_amount = amount − fee`;
+`customer` = dibayar pelanggan di atas nominal, `net_amount = amount`), `count`, `gross_total`,
+`fee_total`, `net_total`, `fee_known_count`, `fee_unknown_count`, `fee_unknown_gross`,
+`per_payment_method[]` (`payment_code`, `label`, `count`, `gross_total`, `fee_total`, `net_total`).
 
 #### `GET /payments/transfers`
 
@@ -680,6 +739,47 @@ Catatan audit tidak dapat diubah atau dihapus (tidak ada endpoint, ditolak juga 
 
 ---
 
+## 8b. Koneksi API & Klien API (khusus superadmin)
+
+Hanya user **superadmin** dengan Bearer token. API key (project maupun `.env`) selalu `403`.
+
+### Koneksi keluar (menimpa `.env`)
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/system/integrations` | Daftar koneksi `whatsapp`, `telegram`, `duitku` beserta field-nya (Gudang tidak termasuk: hanya `.env`) |
+| `PUT` | `/system/integrations/{service}` | Simpan sebagian / semua field. Field dikirim `""` = kembali ke `.env`; rahasia kosong = tidak diubah, `clear[api_key]=1` = hapus rahasia dari web |
+| `POST` | `/system/integrations/{service}/test` | Tes koneksi memakai nilai efektif, ditimpa field yang dikirim (tidak disimpan) → `{data: {ok, message}}` |
+| `DELETE` | `/system/integrations/{service}` | Hapus semua nilai web → kembali ke `.env` |
+
+Objek field: `key`, `label`, `type` (`url`/`text`/`secret`/`int`/`bool`/`select`), `options`, `min`, `max`, `env_name`,
+`source` (`web`/`env`), `web_value` (rahasia selalu `null`), `has_web_secret`, `env_display` & `effective_display`
+(rahasia disamarkan `abc••••••••xyz`). `bool` dikirim `"1"`/`"0"`.
+
+Koneksi Gudang (login) tidak bisa diatur lewat API/web; `{service}=gudang` → `404`. Alamatnya hanya di `.env` (`APP_URL_API`, `GUDANG_*`).
+
+```json
+PUT /api/v1/system/integrations/telegram
+{ "driver": "telegram", "bot_token": "123456:ABC..." }
+→ 200 { "message": "Koneksi disimpan.", "changed": ["driver", "bot_token"], "test": null, "data": { ... } }
+```
+
+### Klien API per project
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/system/api-clients` | Daftar project |
+| `POST` | `/system/api-clients` → `201` | `code` (huruf kecil/angka/`-`/`_`, unik), `name`, `description?`, `permissions?` (bawaan hanya baca), `allowed_ips?` (array IP/CIDR), `is_active?`. Respons berisi **`api_key` (sekali saja)** |
+| `GET` | `/system/api-clients/{id}` | Detail |
+| `PUT` | `/system/api-clients/{id}` | Ubah field yang dikirim |
+| `POST` | `/system/api-clients/{id}/regenerate` | Key baru (`api_key`), key lama langsung tidak berlaku |
+| `DELETE` | `/system/api-clients/{id}` | Hapus; key tidak berlaku |
+
+Objek: `id`, `code`, `name`, `description`, `key_prefix` (12 karakter awal), `permissions`, `allowed_ips`, `is_active`,
+`last_used_at`, `last_used_ip`, `key_rotated_at`, `created_at`. Hash key tidak pernah dikirim.
+
+---
+
 ## 9. Pembayaran Online (Duitku)
 
 Permission `payments.online`. Pelanggan membayar lewat **link publik** aplikasi (signed URL,
@@ -739,6 +839,15 @@ tagihan sudah lunas/terbayar sebagian sebelumnya — perlu ditangani manual.
 Filter: `status`, `needs_review`, `billing_id`, `search` (invoice, order ID, referensi, nama),
 `date_from`, `date_to`, `per_page`. Tambahan `meta.status_counts`
 (`pending`, `paid`, `failed` (termasuk kedaluwarsa), `needs_review`).
+
+Field finance per transaksi: `fee` (biaya admin gateway, `null` bila belum diketahui), `net_amount`
+(uang bersih), `fee_source` (`gateway` / `manual`), `settlement_date` (tanggal pencairan dari Duitku).
+
+### `PUT /online-payments/{id}/fee` → `200`
+
+Isi / koreksi biaya admin secara manual (bila Duitku tidak mengembalikannya). Body `{ "fee": 4000 }`.
+Hanya untuk transaksi `paid`; `fee` antara 0 dan nominal transaksi (`422` bila tidak). Permission
+`payments.online` (API key hanya-baca: `403`). Dicatat di audit `payment.gateway_fee_set`.
 
 ### `POST /online-payments/{id}/check` → `200`
 
@@ -920,6 +1029,21 @@ Permission `mitras.view` (baca) dan `mitras.manage` (daftar, ubah, buat / ubah i
 | PUT | `/mitras/{id}/invoices/{billing}` | `base_price` (> 0), `sla_downtime_hours?` (kosong = angka sebelumnya), `due_date?`, `notes?` — tagihan, rincian internet & cashback dihitung ulang selama belum ada pembayaran (422 bila sudah) |
 
 | GET | `/mitra/me` | **Untuk token Gudang akun ber-role `mitra`** (tanpa permission): data mitranya sendiri + `invoices[]` + `revenue_shares[]{number, invoice_number, amount, payout_date, status, status_label, paid_at}`. 403 bila bukan akun mitra, 404 bila belum ditautkan admin. Akun mitra mendapat 403 di endpoint lain |
+| GET | `/mitra/me/dashboard` | Akun mitra. `{mitra{code, name, status}, bandwidth, connection{state, ip_address}, unpaid{count, outstanding, overdue_count, next_due_date, invoices[{id, invoice_number, period, due_date, overdue, total_amount, outstanding, confirmation_pending}]}, cashback{pending_total, paid_this_year}, bank_accounts[], recent_confirmations[], recent_comments[{id, user{id, name}, body, deleted, created_at, invoice_number, billing_id}]}` |
+| GET | `/mitra/me/bank-accounts` | Akun mitra. `{bank_accounts[{id, bank, account_number, account_name, label}], sender_banks[{code, name}], destination_required}`: rekening tujuan SKYTAMA dan kode bank asal untuk form bayar |
+| GET | `/mitra/me/invoices/{billing}` | Akun mitra, invoice miliknya (lain → 404). Bentuk invoice + `overdue`, `payments[{id, payment_date, amount, method, method_label, reference_number, sender_bank, sender_bank_label, sender_account_number, sender_account_name, transfer_date, destination_account{id, bank, account_number, account_name}}]`, `payment_confirmations[]`, `comments[]` |
+| POST | `/mitra/me/invoices/{billing}/payment-confirmations` | Akun mitra, **multipart**. Konfirmasi pembayaran manual: `amount` (≤ sisa), `transfer_date` (≤ hari ini, ≤ 1 tahun lalu), `sender_bank` (kode bank asal, `OTHER` + `sender_bank_name`), `sender_account_name`, `sender_account_number?`, `destination_account_id` (rekening SKYTAMA aktif; wajib bila ada rekening aktif), `reference_number?`, `notes?`, `proof` (jpg/png/webp/pdf ≤ 5 MB) → 201 bentuk konfirmasi. Invoice harus `unpaid`; satu konfirmasi `pending` per invoice (422) |
+| POST | `/mitra/me/payment-confirmations/{id}/cancel` | Akun mitra: batalkan konfirmasinya sendiri selama `pending` |
+| GET | `/mitra/me/payment-confirmations/{id}/proof` | Akun mitra: file bukti transfer miliknya |
+| POST | `/mitra/me/invoices/{billing}/comments` | Akun mitra: `body` (diskusi tagihan: tanya / negosiasi) → 201 `{id, user{id, name}, body, deleted, created_at}`. Pengelola mitra (`mitras.manage`) diberi tahu lewat Notification Center |
+| GET | `/mitras/payment-confirmations` | `status?` (`pending` bawaan \| `approved` \| `rejected` \| `cancelled`), perm `mitras.view`. Bentuk konfirmasi + `mitra{service_id, name}`, `outstanding`, `submitted_by`, `decided_by` |
+| GET | `/mitras/payment-confirmations/{id}/proof` | perm `mitras.view`: file bukti transfer |
+| POST | `/mitras/payment-confirmations/{id}/approve` | `decision_note?`. Perm `mitras.view` + `payments.create`, token pengguna. Dicatat sebagai pembayaran **transfer** (tanggal bayar = tanggal transfer, bank asal, rekening asal, rekening tujuan, referensi) → invoice lunas bila menutup sisa → revenue share. Sudah diputuskan / invoice sudah lunas / batal → 422 |
+| POST | `/mitras/payment-confirmations/{id}/reject` | `decision_note` (wajib, dikirim ke mitra). Perm sama dengan approve |
+| GET | `/mitras/{id}/invoices/{billing}/comments` | perm `mitras.view`: diskusi invoice mitra |
+| POST | `/mitras/{id}/invoices/{billing}/comments` | `body`. perm `mitras.view` + hak melihat tagihan (`billings.view`); mitra diberi tahu |
+
+Bentuk konfirmasi pembayaran: `{id, billing_id, invoice_number, amount, transfer_date, sender_bank, sender_bank_name, sender_bank_label, sender_account_number, sender_account_name, destination_account{id, bank, account_number, account_name}, reference_number, notes, proof_url, status (pending \| approved \| rejected \| cancelled), status_label, decision_note, decided_at, payment_id, created_at}`.
 
 `POST`/`PUT /mitras` juga menerima `mitra_user_id` (akun Gudang ber-role `mitra`, satu akun satu mitra; akun lain → 422). Setelah tertaut, akun **terkunci** (`email` kontak tetap bebas diubah): `PUT` tanpa `mitra_user_id` = tetap, dengan akun berbeda → 422.
 
@@ -1347,8 +1471,10 @@ const { data, meta } = await res.json();
 
 ## 13. Untuk backend / deployment
 
-- `.env`: `APP_URL_API` (alamat Gudang), `BILLING_API_KEY` (untuk server-to-server; kosong = API key ditolak),
-  `BILLING_API_PERMISSIONS` (hak API key; kosong = hanya baca).
+- `.env`: `APP_URL_API` (alamat Gudang), `BILLING_API_KEY` (key lama server-to-server; kosong = hanya key project),
+  `BILLING_API_PERMISSIONS` (hak key lama; kosong = hanya baca). Kredensial WhatsApp / Telegram / Duitku juga bisa
+  diatur dari web (*Sistem → Koneksi API*), menimpa `.env`; Gudang hanya dari `.env`.
+- API key per project dibuat di *Sistem → Klien API* (bagian 1 & 8b).
 - Setelah mengubah `.env` di production: `php artisan config:cache && php artisan route:cache`.
 - CORS: atur `config/cors.php` sesuai domain frontend sebelum frontend dipakai dari domain lain.
 - Generate otomatis, notifikasi, scheduler & worker antrian jaringan: lihat `docs/OPERATIONS.md`.

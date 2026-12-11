@@ -21,9 +21,11 @@
             <span class="badge bg-label-secondary ms-1">{{ $thread->whereNull('deleted_at')->count() }}</span>
         </h2>
         {{-- Bahas data ini lewat chat privat: data ditautkan ke pesan pertama. --}}
+        @unless($me->isMitraAccount())
         <a href="{{ route('chat.index', ['ref' => $commentType.':'.$subject->getKey()]) }}" class="btn btn-sm btn-outline-primary">
             <i class="bx bx-chat me-1" aria-hidden="true"></i>Bahas via chat
         </a>
+        @endunless
     </div>
 
     <ul class="list-group list-group-flush comment-list" aria-label="Komentar">
@@ -53,7 +55,7 @@
                 </div>
             </li>
         @empty
-            <li class="list-group-item small text-muted">Belum ada komentar. Tulis catatan atau evaluasi, lalu sebut rekan dengan @nama.</li>
+            <li class="list-group-item small text-muted">{{ $me->isMitraAccount() ? 'Belum ada pertanyaan untuk invoice ini. Tim billing SKYTAMA akan menanggapi pertanyaan Anda di sini.' : 'Belum ada komentar. Tulis catatan atau evaluasi, lalu sebut rekan dengan @nama.' }}</li>
         @endforelse
     </ul>
 
@@ -66,13 +68,13 @@
             <div class="position-relative">
                 <textarea id="comment-body-{{ $commentType }}-{{ $subject->getKey() }}" name="body" rows="3" maxlength="{{ \App\Models\Comment::MAX_LENGTH }}"
                           class="form-control @error('body') is-invalid @enderror" required data-mention-input
-                          placeholder="Tulis komentar… ketik @ untuk menyebut user">{{ old('body') }}</textarea>
+                          placeholder="{{ $me->isMitraAccount() ? 'Tulis pertanyaan atau klarifikasi terkait tagihan ini…' : 'Tulis komentar… ketik @ untuk menyebut user' }}">{{ old('body') }}</textarea>
                 <div class="dropdown-menu mention-menu" role="listbox" aria-label="Pilih user" data-mention-menu></div>
             </div>
             <div data-mention-ids></div>
             @error('body')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
-                <small class="text-muted">Ketik <strong>@</strong> lalu pilih nama. Hanya user yang berhak melihat data ini yang bisa disebut.</small>
+                <small class="text-muted">{!! $me->isMitraAccount() ? 'Percakapan ini hanya dapat dilihat oleh Anda dan tim billing SKYTAMA.' : 'Ketik <strong>@</strong> lalu pilih nama. Hanya user yang berhak melihat data ini yang bisa disebut.' !!}</small>
                 <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-send me-1" aria-hidden="true"></i>Kirim</button>
             </div>
         </form>

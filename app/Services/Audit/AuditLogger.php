@@ -160,7 +160,10 @@ class AuditLogger
 
         // Request dengan X-API-Key tidak pernah membawa user.
         if (! $actor && $this->currentRequest()?->attributes->get('api_key_principal')) {
-            return [AuditLog::ACTOR_API_KEY, null];
+            // Klien API per project dicatat namanya; key .env lama tanpa nama.
+            $client = $this->currentRequest()->attributes->get('api_client');
+
+            return [AuditLog::ACTOR_API_KEY, null, $client ? 'API '.$client->label() : null];
         }
 
         $user = $actor ?? Auth::user();

@@ -146,6 +146,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/kasir/pelanggan` | cashier.customers | cashier.operate | 120,1 | Cashier@customers |
 | GET | `/online-payments` | online-payments.index | payments.online |  | OnlinePayment@index |
 | POST | `/online-payments/{onlinePayment}/check` | online-payments.check | payments.online | sensitive | OnlinePayment@check |
+| PUT | `/online-payments/{onlinePayment}/fee` | online-payments.fee | payments.online |  | OnlinePayment@updateFee |
 | POST | `/payments/verify-bulk` | payments.verify-bulk | payments.reconcile | action | PaymentAdmin@bulkVerify |
 | PUT | `/payments/{payment}` | payments.update | payments.manage | action | PaymentAdmin@update |
 | GET | `/payments/{payment}/edit` | payments.edit | payments.manage |  | PaymentAdmin@edit |
@@ -354,7 +355,15 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | Method | URL | Nama route | Permission | Throttle | Controller@method |
 |---|---|---|---|---|---|
 | GET | `/akun-mitra` | mitra-portal.index | _login_ |  | MitraPortal@index |
+| GET | `/akun-mitra/cashback` | mitra-portal.shares | _login_ |  | MitraPortal@shares |
+| GET | `/akun-mitra/diskusi` | mitra-portal.discussions | _login_ |  | MitraPortal@discussions |
 | GET | `/akun-mitra/invoices/{billing}` | mitra-portal.invoice | _login_ |  | MitraPortal@invoice |
+| POST | `/akun-mitra/konfirmasi-bayar/{confirmation}/batal` | mitra-portal.confirmations.cancel | _login_ | action | MitraPortal@cancelConfirmation |
+| GET | `/akun-mitra/konfirmasi-bayar/{confirmation}/bukti` | mitra-portal.confirmations.proof | _login_ |  | MitraPortal@proof |
+| GET | `/akun-mitra/panduan` | mitra-portal.guide | _login_ |  | MitraPortal@guide |
+| GET | `/akun-mitra/tagihan` | mitra-portal.billings.index | _login_ |  | MitraPortal@billings |
+| GET | `/akun-mitra/tagihan/{billing}` | mitra-portal.billings.show | _login_ |  | MitraPortal@billing |
+| POST | `/akun-mitra/tagihan/{billing}/konfirmasi-bayar` | mitra-portal.confirmations.store | _login_ | action | MitraPortal@storeConfirmation |
 | GET | `/bank-accounts` | bank-accounts.index | bank-accounts.manage |  | CompanyBankAccount@index |
 | POST | `/bank-accounts` | bank-accounts.store | bank-accounts.manage |  | CompanyBankAccount@store |
 | GET | `/bank-accounts/create` | bank-accounts.create | bank-accounts.manage |  | CompanyBankAccount@create |
@@ -368,18 +377,21 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/customers/alias` | customers.alias.store | customers.update | sensitive | CustomerAlias@store |
 | POST | `/customers/alias/preview` | customers.alias.preview | customers.update | action | CustomerAlias@preview |
 | GET | `/customers/alias/template` | customers.alias.template | customers.update |  | CustomerAlias@template |
-| DELETE | `/komentar/hapus/{comment}` | comments.destroy | _login + role Billing_ | action | Comment@destroy |
-| GET | `/komentar/{type}/{id}` | comments.show | _login + role Billing_ |  | Comment@show |
-| POST | `/komentar/{type}/{id}` | comments.store | _login + role Billing_ | action | Comment@store |
-| GET | `/komentar/{type}/{id}/pengguna` | comments.mentionable | _login + role Billing_ | 120,1 | Comment@mentionable |
+| DELETE | `/komentar/hapus/{comment}` | comments.destroy | _login_ | action | Comment@destroy |
+| GET | `/komentar/{type}/{id}` | comments.show | _login_ |  | Comment@show |
+| POST | `/komentar/{type}/{id}` | comments.store | _login_ | action | Comment@store |
+| GET | `/komentar/{type}/{id}/pengguna` | comments.mentionable | _login_ | 120,1 | Comment@mentionable |
 | GET | `/kwitansi/cetak-ulang` | receipts.reprint-requests.index | receipts.reprint |  | ReceiptReprint@index |
 | POST | `/kwitansi/cetak-ulang/minta` | receipts.reprint-requests.store | _login + role Billing_ | action | ReceiptReprint@store |
 | POST | `/kwitansi/cetak-ulang/{reprintRequest}/setujui` | receipts.reprint-requests.approve | receipts.reprint |  | ReceiptReprint@approve |
 | POST | `/kwitansi/cetak-ulang/{reprintRequest}/tolak` | receipts.reprint-requests.reject | receipts.reprint |  | ReceiptReprint@reject |
-| GET | `/live/summary` | live.summary | _login + role Billing_ |  | Live@summary |
+| GET | `/live/summary` | live.summary | _login_ |  | Live@summary |
 | GET | `/mitras` | mitras.index | mitras.view |  | Mitra@index |
 | POST | `/mitras` | mitras.store | mitras.manage | action | Mitra@store |
 | GET | `/mitras/create` | mitras.create | mitras.manage |  | Mitra@create |
+| GET | `/mitras/konfirmasi-bayar/{confirmation}/bukti` | mitras.confirmations.proof | mitras.view |  | MitraPaymentConfirmation@proof |
+| POST | `/mitras/konfirmasi-bayar/{confirmation}/terima` | mitras.confirmations.approve | mitras.view + payments.create | action | MitraPaymentConfirmation@approve |
+| POST | `/mitras/konfirmasi-bayar/{confirmation}/tolak` | mitras.confirmations.reject | mitras.view + payments.create | action | MitraPaymentConfirmation@reject |
 | POST | `/mitras/take-down/{takedown}/setujui` | mitras.takedowns.approve | mitras.invoices.takedown | action | Mitra@approveTakedown |
 | POST | `/mitras/take-down/{takedown}/tolak` | mitras.takedowns.reject | mitras.invoices.takedown | action | Mitra@rejectTakedown |
 | PUT | `/mitras/{service}` | mitras.update | mitras.manage | action | Mitra@update |
@@ -413,14 +425,14 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/pesan/{conversation}/baru` | chat.poll | _login + role Billing_ | 240,1 | Chat@poll |
 | GET | `/pesan/{conversation}/gambar/{message}` | chat.image | _login + role Billing_ |  | Chat@image |
 | GET | `/pesan/{conversation}/suara/{message}` | chat.voice | _login + role Billing_ |  | Chat@voice |
-| GET | `/pusat-notifikasi` | inbox.index | _login + role Billing_ |  | NotificationCenter@index |
-| POST | `/pusat-notifikasi/baca-semua` | inbox.read-all | _login + role Billing_ | action | NotificationCenter@readAll |
-| GET | `/pusat-notifikasi/lonceng` | inbox.dropdown | _login + role Billing_ | 120,1 | NotificationCenter@dropdown |
-| POST | `/pusat-notifikasi/{notification}/arsip` | inbox.archive | _login + role Billing_ | action | NotificationCenter@archive |
-| POST | `/pusat-notifikasi/{notification}/baca` | inbox.read | _login + role Billing_ | action | NotificationCenter@read |
-| POST | `/pusat-notifikasi/{notification}/belum-dibaca` | inbox.unread | _login + role Billing_ | action | NotificationCenter@unread |
-| GET | `/pusat-notifikasi/{notification}/buka` | inbox.open | _login + role Billing_ |  | NotificationCenter@open |
-| POST | `/pusat-notifikasi/{notification}/pulihkan` | inbox.restore | _login + role Billing_ | action | NotificationCenter@restore |
+| GET | `/pusat-notifikasi` | inbox.index | _login_ |  | NotificationCenter@index |
+| POST | `/pusat-notifikasi/baca-semua` | inbox.read-all | _login_ | action | NotificationCenter@readAll |
+| GET | `/pusat-notifikasi/lonceng` | inbox.dropdown | _login_ | 120,1 | NotificationCenter@dropdown |
+| POST | `/pusat-notifikasi/{notification}/arsip` | inbox.archive | _login_ | action | NotificationCenter@archive |
+| POST | `/pusat-notifikasi/{notification}/baca` | inbox.read | _login_ | action | NotificationCenter@read |
+| POST | `/pusat-notifikasi/{notification}/belum-dibaca` | inbox.unread | _login_ | action | NotificationCenter@unread |
+| GET | `/pusat-notifikasi/{notification}/buka` | inbox.open | _login_ |  | NotificationCenter@open |
+| POST | `/pusat-notifikasi/{notification}/pulihkan` | inbox.restore | _login_ | action | NotificationCenter@restore |
 | GET | `/revenue-shares` | revenue-shares.index | revenue-shares.view |  | RevenueShare@index |
 | GET | `/revenue-shares/{revenueShare}` | revenue-shares.show | revenue-shares.view |  | RevenueShare@show |
 | PUT | `/revenue-shares/{revenueShare}` | revenue-shares.update | revenue-shares.manage | action | RevenueShare@update |
@@ -428,6 +440,18 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/revenue-shares/{revenueShare}/document` | revenue-shares.document | revenue-shares.view |  | RevenueShare@document |
 | POST | `/revenue-shares/{revenueShare}/pay` | revenue-shares.pay | revenue-shares.manage | action | RevenueShare@pay |
 | GET | `/sistem/kesehatan-server` | system.server-health | _login + role Billing_ |  | ServerHealth |
+| GET | `/sistem/klien-api` | system.api-clients.index | _login + role Billing_ |  | ApiClient@index |
+| POST | `/sistem/klien-api` | system.api-clients.store | _login + role Billing_ |  | ApiClient@store |
+| GET | `/sistem/klien-api/create` | system.api-clients.create | _login + role Billing_ |  | ApiClient@create |
+| PUT/PATCH | `/sistem/klien-api/{apiClient}` | system.api-clients.update | _login + role Billing_ |  | ApiClient@update |
+| DELETE | `/sistem/klien-api/{apiClient}` | system.api-clients.destroy | _login + role Billing_ |  | ApiClient@destroy |
+| GET | `/sistem/klien-api/{apiClient}/edit` | system.api-clients.edit | _login + role Billing_ |  | ApiClient@edit |
+| POST | `/sistem/klien-api/{apiClient}/ganti-key` | system.api-clients.regenerate | _login + role Billing_ | sensitive | ApiClient@regenerate |
+| POST | `/sistem/klien-api/{apiClient}/status` | system.api-clients.toggle | _login + role Billing_ |  | ApiClient@toggle |
+| GET | `/sistem/koneksi-api` | system.integrations.index | _login + role Billing_ |  | Integration@index |
+| PUT | `/sistem/koneksi-api/{service}` | system.integrations.update | _login + role Billing_ | sensitive | Integration@update |
+| DELETE | `/sistem/koneksi-api/{service}` | system.integrations.reset | _login + role Billing_ | sensitive | Integration@reset |
+| POST/PUT | `/sistem/koneksi-api/{service}/tes` | system.integrations.test | _login + role Billing_ | sensitive | Integration@test |
 
 ## Web — Portal pelanggan
 
@@ -570,7 +594,9 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/api/v1/cashier/report` | api.v1.cashier.report | cashier.operate / cashier.report | api | Cashier@report |
 | GET | `/api/v1/online-payments` | api.v1.online-payments.index | payments.online | api | OnlinePayment@index |
 | POST | `/api/v1/online-payments/{onlinePayment}/check` | api.v1.online-payments.check | payments.online | api, sensitive | OnlinePayment@check |
+| PUT | `/api/v1/online-payments/{onlinePayment}/fee` | api.v1.online-payments.fee | payments.online | api | OnlinePayment@updateFee |
 | GET | `/api/v1/payments` | api.v1.payments.all | payments.view / reports.view | api | Payment@all |
+| GET | `/api/v1/payments/gateway` | api.v1.payments.gateway | payments.view | api | OnlinePayment@gateway |
 | PUT | `/api/v1/payments/{payment}` | api.v1.payments.update | payments.manage | api, action | Payment@update |
 | POST | `/api/v1/payments/{payment}/verify` | api.v1.payments.verify | payments.verify | api, action | Payment@verify |
 
@@ -738,8 +764,19 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/api/v1/customer-ratings/raffle-candidates` | api.v1.customer-ratings.raffle-candidates | customer-ratings.view | api | CustomerRating@raffleCandidates |
 | GET | `/api/v1/customers/{customer}/rating` | api.v1.customers.rating | customer-ratings.view | api | CustomerRating@show |
 | GET | `/api/v1/mitra/me` | api.v1.mitra.me | _token admin / API key_ | api | Mitra@me |
+| GET | `/api/v1/mitra/me/bank-accounts` | api.v1.mitra.banks | _token admin / API key_ | api | MitraPortal@banks |
+| GET | `/api/v1/mitra/me/dashboard` | api.v1.mitra.dashboard | _token admin / API key_ | api | MitraPortal@dashboard |
+| GET | `/api/v1/mitra/me/invoices/{billing}` | api.v1.mitra.invoices.show | _token admin / API key_ | api | MitraPortal@invoice |
+| POST | `/api/v1/mitra/me/invoices/{billing}/comments` | api.v1.mitra.comments.store | _token admin / API key_ | api, action | MitraPortal@storeMyComment |
+| POST | `/api/v1/mitra/me/invoices/{billing}/payment-confirmations` | api.v1.mitra.confirmations.store | _token admin / API key_ | api, action | MitraPortal@storeConfirmation |
+| POST | `/api/v1/mitra/me/payment-confirmations/{confirmation}/cancel` | api.v1.mitra.confirmations.cancel | _token admin / API key_ | api, action | MitraPortal@cancelConfirmation |
+| GET | `/api/v1/mitra/me/payment-confirmations/{confirmation}/proof` | api.v1.mitra.confirmations.proof | _token admin / API key_ | api | MitraPortal@myProof |
 | GET | `/api/v1/mitras` | api.v1.mitras.index | mitras.view | api | Mitra@index |
 | POST | `/api/v1/mitras` | api.v1.mitras.store | mitras.manage | api, action | Mitra@store |
+| GET | `/api/v1/mitras/payment-confirmations` | api.v1.mitras.confirmations.index | mitras.view | api | MitraPortal@index |
+| POST | `/api/v1/mitras/payment-confirmations/{confirmation}/approve` | api.v1.mitras.confirmations.approve | mitras.view + payments.create | api, action | MitraPortal@approve |
+| GET | `/api/v1/mitras/payment-confirmations/{confirmation}/proof` | api.v1.mitras.confirmations.proof | mitras.view | api | MitraPortal@proof |
+| POST | `/api/v1/mitras/payment-confirmations/{confirmation}/reject` | api.v1.mitras.confirmations.reject | mitras.view + payments.create | api, action | MitraPortal@reject |
 | GET | `/api/v1/mitras/take-downs` | api.v1.mitras.takedowns.index | mitras.view | api | Mitra@takedowns |
 | POST | `/api/v1/mitras/take-downs/{takedown}/approve` | api.v1.mitras.takedowns.approve | mitras.invoices.takedown | api, action | Mitra@approveTakedown |
 | POST | `/api/v1/mitras/take-downs/{takedown}/reject` | api.v1.mitras.takedowns.reject | mitras.invoices.takedown | api, action | Mitra@rejectTakedown |
@@ -752,6 +789,8 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/api/v1/mitras/{service}/invoices` | api.v1.mitras.invoices.store | mitras.manage | api, action | Mitra@invoice |
 | POST | `/api/v1/mitras/{service}/invoices/preview` | api.v1.mitras.invoices.preview | mitras.manage | api, action | Mitra@preview |
 | PUT | `/api/v1/mitras/{service}/invoices/{billing}` | api.v1.mitras.invoices.update | mitras.manage | api, action | Mitra@reviseInvoice |
+| GET | `/api/v1/mitras/{service}/invoices/{billing}/comments` | api.v1.mitras.comments.index | mitras.view | api | MitraPortal@comments |
+| POST | `/api/v1/mitras/{service}/invoices/{billing}/comments` | api.v1.mitras.comments.store | mitras.view | api, action | MitraPortal@storeComment |
 | POST | `/api/v1/mitras/{service}/invoices/{billing}/take-down` | api.v1.mitras.invoices.takedown | mitras.manage | api, action | Mitra@requestTakedown |
 | GET | `/api/v1/network/monitoring/clients` | api.v1.network.monitoring.clients | network.monitoring.view / network.view | api | NetworkMonitoring@clients |
 | GET | `/api/v1/network/monitoring/events` | api.v1.network.monitoring.events | network.monitoring.view / network.view | api | NetworkMonitoring@events |
@@ -771,6 +810,16 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/api/v1/revenue-shares/{revenueShare}/cancel` | api.v1.revenue-shares.cancel | revenue-shares.manage | api, action | RevenueShare@cancel |
 | POST | `/api/v1/revenue-shares/{revenueShare}/pay` | api.v1.revenue-shares.pay | revenue-shares.manage | api, action | RevenueShare@pay |
 | PUT | `/api/v1/services/{service}/ip-monitoring` | api.v1.services.ip-monitoring.update | network.mapping | api, action | NetworkMonitoring@configureIp |
+| GET | `/api/v1/system/api-clients` | api.v1.system.api-clients.index | _token admin / API key_ | api | SystemIntegration@clients |
+| POST | `/api/v1/system/api-clients` | api.v1.system.api-clients.store | _token admin / API key_ | api | SystemIntegration@storeClient |
+| GET | `/api/v1/system/api-clients/{apiClient}` | api.v1.system.api-clients.show | _token admin / API key_ | api | SystemIntegration@showClient |
+| PUT | `/api/v1/system/api-clients/{apiClient}` | api.v1.system.api-clients.update | _token admin / API key_ | api | SystemIntegration@updateClient |
+| DELETE | `/api/v1/system/api-clients/{apiClient}` | api.v1.system.api-clients.destroy | _token admin / API key_ | api | SystemIntegration@destroyClient |
+| POST | `/api/v1/system/api-clients/{apiClient}/regenerate` | api.v1.system.api-clients.regenerate | _token admin / API key_ | api, sensitive | SystemIntegration@regenerateClient |
+| GET | `/api/v1/system/integrations` | api.v1.system.integrations.index | _token admin / API key_ | api | SystemIntegration@integrations |
+| PUT | `/api/v1/system/integrations/{service}` | api.v1.system.integrations.update | _token admin / API key_ | api | SystemIntegration@updateIntegration |
+| DELETE | `/api/v1/system/integrations/{service}` | api.v1.system.integrations.reset | _token admin / API key_ | api | SystemIntegration@resetIntegration |
+| POST | `/api/v1/system/integrations/{service}/test` | api.v1.system.integrations.test | _token admin / API key_ | api, sensitive | SystemIntegration@testIntegration |
 
 ## API — Portal pelanggan
 

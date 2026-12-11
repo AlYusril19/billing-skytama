@@ -12,9 +12,17 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsureHasBillingAccess
 {
-    public function handle(Request $request, Closure $next): Response
+    /**
+     * @param  string|null  $mode  "mitra" = rute bersama yang juga boleh dibuka akun mitra
+     *                             (diskusi, notifikasi, badge live); kepemilikan dicek di controller/service.
+     */
+    public function handle(Request $request, Closure $next, ?string $mode = null): Response
     {
         $user = $request->user();
+
+        if ($mode === 'mitra' && $user && $user->isMitraAccount()) {
+            return $next($request);
+        }
 
         // Akun mitra (role Gudang "mitra") hanya membuka halaman mitranya sendiri.
         if ($user && $user->isMitraAccount()) {

@@ -170,7 +170,7 @@ Permission admin & operator dapat diubah; role lain dibuat di **Role & Permissio
 | `GUDANG_TIMEOUT` / `GUDANG_CONNECT_TIMEOUT` | 10 / 5 detik | Gudang mati → pesan jelas, bukan menggantung |
 | `GUDANG_SESSION_CHECK_INTERVAL` | 300 detik | Session web dicek ulang ke Gudang; user nonaktif/token dicabut → logout |
 | `GUDANG_REVOKED_TOKEN_TTL_DAYS` | 30 | Lama token yang di-logout tetap ditolak |
-| `BILLING_API_PERMISSIONS` | kosong (hanya baca) | Hak akses header `X-API-Key` |
+| `BILLING_API_PERMISSIONS` | kosong (hanya baca) | Hak akses key lama `BILLING_API_KEY` (header `X-API-Key`); key per project diatur di *Sistem → Klien API* |
 | `SESSION_ENCRYPT` | **disarankan `true`** | Isi session (termasuk token Gudang) terenkripsi di tabel `sessions` |
 | `SESSION_SECURE_COOKIE` | **`true` di production (HTTPS)** | Cookie session hanya lewat HTTPS |
 
@@ -323,7 +323,11 @@ disimpan di database dan tidak tampil di aplikasi.
 - Nominal callback harus sama dengan nominal invoice.
 - Cadangan bila callback tidak sampai: `payments:sync-online` (scheduler, tiap 30 menit, maks. 20
   transaksi; API cek status Duitku dibatasi frekuensinya, jangan dijalankan lebih sering).
-- Biaya transaksi Duitku ditanggung merchant (pelanggan membayar persis sisa tagihan).
+- Biaya transaksi Duitku ditanggung merchant (pelanggan membayar persis sisa tagihan). Bila akun
+  Duitku disetel biaya dibayar pelanggan, isi `DUITKU_FEE_BEARER=customer` agar uang bersih benar.
+- Biaya admin per transaksi: callback tidak membawanya, jadi `payments:sync-gateway-fees` (menit 15 & 45
+  tiap jam, maks. 20 transaksi) mengambilnya dari API cek status Duitku. Bila tetap kosong, admin
+  mengisinya di halaman Pembayaran Online (tombol *Biaya admin*).
 
 Uji di sandbox: pakai nomor VA/kartu uji dari dokumentasi Duitku (menu Testing).
 
@@ -486,6 +490,7 @@ Alamat portal: `{APP_URL}/portal` (login pelanggan, terpisah dari login admin/Gu
 
 ```text
 payments:reconcile-online   setiap hari 03:15 WIB
+payments:sync-gateway-fees  menit 15 & 45 tiap jam (biaya admin Duitku transaksi lunas)
 ```
 
 Rating pelanggan semu (prioritas gangguan & kandidat undian, lihat [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md)):
@@ -519,3 +524,25 @@ Langkah pemasangan (domain, `.env`, migrate, GD) ada di [LANDING.md](LANDING.md)
 |---|---|
 | `LANDING_DOMAIN` | Domain situs publik, mis. `skytama.com`. Kosong = situs di `/site` (dev). |
 | `LANDING_PORTAL_URL` | Opsional. URL tombol "Login Pelanggan". Default `APP_URL/portal/login`. |
+
+## Koneksi API dari web & klien API per project
+
+### Setelah deploy
+
+```bash
+php artisan migrate --force          # tabel integration_settings & api_clients
+php artisan config:cache             # aman: nilai dari web tetap dibaca saat runtime
+```
+
+Tidak ada yang perlu diubah di `.env`: WhatsApp, Telegram & Duitku tetap memakai `.env` sampai superadmin mengisi nilai di
+**Sistem → Koneksi API**, dan `BILLING_API_KEY` lama tetap berlaku. **Gudang (login) tetap hanya dari `.env`**
+(`APP_URL_API`, `GUDANG_*`) — diisi programmer saat instalasi.
+
+Darurat (nilai web salah): `php artisan integrations:reset all --force` mengembalikan semua koneksi web ke `.env`.
+
+### Memindahkan integrasi ke key per project
+
+1. Superadmin membuat project di **Sistem → Klien API** (mis. `web-teknisi`), mencentang izin seperlunya, opsional whitelist IP server project.
+2. Salin API key yang tampil (sekali) ke `.env` web project tersebut sebagai `X-API-Key`.
+3. Pastikan kolom *Terakhir dipakai* terisi. Setelah semua project pindah, kosongkan `BILLING_API_KEY` di `.env` Billing lalu `php artisan config:cache`.
+4. Key bocor → **Ganti API key** (key lama langsung ditolak) atau **Nonaktifkan** project.

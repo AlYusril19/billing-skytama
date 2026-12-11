@@ -44,6 +44,8 @@ class AuditLog extends Model
         'portal' => 'Portal Pelanggan',
         'landing' => 'Landing Page',
         'collection' => 'Penagihan Kolektif',
+        'integrations' => 'Koneksi API',
+        'api_clients' => 'Klien API',
     ];
 
     /** Label event yang umum; event lain ditampilkan apa adanya. */
@@ -54,6 +56,14 @@ class AuditLog extends Model
         'auth.forced_logout' => 'Sesi diakhiri sistem',
         'auth.idle_logout' => 'Logout otomatis (tidak aktif)',
         'auth.password_changed' => 'Ganti password',
+        'integration.updated' => 'Koneksi API diubah',
+        'integration.reset' => 'Koneksi API dikembalikan ke .env',
+        'api_client.created' => 'Klien API dibuat',
+        'api_client.updated' => 'Klien API diubah',
+        'api_client.key_rotated' => 'API key project diganti',
+        'api_client.enabled' => 'Klien API diaktifkan',
+        'api_client.disabled' => 'Klien API dinonaktifkan',
+        'api_client.deleted' => 'Klien API dihapus',
         'created' => 'Dibuat',
         'customer.imported' => 'Import customer',
         'opening_balance.posted' => 'Saldo awal diimpor',
@@ -173,7 +183,7 @@ class AuditLog extends Model
     public function actorLabel(): string
     {
         return match ($this->actor_type) {
-            self::ACTOR_API_KEY => 'API Key',
+            self::ACTOR_API_KEY => $this->user_name ?? 'API Key',
             self::ACTOR_SYSTEM => 'Sistem',
             self::ACTOR_GUEST => $this->meta['email'] ?? 'Tamu',
             self::ACTOR_CUSTOMER => $this->user_name ?? 'Pelanggan',

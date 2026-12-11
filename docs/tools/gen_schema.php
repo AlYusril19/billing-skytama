@@ -84,6 +84,7 @@ $modules = [
         'revenue_shares' => 'Revenue share / cashback pelanggan mitra per tagihan lunas (terpisah dari invoice), dicairkan admin.',
         'mitra_bandwidth_changes' => 'Riwayat bandwidth & harga internet per Mbps mitra reseller per tanggal berlaku (dasar hitung cashback prorata upgrade).',
         'mitra_invoice_takedowns' => 'Permintaan take down (pembatalan) invoice mitra satu bulan yang belum dibayar; disetujui / ditolak pemegang mitras.invoices.takedown (superadmin / owner).',
+        'mitra_payment_confirmations' => 'Konfirmasi pembayaran manual dari portal mitra: bukti transfer, bank asal, rekening tujuan, nominal, tanggal; diputuskan pemegang payments.create (diterima → payment_id).',
     ],
     'Notifikasi, konfigurasi & audit' => [
         'notification_logs' => 'Antrian & riwayat WhatsApp / Telegram (pending/sending/sent/failed).',
@@ -94,6 +95,8 @@ $modules = [
         'chat_messages' => 'Isi pesan chat privat, TERENKRIPSI (cast encrypted, APP_KEY), dan/atau satu gambar ≤ 250 KB atau pesan suara terenkripsi di disk privat; reply_to_id (balasan), ref_type/ref_id (data yang dibahas) + read_at. Tidak dicatat di audit log.',
         'configurations' => 'Konfigurasi aplikasi key-value (perusahaan, billing, notifikasi, target, prorata).',
         'audit_logs' => 'Audit trail (hanya tambah; trigger DB menolak update/delete).',
+        'integration_settings' => 'Koneksi API keluar diatur dari web (Gudang, WhatsApp, Telegram, Duitku), menimpa .env; satu baris per field, rahasia terenkripsi APP_KEY.',
+        'api_clients' => 'Klien API per project (web teknisi, web finance): hash SHA-256 API key, permission, whitelist IP, terakhir dipakai.',
     ],
     'Landing page' => [
         'landing_settings' => 'Pengaturan landing (WA admin/sales, hero, profil, SEO).',
@@ -247,7 +250,7 @@ file_put_contents($root.'/docs/database/SCHEMA.md', implode("\n", $out));
 
 // ── ERD (Mermaid) per kelompok, dari foreign key aktual ──
 $erdGroups = [
-    'Inti: pelanggan, layanan, tagihan, pembayaran' => ['customers', 'customer_services', 'service_packages', 'service_catalogs', 'service_package_changes', 'billing_periods', 'billings', 'payments', 'online_payments', 'customer_deposits', 'deposit_allocations', 'deposit_refunds', 'service_refunds', 'customer_compensations', 'compensation_applications', 'collection_targets', 'opening_balance_batches', 'cashier_receipts', 'receipt_prints', 'receipt_reprint_requests', 'revenue_shares', 'mitra_bandwidth_changes', 'mitra_invoice_takedowns'],
+    'Inti: pelanggan, layanan, tagihan, pembayaran' => ['customers', 'customer_services', 'service_packages', 'service_catalogs', 'service_package_changes', 'billing_periods', 'billings', 'payments', 'online_payments', 'customer_deposits', 'deposit_allocations', 'deposit_refunds', 'service_refunds', 'customer_compensations', 'compensation_applications', 'collection_targets', 'opening_balance_batches', 'cashier_receipts', 'receipt_prints', 'receipt_reprint_requests', 'revenue_shares', 'mitra_bandwidth_changes', 'mitra_invoice_takedowns', 'mitra_payment_confirmations'],
     'Penagihan kolektif' => ['users', 'collection_collectors', 'collection_teams', 'collection_village_pics', 'collection_assignments', 'collection_assignment_billings', 'collection_visits', 'collection_receipts', 'collection_collector_targets', 'collection_sync_items', 'collection_sync_states', 'collection_duty_sessions', 'collection_locations', 'billings', 'customers', 'payments', 'billing_periods'],
     'Jaringan MikroTik' => ['customer_services', 'service_connections', 'network_routers', 'network_actions', 'network_action_logs', 'network_sync_logs', 'network_monitor_events'],
     'Portal pelanggan' => ['customers', 'customer_accounts', 'customer_account_tokens', 'customer_change_requests', 'online_payments'],

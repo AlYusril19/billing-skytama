@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\OnlinePayment;
 use App\Services\PaymentGateway\DuitkuException;
+use App\Services\PaymentGateway\GatewayFeeService;
 use App\Services\PaymentGateway\OnlinePaymentQueryService;
 use App\Services\PaymentGateway\OnlinePaymentService;
+use DomainException;
 use Illuminate\Http\Request;
 
 /**
@@ -27,6 +29,7 @@ class OnlinePaymentController extends Controller
             'counts' => $this->query->counts(),
             'enabled' => $this->online->enabled(),
             'sandbox' => (bool) config('services.duitku.sandbox'),
+            'feeBearer' => GatewayFeeService::feeBearer(),
         ]);
     }
 
@@ -47,5 +50,19 @@ class OnlinePaymentController extends Controller
             $result->status === OnlinePayment::STATUS_PAID ? 'success' : 'info',
             'Status Duitku: '.$result->statusLabel().'.'
         );
+    }
+
+    /** Isi / koreksi biaya admin gateway secara manual (bila Duitku tidak mengembalikannya). */
+    public function updateFee(Request $request, OnlinePayment $onlinePayment, GatewayFeeService $fees)
+    {
+        $data = $request->validate(['fee' => ['required', 'numeric', 'min:0']], [], ['fee' => 'biaya admin']);
+
+        try {
+            $online = $fees->setManual($onlinePayment, (float) $data['fee'], $request->user());
+        } catch (DomainException $e) {
+            return back()->withErrors(['fee' => $e->getMessage()])->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Biaya admin '.$online->merchant_order_id.' disimpan. Uang bersih Rp '.number_format((float) $online->net_amount, 0, ',', '.').'.');
     }
 }

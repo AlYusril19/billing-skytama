@@ -16,6 +16,7 @@ Panduan memakai aplikasi, ditulis dengan bahasa sehari-hari untuk setiap peran. 
 | [10-kendala.md](10-kendala.md) | Semua pengguna | (semua) |
 | [11-loket-kasir.md](11-loket-kasir.md) | Kasir loket: pembayaran tunai, kwitansi 58mm, laporan kas | `cashier.operate`, `cashier.report` |
 | [12-notifikasi.md](12-notifikasi.md) | Semua pengguna: lonceng, Pusat Notifikasi, approval yang menunggu, komentar @mention, chat privat | (semua) |
+| [13-portal-mitra.md](13-portal-mitra.md) | Mitra reseller: dashboard, bayar & kirim bukti transfer, diskusi tagihan, cashback (juga tampil di menu Panduan portal mitra) | akun Gudang role *mitra* |
 
 Aturan tampil diatur di `App\Support\UserGuides`. Menambah panduan baru:
 

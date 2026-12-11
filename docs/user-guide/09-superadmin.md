@@ -71,6 +71,30 @@ Menu **Sistem → Kesehatan Server** (hanya superadmin) memeriksa server tempat 
 
 Merah = fungsi utama tidak jalan, kuning = fitur tertentu tidak jalan atau kurang optimal. Setelah memasang paket atau mengubah php.ini, restart Apache/php-fpm lalu klik **Periksa ulang**.
 
+## 5a. Koneksi API (WhatsApp, Telegram, Duitku)
+
+Menu **Sistem → Koneksi API** mengatur alamat, token/API key, batas waktu, dan status aktif koneksi Billing ke sistem lain
+tanpa mengubah `.env` di server:
+
+- Isi field lalu **Simpan**. Field yang dibiarkan kosong memakai nilai `.env` (ditulis di bawah tiap kolom: *Berlaku … · sumber web / .env*).
+- **Token & API key** tidak pernah ditampilkan lagi setelah disimpan. Untuk mengganti, ketik yang baru; untuk kembali ke `.env`, centang *Hapus dari web*.
+- **Tes koneksi** mencoba isian di form tanpa menyimpannya, dan menampilkan hasilnya (berhasil / alasan gagal).
+- **Gudang** (login) tidak ada di menu ini: alamatnya diatur programmer di server (`.env`).
+- **Kembalikan semua ke .env** menghapus semua nilai web koneksi itu.
+
+Semua perubahan tercatat di Riwayat Aktivitas (modul *Koneksi API*), tanpa isi token.
+
+## 5b. Klien API (web lain yang mengambil data Billing)
+
+Menu **Sistem → Klien API**: setiap web/aplikasi yang membaca data Billing (web teknisi, web finance, …) diberi **API key sendiri**.
+
+1. **Tambah project**: isi kode (mis. `web-teknisi`), nama, centang hak akses seperlunya (bawaan: hanya baca), opsional whitelist IP server project.
+2. Setelah disimpan, **API key tampil sekali** — salin dan berikan ke pengelola web project itu. Billing tidak bisa menampilkannya lagi.
+3. Kolom **Terakhir dipakai** menunjukkan project itu benar-benar memakai key-nya. Aksi yang dilakukan project tercatat di Riwayat Aktivitas atas nama project.
+4. Key bocor atau project berhenti: **Ganti API key** (key lama langsung ditolak), **Nonaktifkan**, atau **Hapus**.
+
+Key lama dari `.env` (`BILLING_API_KEY`) tetap berlaku sampai admin server mengosongkannya.
+
 ## 6. Kebiasaan aman
 
 - Jangan bagikan akun. Setiap orang memakai akunnya sendiri, supaya riwayat aktivitas bermakna.

@@ -28,6 +28,9 @@ use App\Http\Controllers\Api\V1\PortalController;
 use App\Http\Controllers\Api\V1\PublicCatalogController;
 use App\Http\Controllers\Api\V1\RevenueShareController;
 use App\Http\Controllers\Api\V1\MitraController;
+use App\Http\Controllers\Api\V1\MitraPortalController;
+use App\Http\Controllers\Api\V1\SystemIntegrationController;
+use App\Support\Integrations;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -36,7 +39,8 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Autentikasi (lihat docs/API.md):
 | - Frontend  : Authorization: Bearer <token dari /api/v1/auth/login>
-| - Server    : X-API-Key: <BILLING_API_KEY>
+| - Server    : X-API-Key: <key klien API project> (menu Sistem → Klien API),
+|               atau key lama BILLING_API_KEY dari .env (cadangan)
 |
 | Hak akses (Phase 10): 'perm:...' sama dengan web. API key default hanya
 | boleh membaca (BILLING_API_PERMISSIONS untuk menambah).
@@ -100,8 +104,35 @@ Route::prefix('v1')
             Route::put('auth/password', [AuthController::class, 'changePassword'])
                 ->name('auth.password');
 
+            // Koneksi API keluar (menimpa .env) & klien API per project — khusus superadmin (Bearer).
+            Route::prefix('system')->name('system.')->controller(SystemIntegrationController::class)->group(function () {
+                Route::get('integrations', 'integrations')->name('integrations.index');
+                Route::put('integrations/{service}', 'updateIntegration')->whereIn('service', Integrations::services())->name('integrations.update');
+                Route::post('integrations/{service}/test', 'testIntegration')->middleware('throttle:sensitive')->whereIn('service', Integrations::services())->name('integrations.test');
+                Route::delete('integrations/{service}', 'resetIntegration')->whereIn('service', Integrations::services())->name('integrations.reset');
+
+                Route::get('api-clients', 'clients')->name('api-clients.index');
+                Route::post('api-clients', 'storeClient')->name('api-clients.store');
+                Route::get('api-clients/{apiClient}', 'showClient')->name('api-clients.show');
+                Route::put('api-clients/{apiClient}', 'updateClient')->name('api-clients.update');
+                Route::post('api-clients/{apiClient}/regenerate', 'regenerateClient')->middleware('throttle:sensitive')->name('api-clients.regenerate');
+                Route::delete('api-clients/{apiClient}', 'destroyClient')->name('api-clients.destroy');
+            });
+
             // Akun Gudang ber-role "mitra": data mitranya sendiri (hanya baca).
             Route::get('mitra/me', [MitraController::class, 'me'])->name('mitra.me');
+            // Portal mitra: dashboard, invoice, konfirmasi bayar (bukti transfer), diskusi tagihan.
+            Route::prefix('mitra/me')->name('mitra.')->group(function () {
+                Route::get('dashboard', [MitraPortalController::class, 'dashboard'])->name('dashboard');
+                Route::get('bank-accounts', [MitraPortalController::class, 'banks'])->name('banks');
+                Route::get('invoices/{billing}', [MitraPortalController::class, 'invoice'])->name('invoices.show');
+                Route::get('payment-confirmations/{confirmation}/proof', [MitraPortalController::class, 'myProof'])->name('confirmations.proof');
+                Route::middleware('throttle:action')->group(function () {
+                    Route::post('invoices/{billing}/payment-confirmations', [MitraPortalController::class, 'storeConfirmation'])->name('confirmations.store');
+                    Route::post('payment-confirmations/{confirmation}/cancel', [MitraPortalController::class, 'cancelConfirmation'])->name('confirmations.cancel');
+                    Route::post('invoices/{billing}/comments', [MitraPortalController::class, 'storeMyComment'])->name('comments.store');
+                });
+            });
 
             // Customer
             Route::get('customers', [CustomerController::class, 'index'])
@@ -159,6 +190,8 @@ Route::prefix('v1')
             Route::get('payments', [PaymentController::class, 'all'])->middleware('perm:payments.view,reports.view')->name('payments.all');
             // Uang masuk via transfer + rekening tujuan — untuk pencocokan mutasi bank (hanya baca).
             Route::get('payments/transfers', [\App\Http\Controllers\Api\V1\BankAccountController::class, 'transfers'])->middleware('perm:payments.view')->name('payments.transfers');
+            // Uang masuk via payment gateway: nominal, biaya admin, uang bersih, tanggal settlement (finance, hanya baca).
+            Route::get('payments/gateway', [OnlinePaymentController::class, 'gateway'])->middleware('perm:payments.view')->name('payments.gateway');
             // Rekening perusahaan (rekening tujuan transfer).
             Route::get('bank-accounts', [\App\Http\Controllers\Api\V1\BankAccountController::class, 'index'])->middleware('perm:payments.view,payments.create,deposits.create,bank-accounts.manage')->name('bank-accounts.index');
             Route::post('bank-accounts', [\App\Http\Controllers\Api\V1\BankAccountController::class, 'store'])->middleware(['perm:bank-accounts.manage', 'throttle:action'])->name('bank-accounts.store');
@@ -189,6 +222,8 @@ Route::prefix('v1')
                 ->middleware('perm:payments.online')->name('online-payments.index');
             Route::post('online-payments/{onlinePayment}/check', [OnlinePaymentController::class, 'check'])
                 ->middleware(['perm:payments.online', 'throttle:sensitive'])->name('online-payments.check');
+            Route::put('online-payments/{onlinePayment}/fee', [OnlinePaymentController::class, 'updateFee'])
+                ->middleware('perm:payments.online')->name('online-payments.fee');
 
             // Jaringan MikroTik / PPPoE (Phase 11)
             Route::prefix('network')->name('network.')->group(function () {
@@ -312,6 +347,11 @@ Route::prefix('v1')
             Route::middleware('perm:mitras.view')->group(function () {
                 Route::get('mitras', [MitraController::class, 'index'])->name('mitras.index');
                 Route::get('mitras/take-downs', [MitraController::class, 'takedowns'])->name('mitras.takedowns.index');
+                Route::get('mitras/payment-confirmations', [MitraPortalController::class, 'index'])->name('mitras.confirmations.index');
+                Route::get('mitras/payment-confirmations/{confirmation}/proof', [MitraPortalController::class, 'proof'])->name('mitras.confirmations.proof');
+                Route::get('mitras/{service}/invoices/{billing}/comments', [MitraPortalController::class, 'comments'])->name('mitras.comments.index');
+                Route::post('mitras/{service}/invoices/{billing}/comments', [MitraPortalController::class, 'storeComment'])
+                    ->middleware('throttle:action')->name('mitras.comments.store');
                 Route::get('mitras/{service}', [MitraController::class, 'show'])->name('mitras.show');
             });
             Route::middleware(['perm:mitras.manage', 'throttle:action'])->group(function () {
@@ -325,6 +365,10 @@ Route::prefix('v1')
                 Route::post('mitras/{service}/bandwidth/carry-over', [MitraController::class, 'carryOverBandwidth'])->name('mitras.bandwidth.carry-over');
                 Route::put('mitras/{service}/bandwidth/{change}', [MitraController::class, 'updateBandwidth'])->name('mitras.bandwidth.update');
                 Route::delete('mitras/{service}/bandwidth/{change}', [MitraController::class, 'destroyBandwidth'])->name('mitras.bandwidth.destroy');
+            });
+            Route::middleware(['perm:mitras.view', 'perm:payments.create', 'throttle:action'])->group(function () {
+                Route::post('mitras/payment-confirmations/{confirmation}/approve', [MitraPortalController::class, 'approve'])->name('mitras.confirmations.approve');
+                Route::post('mitras/payment-confirmations/{confirmation}/reject', [MitraPortalController::class, 'reject'])->name('mitras.confirmations.reject');
             });
             Route::middleware(['perm:mitras.invoices.takedown', 'throttle:action'])->group(function () {
                 Route::post('mitras/take-downs/{takedown}/approve', [MitraController::class, 'approveTakedown'])->name('mitras.takedowns.approve');

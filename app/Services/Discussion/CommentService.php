@@ -91,6 +91,10 @@ class CommentService
      */
     public function mentionCandidates(Model $subject, User $author, string $q = '', int $limit = 8): Collection
     {
+        // Akun mitra tidak menelusuri daftar staf; pengelola mitra otomatis diberi tahu.
+        if ($author->isMitraAccount()) {
+            return collect();
+        }
         $q = trim($q);
 
         return User::query()->whereIn('id', $this->subjects->viewerIds($subject)->all())
@@ -108,6 +112,9 @@ class CommentService
      */
     private function resolveMentions(Model $subject, string $body, array $mentionIds, User $author): Collection
     {
+        if ($author->isMitraAccount()) {
+            return collect();
+        }
         $viewers = $this->subjects->viewerIds($subject);
         $requested = User::query()->whereIn('id', array_map('intval', $mentionIds))->get(['id', 'name', 'status']);
 
@@ -150,7 +157,7 @@ class CommentService
         }
 
         $participants = Comment::where('commentable_type', $subject->getMorphClass())->where('commentable_id', $subject->getKey())
-            ->pluck('user_id')->merge($this->subjects->ownerIds($subject))->unique()
+            ->pluck('user_id')->merge($this->subjects->ownerIds($subject))->merge($this->subjects->watcherIds($subject))->unique()
             ->reject(fn ($id) => $id === $author->id || $mentioned->contains('id', $id));
         // Hanya yang masih berhak melihat objeknya.
         $participants = $participants->intersect($this->subjects->viewerIds($subject))->values();

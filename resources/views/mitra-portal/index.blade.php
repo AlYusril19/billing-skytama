@@ -1,16 +1,15 @@
 @extends('layouts.app')
 
-@section('title', 'Halaman Mitra')
+@section('title', 'Dashboard Mitra')
 
 @php
     $statusLabels = ['active' => 'Aktif', 'suspended' => 'Suspend', 'terminated' => 'Putus', 'pending' => 'Pending'];
-    $invoiceColors = ['paid' => 'success', 'unpaid' => 'warning', 'cancelled' => 'secondary'];
-    $invoiceLabels = ['paid' => 'Lunas', 'unpaid' => 'Belum lunas', 'cancelled' => 'Dibatalkan'];
-    $shareColors = ['pending' => 'warning', 'paid' => 'success', 'cancelled' => 'secondary'];
-    $percent = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, ',', '.'), '0'), ',').'%';
     $state = $service->connection?->ipMonitorState() ?? 'not_monitored';
     $states = \App\Services\Network\ClientMonitoringService::STATES;
-    $unpaid = $invoices->getCollection()->where('status', 'unpaid');
+    $outstanding = $unpaid->sum(fn ($b) => $b->outstandingAmount());
+    $overdue = $unpaid->filter->isOverdue();
+    $nextDue = $unpaid->first();
+    $shareColors = ['pending' => 'warning', 'paid' => 'success', 'cancelled' => 'secondary'];
 @endphp
 
 @section('content')
@@ -20,115 +19,117 @@
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <x-stat label="Bandwidth" :value="$service->bandwidthLabel() ?? '-'" icon="bx-transfer" color="primary" />
+        <x-stat label="Tagihan Belum Dibayar" :value="'Rp '.number_format($outstanding, 0, ',', '.')" icon="bx-receipt"
+                :color="$overdue->isNotEmpty() ? 'danger' : ($unpaid->isNotEmpty() ? 'warning' : 'success')"
+                :hint="$unpaid->isEmpty() ? 'Semua tagihan lunas' : $unpaid->count().' invoice'.($overdue->isNotEmpty() ? ', '.$overdue->count().' lewat jatuh tempo' : '')" />
     </div>
     <div class="col-sm-6 col-xl-3">
-        <x-stat label="Status Koneksi" :value="$states[$state] ?? $state" icon="bx-pulse"
+        <x-stat label="Jatuh Tempo Terdekat" :value="$nextDue?->due_date?->translatedFormat('d M Y') ?? '-'" icon="bx-calendar"
+                :color="$nextDue?->isOverdue() ? 'danger' : 'primary'" :hint="$nextDue?->invoice_number" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <x-stat label="Cashback Menunggu Cair" :value="'Rp '.number_format($sharePending, 0, ',', '.')" icon="bx-wallet" color="info"
+                :hint="'Sudah cair '.now()->year.': Rp '.number_format($sharePaidYear, 0, ',', '.')" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <x-stat label="Koneksi · {{ $service->bandwidthLabel() ?? '-' }}" :value="$states[$state] ?? $state" icon="bx-pulse"
                 :color="$state === 'online' ? 'success' : ($state === 'down' ? 'danger' : 'secondary')"
                 :hint="$service->connection?->ip_address" />
     </div>
-    <div class="col-sm-6 col-xl-3">
-        <x-stat label="Tagihan Belum Lunas" :value="'Rp '.number_format((float) $unpaid->sum('total_amount'), 0, ',', '.')" icon="bx-receipt"
-                :color="$unpaid->isNotEmpty() ? 'warning' : 'success'" :hint="$unpaid->count().' invoice'" />
-    </div>
-    <div class="col-sm-6 col-xl-3">
-        <x-stat label="Cashback Menunggu Cair" :value="'Rp '.number_format((float) $shares->where('status', 'pending')->sum('amount'), 0, ',', '.')"
-                icon="bx-wallet" color="info" />
-    </div>
 </div>
 
-<x-card title="Rincian tarif" subtitle="Tiap bulan dua invoice: tagihan internet (bandwidth prorata per hari + komponen di bawah, dihitung dari pokok tagihan) dan tagihan pokok." class="mb-4">
-    <table class="table table-sm mb-0">
-        <thead><tr><th scope="col">Komponen</th><th scope="col">Tarif</th><th scope="col">Dasar</th></tr></thead>
-        <tbody>
-            @forelse($components as $c)
-                <tr>
-                    <td>{{ $c['name'] }}</td>
-                    <td>{{ $c['type'] === 'fixed' ? 'Rp '.number_format($c['value'], 0, ',', '.') : $percent($c['value']) }}</td>
-                    <td class="small text-muted">{{ \App\Services\CustomerService\DedicatedPricing::basisLabel($c, $components) }}</td>
-                </tr>
-            @empty
-                <tr><td colspan="3" class="text-muted">Tanpa biaya admin / BHP USO.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
-    <p class="mb-0 mt-3 small">Harga internet Rp {{ number_format((float) $service->price_per_mbps, 0, ',', '.') }} per Mbps per bulan.
-        Cashback tiap bulan = tagihan pokok − tagihan internet (harga internet × bandwidth prorata & gangguan + biaya admin + BHP USO),
-        dibuat saat kedua invoice lunas{{ $service->cashback_payout_day ? ' dan dicairkan tanggal '.$service->cashback_payout_day : '' }}.</p>
-</x-card>
+<div class="row g-4">
+    <div class="col-xl-8">
+        <x-card title="Tagihan belum dibayar" subtitle="Lakukan transfer ke rekening resmi SKYTAMA, lalu kirim konfirmasi pembayaran melalui tombol Bayar." class="mb-4">
+            <x-table>
+                <caption class="visually-hidden">Tagihan belum dibayar</caption>
+                <thead><tr><th scope="col">Invoice</th><th scope="col">Pemakaian</th><th scope="col">Jatuh tempo</th><th scope="col" class="text-end">Sisa</th><th scope="col"></th></tr></thead>
+                <tbody>
+                    @forelse($unpaid as $invoice)
+                        <tr>
+                            <td><a href="{{ route('mitra-portal.billings.show', $invoice) }}" class="fw-semibold">{{ $invoice->invoice_number }}</a></td>
+                            <td>{{ $invoice->period_start?->translatedFormat('F Y') }}</td>
+                            <td class="{{ $invoice->isOverdue() ? 'text-danger fw-semibold' : '' }}">
+                                {{ $invoice->due_date?->format('d/m/Y') }}
+                                @if($invoice->isOverdue())<small class="d-block">lewat jatuh tempo</small>@endif
+                            </td>
+                            <td class="text-end fw-semibold">@rupiah($invoice->outstandingAmount())</td>
+                            <td class="text-end">
+                                @if(in_array($invoice->id, $pendingIds, true))
+                                    <span class="badge bg-label-warning">Bukti sedang dicek</span>
+                                @else
+                                    <a href="{{ route('mitra-portal.billings.show', $invoice) }}#bayar" class="btn btn-sm btn-primary">Bayar</a>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5"><x-empty text="Tidak ada tagihan yang belum dibayar." /></td></tr>
+                    @endforelse
+                </tbody>
+            </x-table>
+            @if($lastPaid)
+                <p class="small text-muted mb-0 mt-3">Pembayaran terakhir: {{ $lastPaid->invoice_number }} lunas {{ $lastPaid->paid_at?->format('d/m/Y') }}.
+                    <a href="{{ route('mitra-portal.billings.index') }}">Semua tagihan</a></p>
+            @endif
+        </x-card>
 
-<x-card title="Invoice" class="mb-4">
-    <x-table>
-        <caption class="visually-hidden">Invoice mitra</caption>
-        <thead>
-            <tr>
-                <th scope="col">Invoice</th>
-                <th scope="col">Pemakaian</th>
-                <th scope="col">Rincian</th>
-                <th scope="col" class="text-end">Total</th>
-                <th scope="col" class="text-end">Cashback</th>
-                <th scope="col">Status</th>
-            </tr>
-        </thead>
-        <tbody>
-            @forelse($invoices as $invoice)
-                @php($breakdown = $invoice->price_breakdown ?? [])
-                <tr>
-                    <td>
-                        <a href="{{ route('mitra-portal.invoice', $invoice) }}" class="fw-semibold" target="_blank" rel="noopener">{{ $invoice->invoice_number }}</a>
-                        <small class="text-muted d-block">jatuh tempo {{ $invoice->due_date?->format('d/m/Y') }}</small>
-                    </td>
-                    <td class="text-nowrap">{{ $invoice->period_start?->translatedFormat('F Y') }}
-                        @if($invoice->billingPeriod)<small class="text-muted d-block">ditagih {{ \Illuminate\Support\Carbon::create($invoice->billingPeriod->year, $invoice->billingPeriod->month, 1)->translatedFormat('F Y') }}</small>@endif</td>
-                    <td class="small">
-                        @foreach($invoice->mitraInvoiceRows() ?? [] as $row)
-                            <span class="d-block">{{ $row['description'] }}: @rupiah($row['amount'])</span>
-                        @endforeach
-                        @if($invoice->mitraInternetRows() !== null)
-                            <details class="mt-1">
-                                <summary class="text-muted">Rincian tagihan internet (informasi): @rupiah($invoice->mitraInternetTotal())</summary>
-                                @foreach($invoice->mitraInternetRows() as $row)
-                                    <span class="d-block">{{ $row['description'] }}: {{ $row['amount'] < 0 ? '−' : '' }}@rupiah(abs($row['amount']))</span>
-                                @endforeach
-                            </details>
-                        @endif
-                    </td>
-                    <td class="text-end fw-semibold">@rupiah($invoice->total_amount)</td>
-                    <td class="text-end">
-                        @if(isset($breakdown['cashback']))
-                            @rupiah($invoice->mitraCashback())
-                        @else
-                            -
-                        @endif
-                    </td>
-                    <td><span class="badge bg-label-{{ $invoiceColors[$invoice->status] ?? 'secondary' }}">{{ $invoiceLabels[$invoice->status] ?? $invoice->status }}</span></td>
-                </tr>
-            @empty
-                <tr><td colspan="6"><x-empty text="Belum ada invoice." /></td></tr>
-            @endforelse
-        </tbody>
-    </x-table>
-    <div class="mt-3">{{ $invoices->links() }}</div>
-</x-card>
+        <x-card title="Konfirmasi pembayaran terbaru" class="mb-4">
+            <x-table>
+                <caption class="visually-hidden">Konfirmasi pembayaran terbaru</caption>
+                <thead><tr><th scope="col">Invoice</th><th scope="col">Transfer</th><th scope="col" class="text-end">Nominal</th><th scope="col">Status</th></tr></thead>
+                <tbody>
+                    @forelse($confirmations as $c)
+                        <tr>
+                            <td><a href="{{ route('mitra-portal.billings.show', $c->billing_id) }}">{{ $c->billing?->invoice_number }}</a></td>
+                            <td class="small">{{ $c->transfer_date->format('d/m/Y') }} · {{ $c->senderLabel() }}</td>
+                            <td class="text-end">@rupiah($c->amount)</td>
+                            <td><span class="badge bg-label-{{ $c->statusColor() }}">{{ $c->statusLabel() }}</span>
+                                @if($c->decision_note)<small class="d-block text-muted">{{ $c->decision_note }}</small>@endif</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4"><x-empty text="Belum ada konfirmasi pembayaran." /></td></tr>
+                    @endforelse
+                </tbody>
+            </x-table>
+        </x-card>
+    </div>
 
-<x-card title="Cashback (revenue share)" subtitle="Dibuat saat invoice lunas, dicairkan SKYTAMA sesuai tanggal cair.">
-    <x-table>
-        <caption class="visually-hidden">Cashback mitra</caption>
-        <thead><tr><th scope="col">Dokumen</th><th scope="col">Dari invoice</th><th scope="col" class="text-end">Cashback</th><th scope="col">Tanggal cair</th><th scope="col">Status</th></tr></thead>
-        <tbody>
+    <div class="col-xl-4">
+        <x-card title="Rekening pembayaran SKYTAMA" class="mb-4">
+            @forelse($accounts as $account)
+                <div class="{{ $loop->last ? '' : 'mb-3 pb-3 border-bottom' }}">
+                    <div class="fw-semibold">{{ $account->bankLabel() }}{{ $account->label ? ' · '.$account->label : '' }}</div>
+                    <div class="fs-5 font-monospace">{{ $account->account_number }}</div>
+                    <small class="text-muted">a.n. {{ $account->account_name }}</small>
+                </div>
+            @empty
+                <p class="text-muted small mb-0">Hubungi admin SKYTAMA untuk nomor rekening.</p>
+            @endforelse
+        </x-card>
+
+        <x-card title="Pertanyaan tagihan" class="mb-4">
+            @forelse($comments as $comment)
+                <a href="{{ route('mitra-portal.billings.show', $comment->commentable_id) }}#komentar-{{ $comment->id }}" class="d-block text-body {{ $loop->last ? '' : 'mb-3 pb-3 border-bottom' }}">
+                    <small class="text-muted d-block">{{ $comment->user?->name ?? '-' }} · {{ $comment->commentable?->invoice_number }} · {{ $comment->created_at->diffForHumans() }}</small>
+                    <span class="small">{{ \Illuminate\Support\Str::limit($comment->trashed() ? 'Pesan dihapus' : $comment->body, 120) }}</span>
+                </a>
+            @empty
+                <p class="text-muted small mb-0">Belum ada pertanyaan. Klarifikasi tagihan dapat diajukan melalui halaman invoice.</p>
+            @endforelse
+            <a href="{{ route('mitra-portal.discussions') }}" class="btn btn-sm btn-outline-primary mt-3">Lihat semua pertanyaan</a>
+        </x-card>
+
+        <x-card title="Cashback terbaru">
             @forelse($shares as $share)
-                <tr>
-                    <td>{{ $share->number }}</td>
-                    <td>{{ $share->invoice_number }}</td>
-                    <td class="text-end">@rupiah($share->amount)</td>
-                    <td>{{ $share->payout_date->format('d/m/Y') }}</td>
-                    <td><span class="badge bg-label-{{ $shareColors[$share->status] ?? 'secondary' }}">{{ $share->statusLabel() }}</span></td>
-                </tr>
+                <div class="d-flex justify-content-between small {{ $loop->last ? '' : 'mb-2' }}">
+                    <span>{{ $share->invoice_number }}<small class="d-block text-muted">cair {{ $share->payout_date->format('d/m/Y') }}</small></span>
+                    <span class="text-end">@rupiah($share->amount)<span class="badge bg-label-{{ $shareColors[$share->status] ?? 'secondary' }} d-block">{{ $share->statusLabel() }}</span></span>
+                </div>
             @empty
-                <tr><td colspan="5"><x-empty text="Belum ada cashback." /></td></tr>
+                <p class="text-muted small mb-0">Belum ada cashback.</p>
             @endforelse
-        </tbody>
-    </x-table>
-</x-card>
+        </x-card>
+    </div>
+</div>
 
 @endsection

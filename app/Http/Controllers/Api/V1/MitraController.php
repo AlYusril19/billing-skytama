@@ -339,7 +339,7 @@ class MitraController extends Controller
         return $p ? sprintf('%04d-%02d', $p->year, $p->month) : null;
     }
 
-    private function presentInvoice(Billing $b): array
+    public function presentInvoice(Billing $b): array
     {
         return [
             'id' => $b->id,

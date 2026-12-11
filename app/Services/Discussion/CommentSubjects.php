@@ -85,14 +85,45 @@ class CommentSubjects
             $subject instanceof CollectionReceipt, $subject instanceof CollectionVisit, $subject instanceof CollectionAssignment => [$subject->collector_user_id],
             $subject instanceof Payment => array_merge([$subject->created_by], CollectionReceipt::where('payment_id', $subject->id)->pluck('collector_user_id')->all()),
             // Petugas yang sedang ditugasi tagihan ini.
-            $subject instanceof Billing => CollectionAssignment::query()->whereNull('ended_at')
+            // Petugas yang sedang ditugasi tagihan ini; invoice mitra → akun mitranya.
+            $subject instanceof Billing => array_merge(CollectionAssignment::query()->whereNull('ended_at')
                 ->whereHas('billings', fn ($q) => $q->whereKey($subject->id))->pluck('collector_user_id')->all(),
+                [$this->mitraUserId($subject)]),
             default => [],
         }));
     }
 
+    /** Akun mitra pemilik invoice mitra (null bila bukan invoice mitra / belum ditautkan). */
+    public function mitraUserId(Model $subject): ?int
+    {
+        if (! $subject instanceof Billing || ! $subject->isMitraInvoice()) {
+            return null;
+        }
+        $id = $subject->customer?->mitra_user_id;
+
+        return $id ? (int) $id : null;
+    }
+
+    /**
+     * Staf yang ikut diberi tahu tanpa harus pernah berkomentar: komentar di invoice mitra
+     * (pertanyaan / negosiasi dari mitra) → pengelola mitra (mitras.manage).
+     *
+     * @return Collection<int, int>
+     */
+    public function watcherIds(Model $subject): Collection
+    {
+        return $subject instanceof Billing && $subject->isMitraInvoice()
+            ? $this->center->usersWithPermission('mitras.manage')
+            : collect();
+    }
+
     public function canView(User $user, Model $subject): bool
     {
+        // Akun mitra: hanya diskusi invoice mitranya sendiri.
+        if ($user->isMitraAccount()) {
+            return $user->isActive() && $this->mitraUserId($subject) === $user->id;
+        }
+
         if (! $user->isActive() || ! $user->hasBillingAccess()) {
             return false;
         }
@@ -194,7 +225,9 @@ class CommentSubjects
     public function objectUrl(User $user, Model $subject): ?string
     {
         return match (true) {
-            $subject instanceof Billing => $user->can('billings.view') ? route('billings.show', $subject) : null,
+            $subject instanceof Billing => $user->isMitraAccount()
+                ? route('mitra-portal.billings.show', $subject)
+                : ($user->can('billings.view') ? route('billings.show', $subject) : null),
             $subject instanceof Payment => $user->can('billings.view') && $subject->billing_id ? route('billings.show', $subject->billing_id) : null,
             $subject instanceof CollectionReceipt => $user->canAny(['collection.view', 'collection.approve-payment']) ? route('collection.receipts.index') : null,
             $subject instanceof CollectionAssignment => $user->can('collection.view')

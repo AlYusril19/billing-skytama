@@ -377,6 +377,12 @@ class OnlinePaymentService
      */
     public function settle(OnlinePayment $online, array $info): OnlinePayment
     {
+        // Biaya admin hanya ada bila status diambil dari API cek status (callback tidak membawanya);
+        // sisanya diisi perintah payments:sync-gateway-fees.
+        $feeAttributes = isset($info['fee']) && is_numeric($info['fee'])
+            ? GatewayFeeService::feeAttributes((float) $online->amount, (float) $info['fee'], OnlinePayment::FEE_SOURCE_GATEWAY)
+            : [];
+
         $claimed = OnlinePayment::query()
             ->whereKey($online->getKey())
             ->where('status', '!=', OnlinePayment::STATUS_PAID)
@@ -385,15 +391,25 @@ class OnlinePaymentService
                 'paid_at' => now(),
                 'reference' => $info['reference'] ?? null,
                 'payment_code' => $info['payment_code'] ?? null,
-                'fee' => isset($info['fee']) && is_numeric($info['fee']) ? $info['fee'] : null,
+                'settlement_date' => GatewayFeeService::settlementDateFrom($info['payload'] ?? null),
                 'callback_payload' => isset($info['payload']) ? json_encode($info['payload']) : null,
                 'updated_at' => now(),
-            ], fn ($value) => $value !== null));
+            ] + $feeAttributes, fn ($value) => $value !== null));
 
         $online->refresh();
 
         if ($claimed === 0) {
-            return $online; // sudah diproses sebelumnya (callback ulang)
+            // Sudah diproses sebelumnya (callback ulang / lunas lewat cek status): lengkapi data finance saja.
+            $settlement = GatewayFeeService::settlementDateFrom($info['payload'] ?? null);
+            $fill = array_filter([
+                'settlement_date' => $online->settlement_date === null ? $settlement : null,
+            ]) + ($online->fee === null ? $feeAttributes : []);
+
+            if ($fill !== []) {
+                $online->update($fill);
+            }
+
+            return $online;
         }
 
         if ($online->isDepositTopup()) {

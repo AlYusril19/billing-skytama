@@ -49,6 +49,11 @@ class OnlinePayment extends Model
         'AT' => 'Atome', 'JP' => 'Jenius Pay',
     ];
 
+    /** Asal biaya admin gateway. */
+    public const FEE_SOURCE_GATEWAY = 'gateway';
+
+    public const FEE_SOURCE_MANUAL = 'manual';
+
     protected $guarded = ['id'];
 
     protected function casts(): array
@@ -56,6 +61,9 @@ class OnlinePayment extends Model
         return [
             'amount' => 'decimal:2',
             'fee' => 'decimal:2',
+            'net_amount' => 'decimal:2',
+            'fee_checked_at' => 'datetime',
+            'settlement_date' => 'date',
             'expires_at' => 'datetime',
             'paid_at' => 'datetime',
             'last_checked_at' => 'datetime',

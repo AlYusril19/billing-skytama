@@ -18,6 +18,13 @@
     @endcan
 </x-page-header>
 
+@if($confirmations->isNotEmpty())
+    <x-card title="Konfirmasi pembayaran mitra menunggu dicek" class="mb-4"
+            subtitle="Bukti transfer dari portal mitra. Terima = dicatat sebagai pembayaran transfer (bank asal & rekening tujuan ikut tercatat).">
+        @include('mitras._confirmations', ['showMitra' => true])
+    </x-card>
+@endif
+
 @if($takedowns->isNotEmpty())
     <x-card title="Permintaan take down invoice" subtitle="Menunggu persetujuan superadmin / owner. Disetujui = invoice mitra bulan itu dibatalkan." class="mb-4">
         <x-table>

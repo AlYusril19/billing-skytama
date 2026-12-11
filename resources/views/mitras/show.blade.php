@@ -292,6 +292,13 @@
     </div>
 </div>
 
+@if($confirmations->isNotEmpty())
+<x-card title="Konfirmasi pembayaran dari mitra" id="konfirmasi-bayar" class="mb-4"
+        subtitle="Mitra mengirim bukti transfer dari portalnya. Cek mutasi rekening tujuan, lalu Terima (dicatat sebagai pembayaran transfer) atau Tolak dengan alasan.">
+    @include('mitras._confirmations', ['showMitra' => false])
+</x-card>
+@endif
+
 <x-card title="Invoice mitra" subtitle="Satu tagihan per bulan pemakaian (pokok + admin + BHP USO). Rincian tagihan internet hanya informasi; cashback = tagihan − rincian internet." class="mb-4">
     <x-table>
         <caption class="visually-hidden">Invoice mitra</caption>
@@ -319,6 +326,10 @@
                             <span class="fw-semibold">{{ $invoice->invoice_number }}</span>
                         @endcan
                         <small class="text-muted d-block">jatuh tempo {{ $invoice->due_date?->format('d/m/Y') }}</small>
+                        @can('billings.view')
+                            <a href="{{ route('comments.show', ['tagihan', $invoice->id]) }}" class="small d-block">
+                                <i class="bx bx-message-rounded-dots" aria-hidden="true"></i> Diskusi{{ ($commentCounts[$invoice->id] ?? 0) ? ' ('.$commentCounts[$invoice->id].')' : '' }}</a>
+                        @endcan
                     </td>
                     <td class="text-nowrap">{{ $invoice->period_start?->translatedFormat('F Y') }}
                         @if($invoice->billingPeriod)<small class="text-muted d-block">ditagih {{ \Illuminate\Support\Carbon::create($invoice->billingPeriod->year, $invoice->billingPeriod->month, 1)->translatedFormat('F Y') }}</small>@endif</td>

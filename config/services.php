@@ -98,6 +98,10 @@ return [
             'sandbox' => ['182.23.85.11', '182.23.85.12', '103.177.101.187', '103.177.101.188'],
         ],
         'timeout' => (int) env('DUITKU_TIMEOUT', 15),
+        // Siapa yang menanggung biaya admin Duitku (sesuai setelan akun merchant):
+        // merchant = dipotong dari dana yang diterima (uang bersih = nominal − biaya admin),
+        // customer = dibayar pelanggan di atas nominal (uang bersih = nominal).
+        'fee_bearer' => env('DUITKU_FEE_BEARER', 'merchant') === 'customer' ? 'customer' : 'merchant',
     ],
 
     /*

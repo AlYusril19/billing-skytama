@@ -22,6 +22,10 @@ class OnlinePaymentResource extends JsonResource
             'payment_code' => $this->payment_code,
             'payment_method_label' => $this->paymentCodeLabel(),
             'fee' => $this->fee !== null ? (float) $this->fee : null,
+            // Uang bersih diterima perusahaan (null selama biaya admin belum diketahui).
+            'net_amount' => $this->fee !== null && $this->net_amount !== null ? (float) $this->net_amount : null,
+            'fee_source' => $this->fee_source,
+            'settlement_date' => $this->settlement_date?->toDateString(),
             'expires_at' => $this->expires_at?->toIso8601String(),
             'paid_at' => $this->paid_at?->toIso8601String(),
             'needs_review' => $this->needs_review,

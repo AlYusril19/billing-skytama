@@ -32,12 +32,15 @@ use App\Http\Controllers\PaymentMatrixController;
 use App\Http\Controllers\PaymentReceiptController;
 use App\Http\Controllers\ReceiptReprintController;
 use App\Http\Controllers\ServerHealthController;
+use App\Http\Controllers\System\ApiClientController;
+use App\Http\Controllers\System\IntegrationController;
 use App\Http\Controllers\Portal\AuthController as PortalAuthController;
 use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\DedicatedMonitorController;
 use App\Http\Controllers\PppoeMappingController;
 use App\Http\Controllers\RevenueShareController;
 use App\Http\Controllers\MitraController;
+use App\Http\Controllers\MitraPaymentConfirmationController;
 use App\Http\Controllers\MitraPortalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReceiptDesignController;
@@ -120,7 +123,54 @@ Route::middleware('auth')->group(function () {
 
     // Akun Gudang ber-role "mitra": halaman mitranya sendiri (tanpa role Billing).
     Route::get('akun-mitra', [MitraPortalController::class, 'index'])->name('mitra-portal.index');
-    Route::get('akun-mitra/invoices/{billing}', [MitraPortalController::class, 'invoice'])->name('mitra-portal.invoice');
+    Route::prefix('akun-mitra')->name('mitra-portal.')->group(function () {
+        Route::get('tagihan', [MitraPortalController::class, 'billings'])->name('billings.index');
+        Route::get('invoices/{billing}', [MitraPortalController::class, 'invoice'])->name('invoice');
+        Route::get('tagihan/{billing}', [MitraPortalController::class, 'billing'])->name('billings.show');
+        Route::post('tagihan/{billing}/konfirmasi-bayar', [MitraPortalController::class, 'storeConfirmation'])
+            ->middleware('throttle:action')->name('confirmations.store');
+        Route::post('konfirmasi-bayar/{confirmation}/batal', [MitraPortalController::class, 'cancelConfirmation'])
+            ->middleware('throttle:action')->name('confirmations.cancel');
+        Route::get('konfirmasi-bayar/{confirmation}/bukti', [MitraPortalController::class, 'proof'])->name('confirmations.proof');
+        Route::get('diskusi', [MitraPortalController::class, 'discussions'])->name('discussions');
+        Route::get('cashback', [MitraPortalController::class, 'shares'])->name('shares');
+        Route::get('panduan', [MitraPortalController::class, 'guide'])->name('guide');
+    });
+});
+
+// Rute bersama staf & akun mitra: diskusi tagihan (mitra hanya invoice miliknya, dicek
+// CommentSubjects), Notification Center milik sendiri, dan badge live.
+Route::middleware(['auth', 'billing.access:mitra'])->group(function () {
+    // Pemantauan langsung: badge menu & toast (dipanggil berkala oleh assets/js/live.js).
+    Route::get('live/summary', [LiveController::class, 'summary'])->name('live.summary');
+
+    // Diskusi: komentar + @mention pada tagihan, pembayaran, setoran, penugasan, kunjungan.
+    // Hak akses = hak melihat objeknya (dicek di CommentController / CommentSubjects).
+    Route::prefix('komentar')->name('comments.')->group(function () {
+        Route::delete('hapus/{comment}', [CommentController::class, 'destroy'])->middleware('throttle:action')->name('destroy');
+        Route::whereIn('type', array_keys(\App\Services\Discussion\CommentSubjects::TYPES))->whereNumber('id')->group(function () {
+            Route::get('{type}/{id}', [CommentController::class, 'show'])->name('show');
+            Route::post('{type}/{id}', [CommentController::class, 'store'])->middleware('throttle:action')->name('store');
+            Route::get('{type}/{id}/pengguna', [CommentController::class, 'mentionable'])->middleware('throttle:120,1')->name('mentionable');
+        });
+    });
+
+    // Notification Center: kotak masuk notifikasi milik user sendiri (tanpa permission khusus;
+    // kepemilikan dicek di service, id milik user lain → 404).
+    Route::prefix('pusat-notifikasi')->name('inbox.')->group(function () {
+        Route::get('/', [NotificationCenterController::class, 'index'])->name('index');
+        Route::get('lonceng', [NotificationCenterController::class, 'dropdown'])->middleware('throttle:120,1')->name('dropdown');
+        Route::post('baca-semua', [NotificationCenterController::class, 'readAll'])->middleware('throttle:action')->name('read-all');
+        Route::whereNumber('notification')->group(function () {
+            Route::get('{notification}/buka', [NotificationCenterController::class, 'open'])->name('open');
+            Route::middleware('throttle:action')->group(function () {
+                Route::post('{notification}/baca', [NotificationCenterController::class, 'read'])->name('read');
+                Route::post('{notification}/belum-dibaca', [NotificationCenterController::class, 'unread'])->name('unread');
+                Route::post('{notification}/arsip', [NotificationCenterController::class, 'archive'])->name('archive');
+                Route::post('{notification}/pulihkan', [NotificationCenterController::class, 'restore'])->name('restore');
+            });
+        });
+    });
 });
 
 Route::middleware(['auth', 'billing.access'])->group(function () {
@@ -154,20 +204,6 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         Route::post('{reprintRequest}/tolak', [ReceiptReprintController::class, 'reject'])->name('reject');
     });
 
-    // Pemantauan langsung: badge menu & toast (dipanggil berkala oleh assets/js/live.js).
-    Route::get('live/summary', [LiveController::class, 'summary'])->name('live.summary');
-
-    // Diskusi: komentar + @mention pada tagihan, pembayaran, setoran, penugasan, kunjungan.
-    // Hak akses = hak melihat objeknya (dicek di CommentController / CommentSubjects).
-    Route::prefix('komentar')->name('comments.')->group(function () {
-        Route::delete('hapus/{comment}', [CommentController::class, 'destroy'])->middleware('throttle:action')->name('destroy');
-        Route::whereIn('type', array_keys(\App\Services\Discussion\CommentSubjects::TYPES))->whereNumber('id')->group(function () {
-            Route::get('{type}/{id}', [CommentController::class, 'show'])->name('show');
-            Route::post('{type}/{id}', [CommentController::class, 'store'])->middleware('throttle:action')->name('store');
-            Route::get('{type}/{id}/pengguna', [CommentController::class, 'mentionable'])->middleware('throttle:120,1')->name('mentionable');
-        });
-    });
-
     // Pesan privat 1-on-1 (hanya dua peserta yang bisa membaca; polling, tanpa WebSocket).
     // PrivateNoStore: tidak di-cache browser/proxy (aman di komputer bersama), tanpa Referer.
     Route::prefix('pesan')->name('chat.')->middleware(\App\Http\Middleware\PrivateNoStore::class)->group(function () {
@@ -183,22 +219,6 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         });
     });
 
-    // Notification Center: kotak masuk notifikasi milik user sendiri (tanpa permission khusus;
-    // kepemilikan dicek di service, id milik user lain → 404).
-    Route::prefix('pusat-notifikasi')->name('inbox.')->group(function () {
-        Route::get('/', [NotificationCenterController::class, 'index'])->name('index');
-        Route::get('lonceng', [NotificationCenterController::class, 'dropdown'])->middleware('throttle:120,1')->name('dropdown');
-        Route::post('baca-semua', [NotificationCenterController::class, 'readAll'])->middleware('throttle:action')->name('read-all');
-        Route::whereNumber('notification')->group(function () {
-            Route::get('{notification}/buka', [NotificationCenterController::class, 'open'])->name('open');
-            Route::middleware('throttle:action')->group(function () {
-                Route::post('{notification}/baca', [NotificationCenterController::class, 'read'])->name('read');
-                Route::post('{notification}/belum-dibaca', [NotificationCenterController::class, 'unread'])->name('unread');
-                Route::post('{notification}/arsip', [NotificationCenterController::class, 'archive'])->name('archive');
-                Route::post('{notification}/pulihkan', [NotificationCenterController::class, 'restore'])->name('restore');
-            });
-        });
-    });
 
     // Panduan penggunaan sesuai role / permission user.
     Route::get('panduan', [UserGuideController::class, 'index'])->name('guide.index');
@@ -372,6 +392,7 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         Route::get('online-payments', [OnlinePaymentController::class, 'index'])->name('online-payments.index');
         Route::post('online-payments/{onlinePayment}/check', [OnlinePaymentController::class, 'check'])
             ->middleware('throttle:sensitive')->name('online-payments.check');
+        Route::put('online-payments/{onlinePayment}/fee', [OnlinePaymentController::class, 'updateFee'])->name('online-payments.fee');
     });
 
     // ── Tagihan ───────────────────────────────────────────────────────────
@@ -442,6 +463,13 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
     Route::middleware(['perm:mitras.invoices.takedown', 'throttle:action'])->group(function () {
         Route::post('mitras/take-down/{takedown}/setujui', [MitraController::class, 'approveTakedown'])->name('mitras.takedowns.approve');
         Route::post('mitras/take-down/{takedown}/tolak', [MitraController::class, 'rejectTakedown'])->name('mitras.takedowns.reject');
+    });
+    // Konfirmasi pembayaran manual dari portal mitra: lihat bukti (mitras.view), terima / tolak (payments.create).
+    Route::get('mitras/konfirmasi-bayar/{confirmation}/bukti', [MitraPaymentConfirmationController::class, 'proof'])
+        ->middleware('perm:mitras.view')->name('mitras.confirmations.proof');
+    Route::middleware(['perm:mitras.view', 'perm:payments.create', 'throttle:action'])->group(function () {
+        Route::post('mitras/konfirmasi-bayar/{confirmation}/terima', [MitraPaymentConfirmationController::class, 'approve'])->name('mitras.confirmations.approve');
+        Route::post('mitras/konfirmasi-bayar/{confirmation}/tolak', [MitraPaymentConfirmationController::class, 'reject'])->name('mitras.confirmations.reject');
     });
     Route::get('mitras/{service}', [MitraController::class, 'show'])->middleware('perm:mitras.view')->name('mitras.show');
 
@@ -535,6 +563,23 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
 
     // ── Kesehatan server (khusus superadmin) ─────────────────────────────
     Route::get('sistem/kesehatan-server', ServerHealthController::class)->name('system.server-health');
+
+    // ── Koneksi API keluar (menimpa .env) & klien API per project (khusus superadmin) ──
+    Route::prefix('sistem')->name('system.')->group(function () {
+        Route::get('koneksi-api', [IntegrationController::class, 'index'])->name('integrations.index');
+        Route::put('koneksi-api/{service}', [IntegrationController::class, 'update'])
+            ->middleware('throttle:sensitive')->whereIn('service', \App\Support\Integrations::services())->name('integrations.update');
+        Route::match(['post', 'put'], 'koneksi-api/{service}/tes', [IntegrationController::class, 'test'])
+            ->middleware('throttle:sensitive')->whereIn('service', \App\Support\Integrations::services())->name('integrations.test');
+        Route::delete('koneksi-api/{service}', [IntegrationController::class, 'reset'])
+            ->middleware('throttle:sensitive')->whereIn('service', \App\Support\Integrations::services())->name('integrations.reset');
+
+        Route::resource('klien-api', ApiClientController::class)
+            ->parameters(['klien-api' => 'apiClient'])->except('show')->names('api-clients');
+        Route::post('klien-api/{apiClient}/ganti-key', [ApiClientController::class, 'regenerate'])
+            ->middleware('throttle:sensitive')->name('api-clients.regenerate');
+        Route::post('klien-api/{apiClient}/status', [ApiClientController::class, 'toggle'])->name('api-clients.toggle');
+    });
 
     // ── Konfigurasi ───────────────────────────────────────────────────────
     Route::middleware('perm:configurations.manage')

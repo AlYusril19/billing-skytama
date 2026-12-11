@@ -126,7 +126,15 @@ Cashback tidak mengurangi tagihan. Setelah invoice bulan itu lunas (cashback di 
 2. Buka dokumennya untuk mengubah nominal/tanggal bila perlu, lalu **Tandai Dicairkan** (metode & no. referensi transfer). Tombol **Dokumen** mencetak bukti revenue share terpisah dari invoice.
 3. Bila pembayaran tagihan dibatalkan, revenue share yang belum dicairkan ikut batal otomatis.
 
-**Login mitra:** akun Gudang ber-role *mitra* yang sudah ditautkan bisa login ke web Billing dengan akun gudangnya. Mitra hanya melihat **Halaman Mitra** miliknya sendiri: bandwidth, status koneksi IP, rincian tarif, invoice per bulan (bisa dicetak) beserta status bayar, dan cashback. Mitra tidak bisa membuka menu lain atau data mitra/pelanggan lain. Akun mitra yang belum ditautkan melihat pesan untuk menghubungi admin.
+**Login mitra (portal mitra):** akun Gudang ber-role *mitra* yang sudah ditautkan bisa login ke web Billing dengan akun gudangnya. Mitra hanya melihat datanya sendiri: **Dashboard** (tagihan belum dibayar, jatuh tempo, cashback, status koneksi, rekening pembayaran SKYTAMA), **Tagihan**, **Diskusi**, **Cashback**, dan **Panduan** ([13-portal-mitra.md](13-portal-mitra.md)). Mitra tidak bisa membuka menu lain atau data mitra/pelanggan lain. Akun mitra yang belum ditautkan melihat pesan untuk menghubungi admin.
+
+**Konfirmasi pembayaran dari mitra:** mitra mentransfer lalu mengirim bukti dari portalnya (bank asal, atas nama, rekening tujuan SKYTAMA, nominal, tanggal). Admin pemegang izin *payments.create* mendapat notifikasi; daftar yang menunggu tampil di **Daftar Mitra** dan di halaman mitra (**Konfirmasi pembayaran dari mitra**):
+
+1. Klik **Lihat** untuk membuka bukti, lalu cocokkan dengan mutasi rekening tujuan.
+2. **Terima**: dicatat sebagai pembayaran transfer biasa (tanggal = tanggal transfer, bank asal & rekening tujuan ikut tercatat). Invoice lunas bila nominalnya menutup sisa, lalu cashback dibuat.
+3. **Tolak**: isi alasan; mitra melihat alasannya dan bisa mengirim ulang.
+
+**Diskusi tagihan dengan mitra:** mitra bisa bertanya atau menegosiasikan tagihan di kotak diskusi invoice. Admin pemegang *mitras.manage* mendapat notifikasi setiap komentar mitra. Balas dari tautan **Diskusi** di daftar invoice mitra (atau halaman tagihan); mitra mendapat notifikasi balasan.
 
 ## 7. Deposit, refund, dan layanan diputus
 

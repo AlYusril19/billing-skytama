@@ -1,9 +1,12 @@
 # Konfigurasi
 
-Konfigurasi ada di dua tempat:
+Konfigurasi ada di tiga tempat:
 
 1. **`.env`**: alamat dan kredensial sistem luar, serta perilaku server. Dibaca lewat `config/*.php`; variabel khusus proyek ada di `config/services.php` dan `landing/config/landing.php`.
-2. **Tabel `configurations`**: aturan bisnis yang diubah admin dari menu **Konfigurasi** (permission `configurations.manage`). Dibaca lewat `ConfigurationService`. Nilai awalnya dari `ConfigurationSeeder`.
+2. **Tabel `integration_settings`** (menu **Sistem → Koneksi API**, khusus superadmin): kredensial, alamat, timeout & status koneksi ke WhatsApp (Fonnte), Telegram, Duitku. **Menimpa `.env`**; field kosong = memakai `.env`. Lihat bagian 4. **Gudang (login) tetap hanya dari `.env`** — disiapkan programmer saat instalasi, tanpa campur tangan user.
+3. **Tabel `configurations`**: aturan bisnis yang diubah admin dari menu **Konfigurasi** (permission `configurations.manage`). Dibaca lewat `ConfigurationService`. Nilai awalnya dari `ConfigurationSeeder`.
+
+API key server lain yang mengambil data Billing diatur per project di **Sistem → Klien API** (tabel `api_clients`, bagian 5); `BILLING_API_KEY` di `.env` tetap berlaku sebagai cadangan.
 
 > **Aturan keamanan**
 > - `.env` **tidak pernah** di-commit dan tidak ditulis ke dokumen, chat, atau tiket.
@@ -44,8 +47,8 @@ Kolom "Wajib" menandai variabel yang harus diisi agar fitur inti berjalan.
 
 | Variabel | Bawaan | Fungsi |
 |---|---|---|
-| `BILLING_API_KEY` | kosong = API key ditolak | Kunci header `X-API-Key` untuk server lain. |
-| `BILLING_API_PERMISSIONS` | kosong = semua `*.view` kecuali `audit.view` | Hak API key, dipisah koma. |
+| `BILLING_API_KEY` | kosong = hanya key project | Key lama header `X-API-Key` (cadangan). Integrasi baru memakai key per project dari *Sistem → Klien API*. |
+| `BILLING_API_PERMISSIONS` | kosong = semua `*.view` kecuali `audit.view` | Hak key lama, dipisah koma. |
 
 ### Notifikasi
 
@@ -120,3 +123,27 @@ Pengaturan landing page (banner, teks, nomor WhatsApp, dan lainnya) ada di tabel
 ## 3. Konfigurasi aplikasi mobile kolektif
 
 Aplikasi PWA/APK di `mobile/kolektif` **tidak** menyimpan kredensial. Alamat server diisi di layar login, atau dikunci saat build rilis dengan `--lock-server`. Login memakai akun Gudang yang sama. Build rilis hanya mau terhubung ke server `https://`. Build dan konfigurasinya dijelaskan di `mobile/kolektif/README.md` dan [../COLLECTION.md](../COLLECTION.md) bagian 10.
+
+## 4. Koneksi API dari web (tabel `integration_settings`)
+
+Menu **Sistem → Koneksi API** (superadmin; API `GET/PUT/DELETE /api/v1/system/integrations`). Field yang bisa diatur:
+
+| Koneksi | Field (key config) | Rahasia |
+|---|---|---|
+| WhatsApp | `driver` (`log`/`fonnte`), `fonnte_token`, `fonnte_url` | `fonnte_token` |
+| Telegram | `driver` (`log`/`telegram`), `bot_token` | `bot_token` |
+| Duitku | `enabled`, `sandbox`, `merchant_code`, `api_key`, `expiry_minutes`, `timeout`, `verify_callback_ip`, `fee_bearer` | `api_key` |
+
+Aturan:
+
+- **Urutan nilai**: nilai web → `.env` → bawaan `config/services.php`. Mengosongkan field / tombol *Kembalikan semua ke .env* menghapus nilai web.
+- **Rahasia** dienkripsi dengan `APP_KEY` (`Crypt`), tidak pernah ditampilkan ulang utuh (hanya `abc••••••••xyz`), tidak tercatat di audit (hanya `[rahasia baru]`). Mengganti `APP_KEY` membuat rahasia web tidak terbaca → otomatis kembali ke `.env` (tercatat di log); isi ulang dari web.
+- **Diterapkan saat runtime** oleh `IntegrationServiceProvider` (provider pertama) dengan cache `integration_settings:v1` yang di-flush setiap simpan, jadi tetap berlaku setelah `php artisan config:cache` (config cache tidak ikut membekukan nilai web). Tabel belum ada (migrate awal) → `.env`.
+- **Gudang tidak termasuk**: `services.gudang.*` hanya dibaca dari `.env` (bagian 1), karena login semua user bergantung padanya dan alamatnya diisi programmer.
+- Darurat dari server: `php artisan integrations:reset all --force` (atau `whatsapp`/`telegram`/`duitku`).
+
+## 5. Klien API per project (tabel `api_clients`)
+
+Menu **Sistem → Klien API** (superadmin; API `/api/v1/system/api-clients`). Tiap project punya `code` unik, API key sendiri
+(`skb_…`, disimpan sebagai SHA-256, ditampilkan sekali), daftar permission (bawaan hanya baca), whitelist IP/CIDR opsional,
+status aktif, dan *terakhir dipakai*. Detail pemakaian di [API.md](../API.md) bagian 1 & 8b.

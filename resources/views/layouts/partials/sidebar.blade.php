@@ -156,6 +156,8 @@
           ['label' => 'Desain Struk 58mm', 'can' => 'configurations.manage', 'route' => 'configurations.receipt', 'active' => 'configurations.receipt*'],
           ['label' => 'Notifikasi', 'can' => 'notifications.view', 'route' => 'notifications.index', 'active' => 'notifications.*'],
           ['label' => 'Kesehatan Server', 'superadmin' => true, 'route' => 'system.server-health', 'active' => 'system.server-health'],
+          ['label' => 'Koneksi API', 'superadmin' => true, 'route' => 'system.integrations.index', 'active' => 'system.integrations.*'],
+          ['label' => 'Klien API', 'superadmin' => true, 'route' => 'system.api-clients.index', 'active' => 'system.api-clients.*'],
         ]],
 
         // Phase 13: konten website publik (modul landing/).
@@ -182,7 +184,13 @@
       $authUser = auth()->user();
       // Akun mitra (role Gudang "mitra") hanya melihat halaman mitranya sendiri.
       if ($authUser?->isMitraAccount()) {
-          $menu = [['label' => 'Halaman Mitra', 'icon' => 'bx-store-alt', 'route' => 'mitra-portal.index', 'active' => 'mitra-portal.*']];
+          $menu = [
+              ['label' => 'Dashboard', 'icon' => 'bx-home-circle', 'route' => 'mitra-portal.index', 'active' => 'mitra-portal.index'],
+              ['label' => 'Tagihan', 'icon' => 'bx-receipt', 'route' => 'mitra-portal.billings.index', 'active' => ['mitra-portal.billings.*', 'mitra-portal.invoice']],
+              ['label' => 'Pertanyaan Tagihan', 'icon' => 'bx-support', 'route' => 'mitra-portal.discussions', 'active' => 'mitra-portal.discussions'],
+              ['label' => 'Cashback', 'icon' => 'bx-wallet', 'route' => 'mitra-portal.shares', 'active' => 'mitra-portal.shares'],
+              ['label' => 'Panduan', 'icon' => 'bx-book-open', 'route' => 'mitra-portal.guide', 'active' => 'mitra-portal.guide'],
+          ];
       }
       $isCollector = $authUser && \App\Models\Collector::where('user_id', $authUser->id)->where('is_active', true)->exists();
       $allowed = fn (array $item) => (! isset($item['can']) || ($authUser && $authUser->canAny(explode('|', $item['can']))))
@@ -234,7 +242,8 @@
       @endisset
     @endforeach
 
-    {{-- Panduan selalu ada: isinya menyesuaikan hak akses user. --}}
+    {{-- Panduan selalu ada: isinya menyesuaikan hak akses user. Akun mitra memakai menu Panduan portalnya. --}}
+    @unless($authUser?->isMitraAccount())
     <li class="menu-header small text-uppercase"><span class="menu-header-text">Bantuan</span></li>
     <li class="menu-item {{ request()->routeIs('guide.*') ? 'active' : '' }}">
       <a href="{{ route('guide.index') }}" class="menu-link" @if(request()->routeIs('guide.*')) aria-current="page" @endif>
@@ -242,6 +251,7 @@
         <div>Panduan Pengguna</div>
       </a>
     </li>
+    @endunless
   </ul>
 </aside>
 <!-- / Menu -->

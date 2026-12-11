@@ -1,6 +1,6 @@
 # Matriks Role & Permission (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-09 11:12 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-09 18:55 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
 Total **78 permission** dalam 23 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`.
@@ -55,9 +55,9 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
 |---|---|---|---|---|---|---|---|
-| `payments.view` | Lihat daftar & laporan seluruh pembayaran | ✓ | ✓ D | ✓ D |  |  | 7 route |
-| `payments.create` | Catat pembayaran langsung (tanpa persetujuan) | ✓ | ✓ D | ✓ D |  |  | 4 route |
-| `payments.online` | Buat link & pantau pembayaran online (Duitku) | ✓ | ✓ D | ✓ D |  |  | 7 route |
+| `payments.view` | Lihat daftar & laporan seluruh pembayaran | ✓ | ✓ D | ✓ D |  |  | 8 route |
+| `payments.create` | Catat pembayaran langsung (tanpa persetujuan) | ✓ | ✓ D | ✓ D |  |  | 8 route |
+| `payments.online` | Buat link & pantau pembayaran online (Duitku) | ✓ | ✓ D | ✓ D |  |  | 9 route |
 | `collection.approve-payment` | Sahkan / tolak setoran petugas kolektif menjadi pembayaran | ✓ | ✓ D | ✓ D |  |  | 12 route |
 | `payments.verify` | Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank) | ✓ | ✓ D |  |  |  | 3 route |
 | `payments.manage` | Ubah info pembayaran (bank asal, referensi, catatan) — nominal tidak bisa diubah | ✓ | ✓ D |  |  |  | 3 route |
@@ -130,7 +130,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
 |---|---|---|---|---|---|---|---|
-| `mitras.view` | Lihat daftar mitra reseller, rincian tarif, dan invoice mitra | ✓ | ✓ D |  |  |  | 5 route |
+| `mitras.view` | Lihat daftar mitra reseller, rincian tarif, dan invoice mitra | ✓ | ✓ D |  |  |  | 14 route |
 | `mitras.manage` | Daftarkan / ubah mitra (bandwidth, tarif admin & BHP USO, cashback), buat / ubah invoice bulanan mitra, dan ajukan take down invoice | ✓ | ✓ D |  |  |  | 22 route |
 | `mitras.invoices.takedown` | Setujui / tolak take down invoice mitra yang belum dibayar (untuk superadmin / owner) | ✓ |  |  |  |  | 4 route |
 

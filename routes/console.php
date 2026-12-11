@@ -66,6 +66,12 @@ Schedule::command('payments:sync-online')
     ->everyThirtyMinutes()
     ->withoutOverlapping(10);
 
+// Biaya admin Duitku untuk transaksi lunas (callback tidak membawa biaya). Menit ke-15 & 45
+// supaya tidak bersamaan dengan payments:sync-online (batas frekuensi API cek status).
+Schedule::command('payments:sync-gateway-fees')
+    ->cron('15,45 * * * *')
+    ->withoutOverlapping(10);
+
 // Phase 12: rekonsiliasi harian (callback hilang / dibayar tanpa catatan pembayaran).
 Schedule::command('payments:reconcile-online')
     ->dailyAt('03:15')

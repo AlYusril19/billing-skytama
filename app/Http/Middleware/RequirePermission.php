@@ -14,7 +14,8 @@ use Symfony\Component\HttpFoundation\Response;
  * 'perm:reports.view,billings.view' (cukup salah satu).
  *
  * - User    → Gate ($user->can), superadmin selalu lolos (Gate::before).
- * - API key → daftar services.billing_api.permissions (default hanya baca).
+ * - API key → permission klien API project (api_clients), atau untuk key .env
+ *             services.billing_api.permissions (default hanya baca).
  */
 class RequirePermission
 {
@@ -37,7 +38,9 @@ class RequirePermission
     private function allowed(Request $request, array $permissions): bool
     {
         if ($request->attributes->get('api_key_principal')) {
-            return array_intersect($permissions, Permissions::apiKeyPermissions()) !== [];
+            $granted = $request->attributes->get('api_permissions') ?? Permissions::apiKeyPermissions();
+
+            return array_intersect($permissions, $granted) !== [];
         }
 
         $user = $request->user();

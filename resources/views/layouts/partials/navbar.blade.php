@@ -36,7 +36,18 @@
 
     <ul class="navbar-nav flex-row align-items-center ms-auto">
       {{-- Pesan privat: badge = pesan masuk belum dibaca (diperbarui lewat polling /live/summary). --}}
-      @if($authUser)
+      @if($authUser?->isMitraAccount())
+      {{-- Akun mitra: ikon pesan = pertanyaan tagihan; badge = tanggapan belum dibaca. --}}
+      @php($discussUnread = $authUser->inboxNotifications()->whereNull('read_at')->whereNull('archived_at')
+          ->whereIn('category', [\App\Models\UserNotification::CATEGORY_COMMENT, \App\Models\UserNotification::CATEGORY_MENTION])->count())
+      <li class="nav-item me-1">
+        <a class="nav-link position-relative px-1" href="{{ route('mitra-portal.discussions') }}"
+           aria-label="Pertanyaan tagihan{{ $discussUnread ? ", {$discussUnread} belum dibaca" : '' }}" title="Pertanyaan tagihan">
+          <i class="bx bx-chat bx-sm" aria-hidden="true"></i>
+          <span class="badge rounded-pill bg-danger inbox-badge" @if(! $discussUnread) hidden @endif>{{ $discussUnread > 99 ? '99+' : $discussUnread }}</span>
+        </a>
+      </li>
+      @elseif($authUser)
       @php($chatUnread = app(\App\Services\Chat\ChatService::class)->unreadCount($authUser))
       <li class="nav-item me-1 chat-nav" data-chat-nav>
         <a class="nav-link position-relative px-1" href="{{ route('chat.index') }}"

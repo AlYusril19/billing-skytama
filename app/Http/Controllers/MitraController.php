@@ -7,6 +7,7 @@ use App\Models\CustomerService;
 use App\Models\MitraBandwidthChange;
 use App\Models\MitraInvoiceTakedown;
 use App\Services\CustomerService\DedicatedPricing;
+use App\Services\Mitra\MitraPaymentConfirmationService;
 use App\Services\Mitra\MitraService;
 use App\Services\Mitra\MitraTakedownService;
 use Illuminate\Http\Request;
@@ -33,6 +34,9 @@ class MitraController extends Controller
             'takedowns' => MitraInvoiceTakedown::query()->where('status', MitraInvoiceTakedown::STATUS_PENDING)
                 ->with(['customerService.customer', 'requester', 'billingPeriod'])->latest('id')->get(),
             'canApprove' => MitraTakedownService::canApprove($request->user()),
+            // Konfirmasi pembayaran dari portal mitra yang menunggu dicek.
+            'confirmations' => app(MitraPaymentConfirmationService::class)->pending(),
+            'canDecide' => MitraPaymentConfirmationService::canDecide($request->user()),
         ]);
     }
 
@@ -71,6 +75,13 @@ class MitraController extends Controller
             'editable' => $service->bandwidthChanges->mapWithKeys(fn ($c) => [$c->id => $this->mitras->bandwidthEditable($service, $c, $invoicedUntil)]),
             'takedowns' => $this->takedowns->pendingFor($service),
             'canApprove' => MitraTakedownService::canApprove(request()->user()),
+            'confirmations' => \App\Models\MitraPaymentConfirmation::query()->where('customer_service_id', $service->id)
+                ->with(['billing', 'destinationAccount', 'submitter'])
+                ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")->latest('id')->limit(10)->get(),
+            'canDecide' => MitraPaymentConfirmationService::canDecide(request()->user()),
+            'commentCounts' => \App\Models\Comment::query()->where('commentable_type', (new Billing)->getMorphClass())
+                ->whereIn('commentable_id', Billing::where('customer_service_id', $service->id)->select('id'))
+                ->selectRaw('commentable_id, COUNT(*) as total')->groupBy('commentable_id')->pluck('total', 'commentable_id'),
             'service' => $service,
             'components' => app(DedicatedPricing::class)->normalize($service->price_components === null ? null : (array) $service->price_components),
             'invoices' => $this->mitras->invoices($service),
