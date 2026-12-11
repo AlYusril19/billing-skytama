@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Requests\UpdateCustomerRequest;
 use App\Models\Customer;
+use App\Services\Customer\CustomerStatsService;
 use App\Services\Customer\CustomerService;
 use Illuminate\Http\Request;
 
@@ -22,6 +23,7 @@ class CustomerController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:'.implode(',', array_keys(Customer::STATUSES))],
+            'village' => ['nullable', 'string', 'max:150'],
         ]);
 
         // Tombol "Kembali" di halaman aksi customer kembali ke tabel dengan filter yang sama.
@@ -30,6 +32,7 @@ class CustomerController extends Controller
         return view('customers.index', [
             'customers' => $this->customerService->filter($filters),
             'statuses' => Customer::STATUSES,
+            'villages' => app(CustomerStatsService::class)->villageOptions(),
         ]);
     }
 

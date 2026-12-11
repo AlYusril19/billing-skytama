@@ -39,6 +39,16 @@
             @endforeach
         </select>
     </div>
+
+    <div class="col-md-3">
+        <label for="filter-village" class="form-label">Desa</label>
+        <select id="filter-village" name="village" class="form-select">
+            <option value="">Semua desa</option>
+            @foreach($villages as $key => $name)
+                <option value="{{ $key }}" @selected(request('village') === (string) $key)>{{ $name }}</option>
+            @endforeach
+        </select>
+    </div>
 </x-filter>
 
 <x-table>

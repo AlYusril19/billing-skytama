@@ -34,6 +34,7 @@ Dashboard memperbarui diri setiap 30 detik (lihat penanda **● Live**):
 
 - **Hari ini**: uang masuk, tagihan jatuh tempo, setoran menunggu, kondisi router.
 - **Ringkasan periode**: total tagihan, sudah dibayar, sisa, lewat jatuh tempo. Saat dibuka, dashboard langsung menampilkan **periode bulan ini**. Kalau periode bulan ini belum ada, yang tampil adalah periode terdekat. Kalau belum ada periode sama sekali, periode bulan ini dibuat otomatis sebagai *draft* (belum ada tagihan, generate tetap dari menu Periode & Generate). Ganti periodenya lewat pilihan *Periode*, termasuk *Semua periode*.
+- **Pelanggan** (bila Anda boleh melihat pelanggan): angka besar = **pelanggan aktif**, termasuk yang sedang isolir (jumlah isolirnya tertulis di bawah angka). **Prospek** ditampilkan terpisah. Pelanggan **nonaktif / putus** tidak dicampur ke angka aktif: klik tombol **Nonaktif / putus** untuk membuka jumlahnya per desa. Pilih **Desa** di kanan atas kartu untuk melihat angka satu desa saja. Semua angka bisa diklik untuk membuka daftar pelanggan yang sudah tersaring (desa + status). Pelanggan yang diarsipkan tidak dihitung. Bagian ini diperbarui saat halaman dimuat ulang, tidak ikut pembaruan 30 detik.
 - **Grafik 14 hari**: uang masuk per hari, untuk melihat pola, misalnya ramai tiap tanggal berapa.
 
 ## 3. Review Suspend: bersikap tegas tapi manusiawi

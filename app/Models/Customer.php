@@ -161,6 +161,26 @@ class Customer extends Model
         return $this->alias ?: (string) $this->name;
     }
 
+    /**
+     * Filter desa memakai kunci desa (CollectionVillagePic::keyFor), sehingga
+     * "Sukamaju" dan " sukamaju " dianggap satu desa. "-" = kolom desa kosong.
+     */
+    public function scopeVillageKey($query, ?string $key)
+    {
+        return $query->when($key !== null && $key !== '', function ($q) use ($key) {
+            $spellings = static::withTrashed()->whereNotNull('village')->distinct()->pluck('village')
+                ->filter(fn ($v) => CollectionVillagePic::keyFor($v) === ($key === '-' ? null : $key))
+                ->values()->all();
+
+            $q->where(function ($q) use ($key, $spellings) {
+                $spellings ? $q->whereIn('customers.village', $spellings) : $q->whereRaw('1 = 0');
+                if ($key === '-') {
+                    $q->orWhereNull('customers.village');
+                }
+            });
+        });
+    }
+
     public function scopeStatus($query, $status)
     {
         return $query->when($status, function ($q) use ($status) {

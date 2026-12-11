@@ -14,6 +14,7 @@ use App\Services\Billing\BillingQueryService;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\BillingStatsService;
 use App\Services\BillingPeriod\BillingPeriodService;
+use App\Services\Customer\CustomerStatsService;
 use App\Services\Configuration\ConfigurationService;
 use App\Services\Deposit\DepositService;
 use App\Services\Network\NetworkQueryService;
@@ -178,7 +179,21 @@ class BillingController extends Controller
 
         $user = $request->user();
 
+        // Jumlah pelanggan per desa (hanya untuk yang boleh melihat pelanggan).
+        $customerVillage = $request->validate(['village' => ['nullable', 'string', 'max:150']])['village'] ?? null;
+        $customerStats = null;
+        if ($user->can('customers.view')) {
+            $villages = app(CustomerStatsService::class)->byVillage();
+            $customerStats = [
+                'village' => $customerVillage,
+                'village_name' => $villages->firstWhere('key', $customerVillage)['name'] ?? null,
+                'summary' => app(CustomerStatsService::class)->summary($customerVillage, $villages),
+                'villages' => $villages,
+            ];
+        }
+
         return view('billings.dashboard', [
+            'customerStats' => $customerStats,
             'today' => $stats->today(),
             'daily' => $stats->dailyCollections(14),
             'pendingReceipts' => $user->can('collection.approve-payment')

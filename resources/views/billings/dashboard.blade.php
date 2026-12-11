@@ -40,6 +40,9 @@
             @endforeach
         </select>
     </div>
+    @if(request()->filled('village'))
+        <input type="hidden" name="village" value="{{ request('village') }}">
+    @endif
 </x-filter>
 
 {{-- Hari ini: selalu tanpa filter periode. --}}
@@ -103,6 +106,10 @@
         </div>
     </div>
 </div>
+
+@if($customerStats !== null)
+    @include('billings._dashboard-customers', ['stats' => $customerStats, 'periodQuery' => $periodQuery])
+@endif
 
 <div class="row g-4 mb-4">
     <div class="col-lg-8">

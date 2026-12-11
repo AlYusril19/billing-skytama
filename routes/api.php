@@ -137,6 +137,8 @@ Route::prefix('v1')
             // Customer
             Route::get('customers', [CustomerController::class, 'index'])
                 ->middleware('perm:customers.view')->name('customers.index');
+            Route::get('customers/stats', [CustomerController::class, 'stats'])
+                ->middleware('perm:customers.view')->name('customers.stats');
             Route::post('customers', [CustomerController::class, 'store'])
                 ->middleware('perm:customers.create')->name('customers.store');
 

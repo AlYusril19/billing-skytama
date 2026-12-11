@@ -120,7 +120,7 @@ class CustomerService
     /**
      * Pencarian customer dengan filter (dipakai oleh API).
      *
-     * Filter: search, status, include_archived, per_page (maks 100).
+     * Filter: search, status, village (kunci desa, "-" = tanpa desa), include_archived, per_page (maks 100).
      */
     public function filter(array $filters)
     {
@@ -137,6 +137,7 @@ class CustomerService
             ->regular() // mitra reseller punya menu sendiri
             ->search($filters['search'] ?? null)
             ->status($filters['status'] ?? null)
+            ->villageKey($filters['village'] ?? null)
             ->with('services.package')
             ->withCount([
                 'billings as unpaid_billings_count' => fn ($query) => $query->where('status', 'unpaid'),

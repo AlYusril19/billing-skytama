@@ -546,6 +546,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | Method | URL | Nama route | Permission | Throttle | Controller@method |
 |---|---|---|---|---|---|
 | GET | `/api/v1/customers` | api.v1.customers.index | customers.view | api | Customer@index |
+| GET | `/api/v1/customers/stats` | api.v1.customers.stats | customers.view | api | Customer@stats |
 | POST | `/api/v1/customers` | api.v1.customers.store | customers.create | api | Customer@store |
 | POST | `/api/v1/customers/import` | api.v1.customers.import.store | customers.create | api, sensitive | CustomerImport@store |
 | GET | `/api/v1/customers/import/columns` | api.v1.customers.import.columns | customers.create | api | CustomerImport@columns |

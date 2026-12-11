@@ -272,8 +272,31 @@ Objek layanan (`services[]`):
 |---|---|
 | `search` | Cari di kode, nama KTP, nama alias, no. HP |
 | `status` | `prospect` \| `active` \| `inactive` |
+| `village` | Kunci desa dari `GET /customers/stats` (huruf kecil, spasi dirapikan; ejaan desa yang berbeda tetap satu desa). `-` = pelanggan tanpa desa |
 | `include_archived` | `1` = ikut tampilkan customer yang diarsipkan |
 | `per_page`, `page` | Pagination |
+
+### `GET /customers/stats`
+
+Jumlah pelanggan untuk dashboard (permission `customers.view`), sama dengan kartu *Pelanggan* di dashboard web.
+Pelanggan diarsipkan dan mitra reseller tidak dihitung. Query opsional `village` (kunci desa) → `summary` hanya untuk desa itu;
+`villages` selalu berisi semua desa (urut nama, *Tanpa desa* `-` paling akhir).
+
+- `active`: status pelanggan `active`, **termasuk isolir**; `isolir`: bagian dari `active` yang punya layanan `suspended`.
+- `inactive`: nonaktif / putus (tidak masuk angka utama); `prospect`: belum berlangganan; `total` = `active + inactive + prospect`.
+
+```json
+{
+  "data": {
+    "village": "kalikatir",
+    "summary": { "active": 114, "isolir": 0, "inactive": 4, "prospect": 0, "total": 118 },
+    "villages": [
+      { "key": "bangsri", "name": "Bangsri", "active": 0, "isolir": 0, "inactive": 1, "prospect": 0 },
+      { "key": "-", "name": "(Tanpa desa)", "active": 3, "isolir": 0, "inactive": 2, "prospect": 0 }
+    ]
+  }
+}
+```
 
 ### `GET /customers/{id | customer_code}`
 

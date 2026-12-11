@@ -7,6 +7,7 @@ use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Requests\UpdateCustomerRequest;
 use App\Http\Resources\CustomerResource;
 use App\Services\Customer\CustomerService;
+use App\Services\Customer\CustomerStatsService;
 use Illuminate\Http\Request;
 
 /**
@@ -24,13 +25,15 @@ class CustomerController extends Controller
     /**
      * GET /api/v1/customers
      *
-     * Query: search, status, include_archived (0/1), per_page (maks 100), page.
+     * Query: search, status, village (kunci desa dari /customers/stats, "-" = tanpa desa),
+     * include_archived (0/1), per_page (maks 100), page.
      */
     public function index(Request $request)
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:prospect,active,inactive'],
+            'village' => ['nullable', 'string', 'max:150'],
             'include_archived' => ['nullable', 'boolean'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
@@ -38,6 +41,23 @@ class CustomerController extends Controller
         return CustomerResource::collection(
             $this->customerService->filter($filters)
         );
+    }
+
+    /**
+     * GET /api/v1/customers/stats
+     *
+     * Jumlah pelanggan (aktif termasuk isolir, nonaktif, prospek) total dan per desa.
+     * Query: village (kunci desa, opsional) untuk ringkasan satu desa.
+     */
+    public function stats(Request $request, CustomerStatsService $stats)
+    {
+        $village = $request->validate(['village' => ['nullable', 'string', 'max:150']])['village'] ?? null;
+
+        return response()->json(['data' => [
+            'village' => $village,
+            'summary' => $stats->summary($village),
+            'villages' => $stats->byVillage(),
+        ]]);
     }
 
     /**
