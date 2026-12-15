@@ -62,6 +62,10 @@ Di production, setelah dibersihkan, cache dibangun ulang dengan `php artisan con
 
 - **"Server Gudang tidak dapat dihubungi"**: cek `APP_URL_API` dan apakah server Gudang menyala. Coba juga dengan `Invoke-WebRequest <APP_URL_API>/api/auth/me` dari server Billing.
 - **User ter-logout sendiri**: `EnsureGudangSessionValid` mendapati akunnya sudah dinonaktifkan atau tokennya dicabut di Gudang. Lihat Riwayat Aktivitas dengan event `auth.forced_logout` (Sesi diakhiri sistem).
+- **Perilaku Gudang sejak Gudang v1.7 (Des 2026)**, tanpa perubahan kode Billing (rincian: `gudang-by-claude/docs/CHANGES_v1.7.md` §C):
+  - Token akun Gudang yang statusnya bukan `aktif` ditolak 401 di semua endpoint, termasuk `/api/auth/me`. Billing sudah memperlakukannya sebagai token tidak valid, jadi hasilnya sama: user dikeluarkan.
+  - `POST /api/auth/logout` kini benar-benar mencabut token (dulu selalu error 500 di Gudang dan diabaikan oleh `rescue`).
+  - Gudang menghapus token yang **tidak dipakai lebih dari 60 hari** (`token:prune-idle`). Petugas yang lama tidak membuka aplikasi mobile akan diminta login ulang (401), bukan error.
 - **User keluar sendiri setelah ditinggal**: itu logout otomatis karena tidak ada aktivitas selama `SESSION_IDLE_TIMEOUT` menit (bawaan 10). Event `auth.idle_logout`, dengan `meta.source` `browser` (hitung mundur di layar) atau `server` (tab ditutup, JS tidak jalan, laptop tidur). Dashboard yang hanya dibiarkan terbuka tetap dianggap tidak aktif. Ubah batasnya di `.env`, lalu `php artisan config:cache`.
 - **Terlalu banyak percobaan login**: `LoginRateLimiter` menahan email dan IP itu sementara.
 
