@@ -79,13 +79,6 @@
           ['label' => 'Arsip Customer', 'can' => 'customers.archive', 'route' => 'customers.archived', 'active' => 'customers.archived'],
         ]],
 
-        // Loket tunai kantor.
-        ['label' => 'Kasir', 'icon' => 'bx-store-alt', 'children' => [
-          ['label' => 'Layani Pembayaran', 'can' => 'cashier.operate', 'route' => 'cashier.index', 'active' => ['cashier.index', 'cashier.receipt']],
-          ['label' => 'Laporan Kas', 'can' => 'cashier.operate|cashier.report', 'route' => 'cashier.report', 'active' => 'cashier.report'],
-          ['label' => 'Izin Cetak Ulang', 'badge' => 'reprint_requests', 'can' => 'receipts.reprint', 'route' => 'receipts.reprint-requests.index', 'active' => 'receipts.reprint-requests.*'],
-        ]],
-
         // Transaksi penagihan: buat tagihan → lihat tagihan → terima pembayaran.
         ['label' => 'Penagihan', 'icon' => 'bx-receipt', 'children' => [
           ['label' => 'Periode & Generate', 'can' => 'billing-periods.view|billing-periods.manage', 'route' => 'billing-periods.index', 'active' => 'billing-periods.*'],
@@ -95,6 +88,13 @@
           ['label' => 'Refund Pelanggan', 'can' => 'deposits.view', 'route' => 'refunds.index', 'active' => ['refunds.*']],
           ['label' => 'Kompensasi', 'can' => 'compensations.view', 'route' => 'compensations.index', 'active' => 'compensations.*'],
           ['label' => 'Saldo Awal (Migrasi)', 'can' => 'billing.opening-balance', 'route' => 'opening-balances.index', 'active' => 'opening-balances.*'],
+        ]],
+
+        // Loket tunai kantor.
+        ['label' => 'Kasir', 'icon' => 'bx-store-alt', 'children' => [
+          ['label' => 'Layani Pembayaran', 'can' => 'cashier.operate', 'route' => 'cashier.index', 'active' => ['cashier.index', 'cashier.receipt']],
+          ['label' => 'Laporan Kas', 'can' => 'cashier.operate|cashier.report', 'route' => 'cashier.report', 'active' => 'cashier.report'],
+          ['label' => 'Izin Cetak Ulang', 'badge' => 'reprint_requests', 'can' => 'receipts.reprint', 'route' => 'receipts.reprint-requests.index', 'active' => 'receipts.reprint-requests.*'],
         ]],
 
         // Mitra reseller: terpisah dari layanan pelanggan biasa (invoice per mitra tiap bulan + cashback).
@@ -193,12 +193,51 @@
           ];
       }
       $isCollector = $authUser && \App\Models\Collector::where('user_id', $authUser->id)->where('is_active', true)->exists();
+
+      // Menu kerja utama per role tampil paling atas (setelah Dashboard), diambil dari grupnya.
+      // Admin / operator / superadmin memakai urutan grup biasa (Pelanggan → Penagihan → Kasir → ...).
+      $roleNames = $authUser ? $authUser->getRoleNames() : collect();
+      $isStaff = $authUser && ($authUser->isSuperAdmin() || $roleNames->intersect([\App\Support\Permissions::ADMIN, \App\Support\Permissions::OPERATOR])->isNotEmpty());
+      $workMenu = match (true) {
+          ! $authUser || $isStaff || $authUser->isMitraAccount() => [],
+          $isCollector || $roleNames->contains(\App\Support\Permissions::COLLECTOR) => [
+              'collection.my.index' => 'bx-task', 'collection.app' => 'bx-mobile', 'billings.payment-matrix' => 'bx-table',
+          ],
+          $roleNames->contains(\App\Support\Permissions::CASHIER) => [
+              'cashier.index' => 'bx-store-alt', 'cashier.report' => 'bx-spreadsheet', 'receipts.reprint-requests.index' => 'bx-printer',
+          ],
+          default => [],
+      };
+      if ($workMenu !== []) {
+          $pinned = [];
+          foreach ($menu as $i => $group) {
+              foreach ($group['children'] ?? [] as $j => $child) {
+                  if (isset($workMenu[$child['route']])) {
+                      $pinned[$child['route']] = $child + ['icon' => $workMenu[$child['route']]];
+                      unset($menu[$i]['children'][$j]);
+                  }
+              }
+          }
+          $pinned = array_values(array_filter(array_map(fn ($route) => $pinned[$route] ?? null, array_keys($workMenu))));
+          if ($pinned !== []) {
+              $menu = array_merge(
+                  [array_shift($menu), ['header' => 'Menu Kerja']],
+                  $pinned,
+                  [['header' => 'Menu Lainnya']],
+                  $menu,
+              );
+          }
+      }
       $allowed = fn (array $item) => (! isset($item['can']) || ($authUser && $authUser->canAny(explode('|', $item['can']))))
           && (empty($item['collector']) || $isCollector)
           && (empty($item['superadmin']) || ($authUser && $authUser->isSuperAdmin()));
       $isActive = fn (array $item) => request()->routeIs(...(array) $item['active']);
       $visible = [];
       foreach ($menu as $item) {
+          if (isset($item['header'])) {
+              $visible[] = $item;
+              continue;
+          }
           if (isset($item['children'])) {
               $item['children'] = array_values(array_filter($item['children'], $allowed));
               if ($item['children'] === []) {
@@ -212,10 +251,15 @@
           }
           $visible[] = $item;
       }
+      // Judul bagian yang tidak diikuti menu apa pun ikut disembunyikan.
+      $visible = array_values(array_filter($visible, fn ($item, $i) => ! isset($item['header'])
+          || (isset($visible[$i + 1]) && ! isset($visible[$i + 1]['header'])), ARRAY_FILTER_USE_BOTH));
     @endphp
 
     @foreach($visible as $item)
-      @isset($item['children'])
+      @if(isset($item['header']))
+        <li class="menu-header small text-uppercase"><span class="menu-header-text">{{ $item['header'] }}</span></li>
+      @elseif(isset($item['children']))
         <li class="menu-item {{ $item['isActive'] ? 'active open' : '' }}" data-badge-group>
           <a href="javascript:void(0);" class="menu-link menu-toggle">
             <i class="menu-icon tf-icons bx {{ $item['icon'] }}" aria-hidden="true"></i>
@@ -234,12 +278,12 @@
         </li>
       @else
         <li class="menu-item {{ $item['isActive'] ? 'active' : '' }}">
-          <a href="{{ route($item['route']) }}" class="menu-link" @if($item['isActive']) aria-current="page" @endif>
+          <a href="{{ route($item['route']) }}" class="menu-link" @if($item['isActive']) aria-current="page" @endif @isset($item['badge']) data-badge-key="{{ $item['badge'] }}" @endisset>
             <i class="menu-icon tf-icons bx {{ $item['icon'] }}" aria-hidden="true"></i>
             <div>{{ $item['label'] }}</div>
           </a>
         </li>
-      @endisset
+      @endif
     @endforeach
 
     {{-- Panduan selalu ada: isinya menyesuaikan hak akses user. Akun mitra memakai menu Panduan portalnya. --}}
