@@ -27,7 +27,7 @@ class CommentService
     {
         return Comment::withTrashed()
             ->where('commentable_type', $subject->getMorphClass())->where('commentable_id', $subject->getKey())
-            ->with(['user:id,name,photo', 'mentions:id,name'])
+            ->with(['user:id,name,photo,email,nohp,role,status', 'user.roles:id,name', 'mentions:id,name'])
             ->orderBy('created_at')->orderBy('id')->get();
     }
 

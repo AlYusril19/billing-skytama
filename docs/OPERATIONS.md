@@ -340,6 +340,12 @@ Sejak Des 2026 user bisa mengganti foto, biodata, dan ID Telegram dari **Profil 
 Keamanan, tata letak sama dengan web Teknisi & Gudang; klik foto = popup). Foto dipotong persegi 600 px JPEG
 (`Auth\ProfilePhoto`) lalu dikirim ke Gudang `PUT /api/user/profile-update`; biodata lewat `PUT /api/user/update`
 (`ApiAuthService::updateProfile/updatePhoto`). Email tetap hanya bisa diubah di Gudang.
+
+**Popup profil rekan (Des 2026):** klik foto/nama di komentar (`components/comments`, termasuk portal mitra) dan
+header chat → popup foto, nama, role, status, email, no HP (+ WhatsApp). Komponen `<x-profil-rekan :user>` +
+modal `layouts/partials/profil-rekan` (dimuat di `layouts/app`). Data dari tabel `users` lokal; karena itu
+`CommentService::thread` dan `ChatService` (buka percakapan) ikut memuat kolom email/nohp/role/status.
+Alamat, tanggal lahir, ID Telegram tidak dikirim ke halaman.
 Tanpa foto (atau foto gagal dimuat) → inisial nama.
 
 Bila `APP_URL_API` adalah alamat internal (mis. `127.0.0.1`) yang tidak bisa dibuka dari browser user,

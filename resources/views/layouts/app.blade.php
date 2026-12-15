@@ -51,6 +51,7 @@
 
 </div>
 
+@include('layouts.partials.profil-rekan')
 @include('layouts.partials.scripts')
 
 </body>

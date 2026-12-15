@@ -51,9 +51,9 @@
                 <div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom">
                     <a href="{{ route('chat.index') }}" class="btn btn-sm btn-icon btn-text-secondary d-md-none" aria-label="Kembali ke daftar percakapan"><i class="bx bx-arrow-back" aria-hidden="true"></i></a>
                     @php($presence = \App\Support\Presence::payload($other))
-                    <x-user-avatar :user="$other" :online="$presence['online']" data-chat-presence-avatar />
+                    <x-profil-rekan :user="$other"><x-user-avatar :user="$other" :online="$presence['online']" data-chat-presence-avatar /></x-profil-rekan>
                     <div class="min-w-0">
-                        <div class="fw-semibold text-truncate">{{ $other?->name ?? 'User dihapus' }}</div>
+                        <div class="fw-semibold text-truncate"><x-profil-rekan :user="$other"><span class="profil-rekan-nama">{{ $other?->name ?? 'User dihapus' }}</span></x-profil-rekan></div>
                         <small class="d-block text-truncate">
                             <span class="chat-presence {{ $presence['online'] ? 'is-online' : '' }}" data-chat-presence aria-live="polite">{{ $presence['label'] }}</span>
                             @if($other && $other->billingRoleNames())<span class="text-muted"> · {{ implode(', ', $other->billingRoleNames()) }}</span>@endif

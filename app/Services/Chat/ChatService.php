@@ -75,7 +75,8 @@ class ChatService
     {
         abort_unless($this->canUse($me), 403, 'Akun Anda tidak bisa memakai chat.');
 
-        return ChatConversation::forUser($me)->with('userOne:id,name,photo,last_seen_at', 'userTwo:id,name,photo,last_seen_at')->findOrFail($id);
+        // kolom kerja ikut dimuat untuk popup profil rekan di header chat (<x-profil-rekan>)
+        return ChatConversation::forUser($me)->with('userOne:id,name,photo,email,nohp,role,status,last_seen_at', 'userTwo:id,name,photo,email,nohp,role,status,last_seen_at', 'userOne.roles:id,name', 'userTwo.roles:id,name')->findOrFail($id);
     }
 
     /**

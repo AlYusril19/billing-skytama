@@ -32,10 +32,10 @@
         @forelse($thread as $comment)
             <li class="list-group-item comment-item" id="komentar-{{ $comment->id }}">
                 <div class="d-flex gap-2 align-items-start">
-                    <x-user-avatar :user="$comment->user" />
+                    <x-profil-rekan :user="$comment->user"><x-user-avatar :user="$comment->user" /></x-profil-rekan>
                     <div class="flex-grow-1 min-w-0">
                         <div class="d-flex flex-wrap align-items-center gap-1 small">
-                            <span class="fw-semibold text-body">{{ $comment->user?->name ?? 'User dihapus' }}</span>
+                            <x-profil-rekan :user="$comment->user"><span class="fw-semibold text-body profil-rekan-nama">{{ $comment->user?->name ?? 'User dihapus' }}</span></x-profil-rekan>
                             <span class="text-muted">·</span>
                             <x-time :at="$comment->created_at" class="text-muted" />
                         </div>
