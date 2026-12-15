@@ -42,6 +42,7 @@ class MitraController extends Controller
 
     public function create()
     {
+        $this->syncMitraAccounts();
         $service = new CustomerService(['price_components' => app(DedicatedPricing::class)->defaults()]);
         $service->setRelation('customer', new \App\Models\Customer);
 
@@ -112,6 +113,7 @@ class MitraController extends Controller
         $this->ensure($service);
 
         $service->load('customer');
+        $this->syncMitraAccounts();
 
         return view('mitras.edit', [
             'service' => $service,
@@ -274,5 +276,11 @@ class MitraController extends Controller
     private function ensure(CustomerService $service): void
     {
         abort_unless($service->isMitra(), 404);
+    }
+
+    /** Akun mitra Gudang yang belum pernah login ikut bisa dipilih (disalin dulu; gagal = daftar lama). */
+    private function syncMitraAccounts(): void
+    {
+        app(\App\Services\Auth\ApiAuthService::class)->syncMitraAccounts(session('api_token'));
     }
 }

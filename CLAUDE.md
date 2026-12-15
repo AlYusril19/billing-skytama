@@ -11,7 +11,8 @@ Port dev 8081, DB clone `by_claude_billing` (jangan sentuh DB `billing` asli).
 ## Ketergantungan ke Web Gudang
 
 Billing memakai API gudang hanya untuk login dan akun: `POST /api/auth/login` (`application=billing`),
-`GET /api/auth/me`, `POST /api/auth/logout`, `PUT /api/user/update`, lewat
+`GET /api/auth/me`, `POST /api/auth/logout`, `PUT /api/user/update`, dan (sejak Gudang v1.9.2)
+`GET /api/get-user-mitra` untuk menyalin akun mitra yang belum pernah login, lewat
 `App\Services\Auth\ApiAuthService`. Di test, gudang selalu dipalsukan (`FakesGudang`).
 
 - Kontrak endpoint: `C:\xampp\htdocs\gudang-by-claude\docs\API.md` §4 dan §7.6.

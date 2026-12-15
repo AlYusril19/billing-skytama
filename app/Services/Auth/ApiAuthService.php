@@ -9,6 +9,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -276,6 +277,53 @@ class ApiAuthService
         $user->save();
 
         return $user;
+    }
+
+    /**
+     * Salin semua akun Gudang ber-role mitra (GET /api/get-user-mitra, Gudang v1.9.2) ke users lokal,
+     * memakai token admin yang sedang login. User lokal biasanya baru dibuat saat login, jadi tanpa ini
+     * akun mitra yang belum pernah login tidak bisa ditautkan di Mitra Reseller.
+     * Paling sering sekali per $ttl detik. Gudang lama (404) / mati / token ditolak = diam, data lokal tetap.
+     *
+     * @return int jumlah akun mitra yang disalin
+     */
+    public function syncMitraAccounts(?string $token, int $ttl = 300): int
+    {
+        if (! $token || Cache::has('gudang_mitra_sync')) {
+            return 0;
+        }
+        // ditandai sebelum memanggil Gudang: gagal pun tidak diulang di setiap halaman
+        Cache::put('gudang_mitra_sync', now()->timestamp, $ttl);
+
+        try {
+            $response = $this->send(fn (PendingRequest $http) => $http->withToken($token)->get($this->baseUrl.'/api/get-user-mitra'));
+        } catch (\Throwable $e) {
+            Log::info('Sinkron akun mitra dari Gudang dilewati: '.$e->getMessage());
+
+            return 0;
+        }
+
+        $accounts = $response->successful() ? $response->json() : null;
+        if (! is_array($accounts)) {
+            return 0;
+        }
+
+        $count = 0;
+        foreach ($accounts as $account) {
+            // jaga-jaga: hanya akun ber-role mitra di Gudang yang disalin lewat jalur ini
+            if (! is_array($account) || empty($account['id']) || empty($account['email'])
+                || strtolower(trim((string) ($account['role'] ?? ''))) !== \App\Support\Permissions::GUDANG_MITRA) {
+                continue;
+            }
+            try {
+                $this->syncUser($account);
+                $count++;
+            } catch (\Throwable $e) {
+                Log::warning('Sinkron akun mitra Gudang #'.$account['id'].' gagal: '.$e->getMessage());
+            }
+        }
+
+        return $count;
     }
 
     /** Segarkan role, status & foto dari Gudang (tanpa membuat user baru). */

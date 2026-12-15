@@ -27,6 +27,9 @@ class UserAccessController extends Controller
             'status' => ['nullable', 'in:aktif,nonaktif,semua'],
         ]);
 
+        // akun mitra Gudang yang belum pernah login ikut tampil (filter "Akun mitra")
+        app(\App\Services\Auth\ApiAuthService::class)->syncMitraAccounts(session('api_token'));
+
         $users = User::query()
             ->with(['roles', 'mitraProfile.services'])
             // Bawaan hanya akun aktif; akun nonaktif tampil bila difilter.
