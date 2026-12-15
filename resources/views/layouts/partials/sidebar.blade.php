@@ -72,6 +72,9 @@
       $menu = [
         ['label' => 'Dashboard', 'icon' => 'bx-home-circle', 'route' => 'billings.dashboard', 'active' => 'billings.dashboard'],
 
+        // Judul bagian; yang tidak diikuti menu apa pun (untuk role tertentu) otomatis disembunyikan.
+        ['header' => 'Pelanggan & Penagihan'],
+
         ['label' => 'Pelanggan', 'icon' => 'bx-user', 'children' => [
           ['label' => 'Customer', 'can' => 'customers.view', 'route' => 'customers.index', 'active' => ['customers.index', 'customers.create', 'customers.edit', 'customers.show', 'customers.services.*', 'customers.billing-history', 'customers.outstanding']],
           ['label' => 'Layanan Pelanggan', 'can' => 'services.view', 'route' => 'services.index', 'active' => 'services.*'],
@@ -91,14 +94,14 @@
         ]],
 
         // Loket tunai kantor.
-        ['label' => 'Kasir', 'icon' => 'bx-store-alt', 'children' => [
+        ['label' => 'Kasir', 'icon' => 'bx-wallet', 'children' => [
           ['label' => 'Layani Pembayaran', 'can' => 'cashier.operate', 'route' => 'cashier.index', 'active' => ['cashier.index', 'cashier.receipt']],
           ['label' => 'Laporan Kas', 'can' => 'cashier.operate|cashier.report', 'route' => 'cashier.report', 'active' => 'cashier.report'],
           ['label' => 'Izin Cetak Ulang', 'badge' => 'reprint_requests', 'can' => 'receipts.reprint', 'route' => 'receipts.reprint-requests.index', 'active' => 'receipts.reprint-requests.*'],
         ]],
 
         // Mitra reseller: terpisah dari layanan pelanggan biasa (invoice per mitra tiap bulan + cashback).
-        ['label' => 'Mitra Reseller', 'icon' => 'bx-store-alt', 'children' => [
+        ['label' => 'Mitra Reseller', 'icon' => 'bx-buildings', 'children' => [
           ['label' => 'Daftar Mitra', 'can' => 'mitras.view', 'route' => 'mitras.index', 'active' => 'mitras.*'],
           ['label' => 'Revenue Share', 'can' => 'revenue-shares.view', 'route' => 'revenue-shares.index', 'active' => 'revenue-shares.*'],
         ]],
@@ -124,6 +127,8 @@
         ]],
 
         // Infrastruktur MikroTik / PPPoE.
+        ['header' => 'Jaringan & Laporan'],
+
         ['label' => 'Jaringan', 'icon' => 'bx-network-chart', 'children' => [
           ['label' => 'Dashboard Jaringan', 'badge' => 'routers_offline', 'can' => 'network.view', 'route' => 'network.dashboard', 'active' => 'network.dashboard'],
           ['label' => 'Monitoring Client', 'badge' => 'clients_down', 'can' => 'network.view|network.monitoring.view', 'route' => 'network.monitoring.index', 'active' => 'network.monitoring.*'],
@@ -144,6 +149,8 @@
         ]],
 
         // Data acuan produk yang dipakai saat membuat layanan.
+        ['header' => 'Pengaturan'],
+
         ['label' => 'Master Data', 'icon' => 'bx-package', 'children' => [
           ['label' => 'Katalog Layanan', 'can' => 'catalog.view|catalog.manage', 'route' => 'service-catalogs.index', 'active' => 'service-catalogs.*'],
           ['label' => 'Paket Layanan', 'can' => 'catalog.view|catalog.manage', 'route' => 'service-packages.index', 'active' => 'service-packages.*'],
@@ -161,7 +168,7 @@
         ]],
 
         // Phase 13: konten website publik (modul landing/).
-        ['label' => 'Konfigurasi Landing Page', 'icon' => 'bx-globe', 'children' => [
+        ['label' => 'Landing Page', 'icon' => 'bx-globe', 'children' => [
           ['label' => 'Ringkasan & Pengaturan', 'can' => 'landing.view', 'route' => 'landing.admin.index', 'active' => ['landing.admin.index', 'landing.admin.settings.*']],
           ['label' => 'Slider / Banner', 'can' => 'landing.view', 'route' => 'landing.admin.banners.index', 'active' => 'landing.admin.banners.*'],
           ['label' => 'Tampilan Paket', 'can' => 'landing.view', 'route' => 'landing.admin.packages.index', 'active' => 'landing.admin.packages.*'],
@@ -241,6 +248,12 @@
           if (isset($item['children'])) {
               $item['children'] = array_values(array_filter($item['children'], $allowed));
               if ($item['children'] === []) {
+                  continue;
+              }
+              if (count($item['children']) === 1) {
+                  $item = $item['children'][0] + ['icon' => $item['icon']];
+                  $item['isActive'] = $isActive($item);
+                  $visible[] = $item;
                   continue;
               }
               $item['isActive'] = collect($item['children'])->contains(fn ($child) => $isActive($child));

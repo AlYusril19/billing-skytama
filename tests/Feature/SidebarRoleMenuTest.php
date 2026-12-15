@@ -52,7 +52,40 @@ class SidebarRoleMenuTest extends TestCase
 
         $this->assertNotContains('Menu Kerja', $labels);
         $this->assertSame('Dashboard', $labels[0]);
-        $this->assertSame('Pelanggan', $labels[1]);
+        $this->assertSame(['Pelanggan & Penagihan', 'Pelanggan'], array_slice($labels, 1, 2));
         $this->assertLessThan(array_search('Kasir', $labels), array_search('Penagihan', $labels));
+    }
+
+    public function test_admin_menu_is_split_into_titled_sections(): void
+    {
+        $labels = $this->sidebar(User::factory()->withBillingRole('admin')->create());
+
+        $sections = ['Pelanggan & Penagihan', 'Jaringan & Laporan', 'Pengaturan', 'Bantuan'];
+        $positions = array_map(fn ($h) => array_search($h, $labels, true), $sections);
+        $this->assertNotContains(false, $positions);
+        $sorted = $positions;
+        sort($sorted);
+        $this->assertSame($sorted, $positions);
+        $this->assertContains('Landing Page', $labels);
+        $this->assertNotContains('Konfigurasi Landing Page', $labels);
+    }
+
+    public function test_group_with_single_visible_item_is_shown_as_direct_link(): void
+    {
+        $html = $this->actingAs(User::factory()->withBillingRole('operator')->create())
+            ->get(route('inbox.index'))->assertOk()->getContent();
+
+        // Operator hanya boleh Review Restore: tampil langsung, bukan dropdown "Suspend & Restore".
+        $this->assertStringNotContainsString('<div>Suspend &amp; Restore</div>', $html);
+        $this->assertMatchesRegularExpression('#<a href="[^"]+" class="menu-link"[^>]*>\s*<i class="menu-icon tf-icons bx bx-block"[^>]*></i>\s*<div>Review Restore</div>#', $html);
+    }
+
+    public function test_cashier_and_mitra_groups_use_different_icons(): void
+    {
+        $html = $this->actingAs(User::factory()->withBillingRole('admin')->create())
+            ->get(route('inbox.index'))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('#bx-wallet"[^>]*></i>\s*<div>Kasir</div>#', $html);
+        $this->assertMatchesRegularExpression('#bx-buildings"[^>]*></i>\s*<div>Mitra Reseller</div>#', $html);
     }
 }

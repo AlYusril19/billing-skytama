@@ -1,6 +1,6 @@
 # Panduan Mengelola Website (Landing Page)
 
-Website publik SKYTAMA dikelola dari menu **Konfigurasi Landing Page**. Yang Anda ubah di sini langsung tampil untuk calon pelanggan.
+Website publik SKYTAMA dikelola dari menu **Pengaturan → Landing Page**. Yang Anda ubah di sini langsung tampil untuk calon pelanggan.
 
 ## Yang bisa diatur
 

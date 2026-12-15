@@ -1,6 +1,6 @@
 # Landing Page SKYTAMA (Phase 13)
 
-Website publik pengganti skytama.com. Kontennya dikelola dari dashboard Billing lewat menu **Konfigurasi Landing Page**.
+Website publik pengganti skytama.com. Kontennya dikelola dari dashboard Billing lewat menu **Pengaturan → Landing Page**.
 
 **Pembagian tanggung jawab:**
 
@@ -16,7 +16,7 @@ Semua kode landing ada di folder **`landing/`** dengan namespace `Landing\`. Tit
 | `composer.json` | Autoload `"Landing\\": "landing/src/"` |
 | `bootstrap/providers.php` | Mendaftarkan `Landing\LandingServiceProvider` |
 | `app/Support/Permissions.php` | Grup permission `landing` (8 permission), semuanya masuk ke default role `admin` |
-| `resources/views/layouts/partials/sidebar.blade.php` | Grup menu "Konfigurasi Landing Page" |
+| `resources/views/layouts/partials/sidebar.blade.php` | Grup menu "Landing Page" (bagian Pengaturan) |
 | `app/Models/AuditLog.php` | Label modul audit `landing` |
 | `app/Services/PublicCatalog/PublicCatalogService.php` (baru) | Data publik Billing: profil perusahaan dan paket aktif |
 | `app/Http/Controllers/Api/V1/PublicCatalogController.php` (baru) + `routes/api.php` | API publik `GET /api/v1/public/company` dan `GET /api/v1/public/packages` |
@@ -131,7 +131,7 @@ Form /daftar (validasi + honeypot + rate limit 3/10 menit & 10/hari per IP)
 
 ## 6. Konfigurasi Landing Page (dashboard)
 
-Menu sidebar **Konfigurasi Landing Page** berisi:
+Menu sidebar **Landing Page** (bagian Pengaturan) berisi:
 
 - **Ringkasan & Pengaturan:** status gateway, data dari Billing, nomor WA Admin/Sales, hero, profil, keunggulan, area jangkauan, testimoni, sosmed, SEO.
 - **Slider / Banner:** tambah, edit, hapus, urutan, aktif, periode tayang.

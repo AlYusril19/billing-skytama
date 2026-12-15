@@ -46,7 +46,7 @@ class AdminToolsTest extends LandingTestCase
             $this->actingAs($admin)->get($url)->assertOk();
         }
 
-        $this->actingAs($admin)->get(route('billings.dashboard'))->assertSee('Konfigurasi Landing Page');
+        $this->actingAs($admin)->get(route('billings.dashboard'))->assertSee('<div>Landing Page</div>', false);
     }
 
     public function test_package_list_renders_many_packages_with_promo_and_states(): void
@@ -72,7 +72,7 @@ class AdminToolsTest extends LandingTestCase
         $this->actingAs($operator)->post(route('landing.admin.banners.store'), ['title' => 'X', 'image' => $this->png()])->assertForbidden();
         $this->actingAs($operator)->put(route('landing.admin.settings.update'), ['whatsapp_admin' => '0811'])->assertForbidden();
         $this->assertSame(0, Banner::count());
-        $this->actingAs($operator)->get(route('billings.dashboard'))->assertDontSee('Konfigurasi Landing Page');
+        $this->actingAs($operator)->get(route('billings.dashboard'))->assertDontSee('<div>Landing Page</div>', false);
     }
 
     public function test_view_only_role_cannot_manage(): void
