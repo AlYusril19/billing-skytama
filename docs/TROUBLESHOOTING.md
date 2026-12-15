@@ -50,6 +50,7 @@ Di production, setelah dibersihkan, cache dibangun ulang dengan `php artisan con
 
 | Gejala | Penyebab | Penanganan |
 |---|---|---|
+| `/mitras` error 500: `Table 'mitra_invoice_takedowns' doesn't exist`, padahal `migrate:status` tidak ada yang Pending (produksi, 15 Des 2026) | Migration lama `2026_12_16_100000_add_mitra_reseller_menu` diubah di v0.1.13 (tambah tabel takedown, konfigurasi `mitra_prorate_days`, izin `mitras.invoices.takedown`) setelah versi v0.1.12-nya sudah dijalankan di server. Laravel tidak menjalankan ulang migration yang sudah tercatat | Migration baru `2026_12_20_100000_lengkapi_mitra_reseller_takedown` (idempoten) membuat bagian yang hilang: `php artisan migrate --force`. **Jangan ubah migration yang sudah pernah di-deploy; selalu buat migration baru.** |
 | `Unknown column 'restore_outstanding'` saat Restore di Review Restore | Nilai hitungan yang ditempel ke model ikut tersimpan oleh `update()` | Nilai itu ditandai dengan `syncOriginalAttributes()` di `BillingStatsService::restoreCandidates`. Pola yang sama wajib dipakai untuk atribut hitungan baru. |
 | Throttle 429 muncul di halaman lain setelah banyak aksi di satu halaman | `throttle:N,1` memakai satu kunci untuk semua route | Ganti dengan limiter bernama (`action`, `sensitive`, `notify`). |
 | NIK di Excel berubah menjadi `3,5E+15` atau digit terakhir jadi 0 | Excel menyimpan NIK sebagai angka | Isi di template yang kolomnya berformat teks, atau pakai *Paste Values*. Import menolak NIK berbentuk angka. |
