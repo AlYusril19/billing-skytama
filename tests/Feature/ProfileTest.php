@@ -18,7 +18,13 @@ class ProfileTest extends TestCase
             ->get('/profile')
             ->assertOk()
             ->assertSee('Budi Admin')
-            ->assertSee('dikelola di aplikasi Gudang')
+            ->assertSee('Data akun')
+            ->assertSee(route('profile.update'), false)
+            ->assertSee('data-bs-target="#modalFotoProfil"', false); // klik foto = popup
+
+        // form ganti password ada di tab Keamanan
+        $this->actingAs($user)->get('/profile?menu=security')
+            ->assertOk()
             ->assertSee(route('password.update'), false);
     }
 

@@ -223,6 +223,70 @@ class ApiAuthService
     }
 
     /**
+     * Simpan biodata / ID Telegram user ke Gudang (PUT /api/user/update, endpoint yang sama dengan ganti
+     * password), lalu salinan lokal ikut diperbarui. Email tidak bisa diubah lewat API ini (hanya di Gudang).
+     *
+     * @param  array<string, mixed>  $data  name, nohp, id_telegram, alamat, tanggal_lahir (sebagian)
+     *
+     * @throws ValidationException ditolak Gudang (422)
+     * @throws GudangRequestException Gudang gagal / tidak dapat dihubungi / token ditolak
+     */
+    public function updateProfile(User $user, ?string $token, array $data): void
+    {
+        $data = array_intersect_key($data, array_flip(['name', 'nohp', 'id_telegram', 'alamat', 'tanggal_lahir']));
+
+        $this->gudangUpdate($token, fn (PendingRequest $http) => $http->put($this->baseUrl.'/api/user/update', $data));
+
+        $user->forceFill($data + ['last_sync_at' => now()])->save();
+    }
+
+    /**
+     * Ganti foto profil di Gudang (POST multipart + _method=PUT ke /api/user/profile-update), lalu path foto
+     * lokal ikut diperbarui. $jpeg sudah dikecilkan (ProfilePhoto::prepare) supaya di bawah batas 2 MB Gudang.
+     *
+     * @throws ValidationException ditolak Gudang (422)
+     * @throws GudangRequestException Gudang gagal / tidak dapat dihubungi / token ditolak
+     */
+    public function updatePhoto(User $user, ?string $token, string $jpeg): void
+    {
+        $response = $this->gudangUpdate($token, fn (PendingRequest $http) => $http
+            ->attach('photo', $jpeg, 'profil.jpg', ['Content-Type' => 'image/jpeg'])
+            ->post($this->baseUrl.'/api/user/profile-update', ['_method' => 'PUT']));
+
+        // balasan Gudang: photo_url "/storage/photos/x.jpg" → simpan "photos/x.jpg" seperti hasil sinkron login
+        $url = (string) $response->json('photo_url');
+        $path = $url !== '' ? ltrim(preg_replace('#^.*?/storage/#', '', (string) parse_url($url, PHP_URL_PATH)), '/') : null;
+        $user->forceFill(['photo' => $path ?: $user->photo, 'last_sync_at' => now()])->save();
+    }
+
+    /** Kirim perubahan profil ke Gudang dengan token sesi; 422 → ValidationException, gagal lain → GudangRequestException. */
+    private function gudangUpdate(?string $token, callable $request): Response
+    {
+        if (! $token) {
+            throw new GudangRequestException('Sesi Gudang tidak ditemukan. Silakan login ulang.');
+        }
+
+        try {
+            $response = $this->send(fn (PendingRequest $http) => $request($http->withToken($token)->timeout(30)));
+        } catch (GudangUnavailableException) {
+            throw new GudangRequestException('Gudang tidak dapat dihubungi. Perubahan belum disimpan, coba lagi nanti.');
+        }
+
+        if ($response->status() === 422) {
+            $errors = (array) $response->json('errors', []);
+            throw ValidationException::withMessages($errors !== []
+                ? array_map(fn ($m) => (array) $m, $errors)
+                : ['profile' => [$response->json('message', 'Data ditolak Gudang.')]]);
+        }
+
+        if (! $response->successful()) {
+            throw new GudangRequestException('Gudang menolak perubahan (kode '.$response->status().'). Coba login ulang.');
+        }
+
+        return $response;
+    }
+
+    /**
      * Tolak token di sisi billing (token sudah tidak berlaku di Gudang).
      */
     protected function forgetTokenLocally(string $token): void

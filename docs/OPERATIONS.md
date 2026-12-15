@@ -336,6 +336,10 @@ Uji di sandbox: pakai nomor VA/kartu uji dari dokumentasi Duitku (menu Testing).
 Foto diambil dari aplikasi Gudang (field `photo` = path di disk public Gudang, mis. `photos/abc.jpg`)
 dan ditampilkan dari `{Gudang}/storage/photos/abc.jpg` di navbar, halaman **Profil Saya**, dan
 **Akses User**. Foto diperbarui saat login dan saat validasi sesi berkala (±5 menit).
+Sejak Des 2026 user bisa mengganti foto, biodata, dan ID Telegram dari **Profil Saya** (tab Akun / Notifikasi /
+Keamanan, tata letak sama dengan web Teknisi & Gudang; klik foto = popup). Foto dipotong persegi 600 px JPEG
+(`Auth\ProfilePhoto`) lalu dikirim ke Gudang `PUT /api/user/profile-update`; biodata lewat `PUT /api/user/update`
+(`ApiAuthService::updateProfile/updatePhoto`). Email tetap hanya bisa diubah di Gudang.
 Tanpa foto (atau foto gagal dimuat) → inisial nama.
 
 Bila `APP_URL_API` adalah alamat internal (mis. `127.0.0.1`) yang tidak bisa dibuka dari browser user,

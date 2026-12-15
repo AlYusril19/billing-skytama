@@ -51,7 +51,9 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/login` |  | _belum login_ | login | AuthenticatedSession@store |
 | POST | `/logout` | logout | _login_ |  | AuthenticatedSession@destroy |
 | PUT | `/password` | password.update | _login_ | sensitive | Password@update |
-| GET | `/profile` | profile.edit | _login_ |  | Profile@edit |
+| GET | `/profile` | profile.edit | _login_ |  | Profile@edit (`?menu=account\|notification\|security`) |
+| PUT | `/profile` | profile.update | _login_ | action | Profile@update (biodata / ID Telegram → Gudang `user/update`) |
+| POST | `/profile/photo` | profile.photo | _login_ | action | Profile@updatePhoto (potong persegi 600 px JPEG → Gudang `user/profile-update`) |
 | POST | `/session/ping` | session.ping | _login_ | 60,1 | AuthenticatedSession@ping |
 
 ### Customer

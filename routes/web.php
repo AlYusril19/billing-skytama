@@ -117,9 +117,11 @@ Route::prefix('portal')->name('portal.')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    // Data profil dikelola di Gudang: halaman ini hanya menampilkan data
-    // dan form ganti password. Tetap dapat dibuka walau belum punya role.
+    // Data profil tersimpan di Gudang: biodata, ID Telegram & foto diteruskan lewat API Gudang,
+    // password lewat PasswordController. Tetap dapat dibuka walau belum punya role.
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->middleware('throttle:action')->name('profile.update');
+    Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->middleware('throttle:action')->name('profile.photo');
 
     // Akun Gudang ber-role "mitra": halaman mitranya sendiri (tanpa role Billing).
     Route::get('akun-mitra', [MitraPortalController::class, 'index'])->name('mitra-portal.index');
