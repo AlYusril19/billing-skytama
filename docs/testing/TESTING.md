@@ -62,7 +62,7 @@ Jumlah dihitung dari method `test_*`.
 | Landing page | `Landing/AdminToolsTest`, `Landing/PublicSiteTest`, `Landing/RegistrationTest` | 15 + 10 + 9 |
 | Halaman | `PageSmokeTest` (±30 halaman admin dibuka tanpa error) | 2 |
 | Tampilan live & panduan | `LiveUiTest`, `Network/LiveNetworkDashboardTest` | 7 + 3 |
-| Notification Center | `NotificationCenterTest` (+ 1 pemeriksaan di `Portal/CustomerPortalTest`) | 16 |
+| Notification Center | `NotificationCenterTest` (+ 1 pemeriksaan di `Portal/CustomerPortalTest`, + 1 take down mitra di `Finance/MitraResellerTest`) | 16 |
 | Diskusi & Pesan | `DiscussionAndChatTest` | 23 |
 | Bawaan Laravel | `Feature/ExampleTest`, `Unit/ExampleTest` | 1 + 1 |
 

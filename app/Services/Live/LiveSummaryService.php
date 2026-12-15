@@ -7,6 +7,7 @@ use App\Models\CollectionSyncItem;
 use App\Models\CustomerAccount;
 use App\Models\CustomerChangeRequest;
 use App\Models\CustomerCompensation;
+use App\Models\MitraInvoiceTakedown;
 use App\Models\NetworkAction;
 use App\Models\NetworkRouter;
 use App\Models\OnlinePayment;
@@ -49,6 +50,8 @@ class LiveSummaryService
                     + CustomerAccount::where('status', CustomerAccount::STATUS_REQUESTED)->count()],
             'compensations_pending' => [['compensations.approve'], 'kompensasi menunggu persetujuan', 'compensations.index',
                 fn () => CustomerCompensation::where('status', CustomerCompensation::STATUS_PENDING)->count()],
+            'mitra_takedowns' => [['mitras.invoices.takedown'], 'take down invoice mitra menunggu persetujuan', 'mitras.index',
+                fn () => MitraInvoiceTakedown::where('status', MitraInvoiceTakedown::STATUS_PENDING)->count()],
         ];
     }
 
@@ -57,7 +60,7 @@ class LiveSummaryService
      * Terpisah dari status baca notifikasi: approval tetap terhitung walau notifikasinya
      * sudah dibaca / diarsipkan, dan hilang hanya setelah diputuskan di modul asal.
      */
-    public const APPROVAL_KEYS = ['receipts_pending', 'sync_conflicts', 'reprint_requests', 'network_approval', 'compensations_pending', 'portal_requests'];
+    public const APPROVAL_KEYS = ['receipts_pending', 'sync_conflicts', 'reprint_requests', 'network_approval', 'compensations_pending', 'portal_requests', 'mitra_takedowns'];
 
     /**
      * @return array<string, array{count: int, label: string, url: string}>

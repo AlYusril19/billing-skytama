@@ -94,6 +94,7 @@ Penerima selalu dihitung dari permission atau aturan bisnis, **bukan broadcast**
 | `compensation` | `CompensationService::create` → `approve/cancel` | `compensations.approve` | pelaku pengajuan | pembuat |
 | `portal_change` ubah data portal | `ChangeRequestService::submit` → `approve/reject/cancel` | `portal.manage` | – | (pelanggan, lewat WA lama) |
 | `portal_activation` aktivasi mandiri | `CustomerAccountService::requestActivation` → `invite/rejectRequest` | `portal.manage` | – | (pelanggan) |
+| `mitra_takedown` take down invoice mitra | `MitraTakedownService::request` (bukan pengaju yang memegang izin, itu langsung dijalankan) → `approve/reject` | `mitras.invoices.takedown` (superadmin / owner) | pengaju | pengaju |
 | Tindakan jaringan gagal (`ActivityOccurred`, kategori `system`) | `NetworkActionService::fail` | – | – | pengaju + penyetuju tindakan itu |
 
 Aturan penting:

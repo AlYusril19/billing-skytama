@@ -2,6 +2,8 @@
 
 namespace App\Services\Mitra;
 
+use App\Events\NotificationCenter\ApprovalDecided;
+use App\Events\NotificationCenter\ApprovalRequested;
 use App\Models\Billing;
 use App\Models\CustomerService;
 use App\Models\MitraInvoiceTakedown;
@@ -111,7 +113,14 @@ class MitraTakedownService
             ['invoices' => $takedown->invoice_numbers, 'reason' => $reason], $takedown->invoice_numbers);
 
         // Pengaju yang memegang izin persetujuan: langsung dijalankan.
-        return self::canApprove($user) ? $this->approve($takedown, $user, 'Diajukan & disetujui sendiri.') : $takedown;
+        if (self::canApprove($user)) {
+            return $this->approve($takedown, $user, 'Diajukan & disetujui sendiri.');
+        }
+
+        // Notification Center: tugas persetujuan untuk pemegang mitras.invoices.takedown (superadmin / owner).
+        ApprovalRequested::dispatch('mitra_takedown', $takedown->id, $user->id);
+
+        return $takedown;
     }
 
     /** Setujui: semua invoice aktif bulan itu dibatalkan (dicek ulang belum ada pembayaran). */
@@ -149,6 +158,7 @@ class MitraTakedownService
         $this->audit->record('mitra.invoice_takedown_approved', 'billing', $takedown, ['status' => 'unpaid'],
             ['status' => 'cancelled', 'invoices' => $takedown->invoice_numbers, 'reason' => $takedown->reason, 'note' => $note],
             $takedown->invoice_numbers);
+        ApprovalDecided::dispatch('mitra_takedown', $takedown->id, 'approved', $user->id, $note);
 
         return $takedown;
     }
@@ -169,6 +179,7 @@ class MitraTakedownService
         ]);
         $this->audit->record('mitra.invoice_takedown_rejected', 'billing', $takedown, null,
             ['invoices' => $takedown->invoice_numbers, 'note' => $note], $takedown->invoice_numbers);
+        ApprovalDecided::dispatch('mitra_takedown', $takedown->id, 'rejected', $user->id, $note);
 
         return $takedown;
     }

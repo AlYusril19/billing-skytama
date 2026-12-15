@@ -6,7 +6,7 @@ Semua pemberitahuan untuk Anda ada di **lonceng** di kanan atas, di sebelah foto
 
 - Angka merah = jumlah notifikasi Anda yang **belum dibaca**. Angka ini diperbarui sendiri kira-kira tiap 1 menit.
 - Klik lonceng untuk melihat 8 notifikasi terbaru.
-- Bila Anda berhak menyetujui sesuatu, bagian **Approval menunggu tindakan Anda** menampilkan jumlahnya (mis. setoran petugas, cetak ulang kwitansi, tindakan jaringan). Klik untuk langsung ke halaman persetujuannya.
+- Bila Anda berhak menyetujui sesuatu, bagian **Approval menunggu tindakan Anda** menampilkan jumlahnya (mis. setoran petugas, cetak ulang kwitansi, tindakan jaringan, take down invoice mitra). Klik untuk langsung ke halaman persetujuannya.
 - **Tandai semua dibaca** menghapus angka merah. Approval yang menunggu **tetap** terhitung sampai benar-benar disetujui atau ditolak.
 - **Buka Pusat Notifikasi** membuka daftar lengkap.
 

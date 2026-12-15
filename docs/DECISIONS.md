@@ -674,3 +674,14 @@ Detail: [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md).
 **Masalah.** Dashboard perlu jumlah pelanggan per desa, dengan pelanggan nonaktif dipisah. Status pelanggan ada di dua tempat: `customers.status` (`prospect`/`active`/`inactive`) dan status layanan (`customer_services.status`, termasuk `suspended` = isolir).
 
 **Keputusan (pengguna).** Angka utama = pelanggan berstatus `active`, **termasuk yang isolir** (isolir hanya status layanan; jumlahnya ditampilkan sebagai rincian, yaitu pelanggan aktif yang punya layanan `suspended`). Pelanggan `inactive` (nonaktif/putus) **tidak** masuk angka utama dan hanya tampil lewat tombol *Nonaktif / putus* tersendiri. Prospek ditampilkan sebagai angka terpisah. Pelanggan diarsipkan (soft delete) dan mitra reseller (`is_mitra`) tidak dihitung. Desa dikelompokkan dengan kunci yang sama dengan PIC desa kolektif (`CollectionVillagePic::keyFor`: huruf kecil, spasi dirapikan); nama tampilan = ejaan yang paling sering dipakai; desa kosong = kunci `-` (*Tanpa desa*). Perhitungan di `App\Services\Customer\CustomerStatsService` (satu query agregat, pengelompokan kunci di PHP), dipakai dashboard web dan `GET /api/v1/customers/stats`. Bagian ini tidak ikut pembaruan live 30 detik agar panel nonaktif yang sedang dibuka tidak tertutup.
+
+## Take down invoice mitra di Notification Center (2026-12-15)
+
+**Masalah.** Permintaan take down invoice mitra (lihat "Layanan dedicated, mitra & revenue share") hanya terlihat di halaman Daftar Mitra / detail mitra. Superadmin tidak mendapat notifikasi.
+
+**Keputusan.**
+
+- Sumber approval baru `mitra_takedown` (`MitraTakedownSource`, modul `billing`). Tugas approval dikirim ke pemegang `mitras.invoices.takedown` (dan superadmin), tidak ke pengaju. Tombol tinjau membuka detail mitra, tempat tombol Setujui / Tolak berada. Persetujuan tetap dijalankan di modul mitra.
+- Pengaju yang sendiri memegang izin itu langsung dijalankan, jadi tidak ada tugas approval. Keputusan setuju/tolak memperbarui status tugas dan mengabari pengaju.
+- Antrean `mitra_takedowns` masuk `LiveSummaryService::APPROVAL_KEYS` (dihitung dari tabel sumber) dan menjadi badge menu Daftar Mitra.
+- Permintaan yang sudah menunggu sebelum perubahan ini tidak dibuatkan notifikasi susulan (di DB dev tidak ada yang menunggu).

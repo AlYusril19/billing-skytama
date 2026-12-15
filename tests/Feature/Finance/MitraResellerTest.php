@@ -10,6 +10,7 @@ use App\Models\RevenueShare;
 use App\Models\ServiceCatalog;
 use App\Models\ServicePackage;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Services\Auth\ApiAuthService;
 use App\Services\Billing\BillingService;
 
@@ -513,5 +514,56 @@ class MitraResellerTest extends FinanceTestCase
         $unlinked = User::factory()->create(['role' => 'mitra']);
         $this->actingAs($unlinked)->get(route('mitra-portal.index'))->assertOk()->assertSee('Akun mitra belum ditautkan');
         $this->actingAs($staff)->get(route('mitra-portal.index'))->assertForbidden();
+    }
+
+    public function test_takedown_request_notifies_approvers_and_decision_reaches_requester(): void
+    {
+        $this->travelTo('2026-10-01');
+        $mitra = $this->registerMitra(['activation_date' => '2026-10-01']);
+        $this->travelTo('2026-11-05');
+        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-10', 'base_price' => 1000000])->assertSessionHasNoErrors();
+        $invoice = Billing::where('customer_service_id', $mitra->id)->sole();
+
+        $admin = User::factory()->create(['role' => 'staff']);
+        $admin->assignRole('admin');
+        $this->actingAs($admin)->post(route('mitras.invoices.takedown', [$mitra, $invoice]), ['reason' => 'Bandwidth salah input'])
+            ->assertSessionHas('success');
+        $takedown = MitraInvoiceTakedown::sole();
+
+        // Superadmin (pemegang mitras.invoices.takedown) mendapat tugas approval; pengaju tidak.
+        $task = UserNotification::where('user_id', $this->user->id)->where('subject_type', $takedown->getMorphClass())->sole();
+        $this->assertSame(['approval', 'pending', 'billing'], [$task->category, $task->approval_status, $task->module]);
+        $this->assertStringContainsString($invoice->invoice_number, $task->title);
+        $this->assertStringContainsString('Bandwidth salah input', (string) $task->body);
+        $this->assertSame(route('mitras.show', $mitra, false), $task->url);
+        $this->assertSame(0, UserNotification::where('user_id', $admin->id)->count());
+
+        $this->actingAs($this->user)->getJson(route('live.summary'))->assertOk()->assertJsonPath('items.mitra_takedowns.count', 1);
+        $this->get(route('inbox.dropdown'))->assertOk()->assertSee('Take down invoice mitra');
+        $this->actingAs($admin)->getJson(route('live.summary'))->assertOk()->assertJsonMissingPath('items.mitra_takedowns');
+
+        // Ditolak → tugas ikut berstatus ditolak, pengaju dikabari.
+        $this->actingAs($this->user)->post(route('mitras.takedowns.reject', $takedown), ['decision_note' => 'Cek ulang dulu'])->assertSessionHas('success');
+        $this->assertSame('rejected', $task->fresh()->approval_status);
+        $info = UserNotification::where('user_id', $admin->id)->sole();
+        $this->assertSame(['activity', 'rejected'], [$info->category, $info->approval_status]);
+        $this->assertStringContainsString('ditolak', $info->title);
+        $this->assertStringContainsString('Cek ulang dulu', (string) $info->body);
+        $this->getJson(route('live.summary'))->assertJsonPath('items.mitra_takedowns.count', 0);
+
+        // Diajukan lagi lalu disetujui → kabar "disetujui" ke pengaju.
+        $this->actingAs($admin)->post(route('mitras.invoices.takedown', [$mitra, $invoice]), ['reason' => 'Bandwidth salah input lagi']);
+        $second = MitraInvoiceTakedown::where('status', 'pending')->sole();
+        $this->actingAs($this->user)->post(route('mitras.takedowns.approve', $second))->assertSessionHas('success');
+        $this->assertSame('approved', UserNotification::where('user_id', $this->user->id)->where('subject_id', $second->id)
+            ->where('subject_type', $second->getMorphClass())->sole()->approval_status);
+        $this->assertStringContainsString('disetujui', UserNotification::where('user_id', $admin->id)->where('subject_id', $second->id)->sole()->title);
+
+        // Superadmin yang mengajukan sendiri langsung dijalankan: tanpa tugas approval.
+        $this->post(route('mitras.invoices.store', $mitra), ['period' => '2026-10', 'base_price' => 1000000])->assertSessionHasNoErrors();
+        $this->post(route('mitras.invoices.takedown', [$mitra, $invoice->fresh()]), ['reason' => 'Langsung dibatalkan']);
+        $own = MitraInvoiceTakedown::latest('id')->first();
+        $this->assertSame('approved', $own->status);
+        $this->assertSame(0, UserNotification::where('subject_type', $own->getMorphClass())->where('subject_id', $own->id)->count());
     }
 }

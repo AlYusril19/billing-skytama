@@ -102,7 +102,7 @@
 
         // Mitra reseller: terpisah dari layanan pelanggan biasa (invoice per mitra tiap bulan + cashback).
         ['label' => 'Mitra Reseller', 'icon' => 'bx-buildings', 'children' => [
-          ['label' => 'Daftar Mitra', 'can' => 'mitras.view', 'route' => 'mitras.index', 'active' => 'mitras.*'],
+          ['label' => 'Daftar Mitra', 'badge' => 'mitra_takedowns', 'can' => 'mitras.view', 'route' => 'mitras.index', 'active' => 'mitras.*'],
           ['label' => 'Revenue Share', 'can' => 'revenue-shares.view', 'route' => 'revenue-shares.index', 'active' => 'revenue-shares.*'],
         ]],
 
