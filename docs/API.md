@@ -84,6 +84,17 @@ Body:
 { "email": "admin@skytama.co.id", "password": "rahasia" }
 ```
 
+**APK Skytama Kolektif**: login & semua endpoint ber-token menolak APK di bawah versi minimum
+(Konfigurasi → Aplikasi Kolektif) dengan `426` `{message, code: "app_update_required", current_version,
+min_version, latest_version, download_url}`. APK mengirim header `X-Kolektif-Version`. Request non-APK
+tidak terpengaruh. Profil `GET /mobile/profile` memuat `data.app` (`min_version`, `latest_version`,
+`download_url`, `release_notes`).
+
+`application` (opsional): `billing` (bawaan) atau `mobile`. Gudang menyimpan satu token per
+pengguna per nama aplikasi dan mencabut token lama saat login ulang dengan nama yang sama.
+APK Skytama Kolektif mengirim `mobile` agar login di web Billing tidak mencabut sesi HP (dan
+sebaliknya). Nilai lain ditolak `422`.
+
 `200 OK`:
 
 ```json

@@ -8,6 +8,10 @@
  * Pengaman:
  *  - client_uuid per transaksi: tekan "Bayar" ulang setelah sinyal putus mengembalikan
  *    kwitansi yang sama, tidak membayar dua kali.
+ *  - Transaksi yang statusnya belum pasti (sinyal putus saat Bayar) disimpan di penyimpanan aman HP
+ *    SEBELUM dikirim, bertahan walau app ditutup / HP restart. Selama belum diselesaikan, form
+ *    dikunci & transaksi baru diblokir. Penyelesaian: cek status ke server (GET payments/{uuid}) →
+ *    sudah tersimpan = tampilkan kwitansi; belum = kirim ulang (UUID sama) atau batalkan.
  *  - Cetak kwitansi minta izin server dulu (maks. 3x cetak ulang di hari transaksi, selebihnya
  *    persetujuan admin) — sama dengan web.
  *  - Tidak ada data pelanggan/transaksi yang disimpan di HP.
@@ -68,13 +72,64 @@
         try { await call('GET', '/api/v1/mobile/profile', null, 10000); } catch (e) { /* tetap offline */ }
     }
 
+    // ───────────── transaksi belum pasti (bertahan walau app ditutup) ─────────────
+    async function loadPending() { try { var v = await A.store.get('cashier_pending'); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+    async function savePending(p) { await A.store.set('cashier_pending', JSON.stringify(p)); }
+    async function clearPending() { state.pending = null; try { await A.store.set('cashier_pending', ''); } catch (e) { /* */ } }
+
+    function pendingCard(p) {
+        return '<div class="alert alert-warning d-flex gap-2 align-items-start">'
+            + '<i class="bx bx-error-circle fs-4"></i><div class="flex-grow-1"><strong>Ada pembayaran belum pasti</strong>'
+            + '<div class="small">' + h(p.customerName) + ' · ' + rupiah(p.body.cash_received) + ' · ' + fmtDT(p.at) + '</div>'
+            + '<div class="small">Selesaikan dulu sebelum transaksi baru.</div></div>'
+            + '<a href="#/pending" class="btn btn-sm btn-warning">Selesaikan</a></div>';
+    }
+
+    async function renderPending() {
+        var p = await loadPending();
+        if (!p) { location.hash = '#/'; return; }
+        main.innerHTML = '<h1 class="h5 mb-3">Pembayaran belum pasti</h1>'
+            + '<div class="card mb-3"><div class="card-body small">'
+            + '<div class="d-flex justify-content-between"><span>Pelanggan</span><strong>' + h(p.customerName) + '</strong></div>'
+            + '<div class="d-flex justify-content-between"><span>Uang diterima</span><strong>' + rupiah(p.body.cash_received) + '</strong></div>'
+            + '<div class="d-flex justify-content-between"><span>Waktu</span><span>' + fmtDT(p.at) + '</span></div></div></div>'
+            + '<div id="kc-pend" class="text-center text-muted py-3"><div class="spinner-border spinner-border-sm me-1"></div>Memeriksa ke server…</div>';
+        var box = document.getElementById('kc-pend');
+        var r;
+        try { r = await call('GET', '/api/v1/cashier/payments/' + p.uuid, null, 20000); }
+        catch (e) {
+            box.innerHTML = '<div class="alert alert-secondary">Butuh internet untuk memeriksa status. Data transaksi tetap tersimpan di HP.</div><button class="btn btn-primary w-100" id="kc-pend-retry">Periksa lagi</button>';
+            document.getElementById('kc-pend-retry').addEventListener('click', renderPending);
+            return;
+        }
+        if (r.status === 200) {
+            await clearPending();
+            state.lastReceipt = r.data.data;
+            toast('Pembayaran ternyata sudah tersimpan. Tidak perlu dibayar lagi.', 'success');
+            location.hash = '#/r/' + r.data.data.id;
+            return;
+        }
+        box.className = '';
+        box.innerHTML = '<div class="alert alert-info small">Pembayaran <strong>belum tersimpan</strong> di server.</div>'
+            + '<button class="btn btn-success btn-lg w-100 mb-2" id="kc-pend-send" data-needs-online><i class="bx bx-send me-1"></i>Kirim sekarang (uang sudah diterima)</button>'
+            + '<button class="btn btn-outline-danger w-100" id="kc-pend-cancel">Batalkan (uang dikembalikan ke pelanggan)</button>';
+        document.getElementById('kc-pend-send').addEventListener('click', function () { state.pending = p; send(); });
+        document.getElementById('kc-pend-cancel').addEventListener('click', async function () {
+            if (!confirm('Batalkan transaksi ini? Pastikan uang ' + rupiah(p.body.cash_received) + ' sudah dikembalikan ke pelanggan.')) return;
+            await clearPending();
+            toast('Transaksi dibatalkan.', 'info');
+            location.hash = '#/';
+        });
+        setOnline(state.online);
+    }
+
     // ───────────── printer ─────────────
     async function printerCfg() { var v = await A.store.get('cashier_printer'); return v ? JSON.parse(v) : {}; }
     async function savePrinterCfg(cfg) { await A.store.set('cashier_printer', JSON.stringify(cfg)); }
 
     async function printReceipt(receipt, auto) {
         var cfg = await printerCfg();
-        if (!cfg.address) { toast('Belum ada printer. Atur di menu ⋮ → Printer.', 'warning'); if (!auto) location.hash = '#/printer'; return; }
+        if (!cfg.address) { toast('Belum ada printer. Atur di menu Printer.', 'warning'); if (!auto) location.hash = '#/printer'; return; }
         var auth;
         try { auth = await A.authorizePrint('kasir', receipt.id, 0); }
         catch (e) { toast('Gagal minta izin cetak: ' + e.message, 'danger'); return; }
@@ -103,7 +158,8 @@
     var searchTimer;
     async function renderHome() {
         state.customer = null; state.pending = null;
-        main.innerHTML = '<div class="card mb-3"><div class="card-body p-3">'
+        var pend = await loadPending();
+        main.innerHTML = (pend ? pendingCard(pend) : '') + '<div class="card mb-3"><div class="card-body p-3">'
             + '<div class="d-flex justify-content-between align-items-center"><h1 class="h6 mb-0">Kas hari ini</h1><a href="#/kas" class="small">Rincian</a></div>'
             + '<div class="row g-2 mt-1 text-center" id="kc-today"><div class="col-12 small text-muted">Memuat…</div></div></div></div>'
             + '<div class="card"><div class="card-body p-3">'
@@ -169,6 +225,8 @@
         }
         state.selected = {};
         state.bills.forEach(function (b) { state.selected[b.id] = true; });
+        var pend = await loadPending();
+        if (pend) { location.hash = '#/pending'; return; } // selesaikan dulu (pelanggan mana pun)
         state.pending = null;
         drawCustomer();
     }
@@ -240,11 +298,15 @@
         document.getElementById('kc-total').textContent = rupiah(total);
         var pays = Math.min(cash, total) + (deposit ? Math.max(0, cash - total) : 0);
         btn.innerHTML = state.pending ? '<i class="bx bx-revision me-1"></i>Kirim ulang (aman, tidak dobel)' : '<i class="bx bx-check-circle me-1"></i>Bayar ' + rupiah(pays);
-        btn.disabled = cash <= 0 || (total <= 0 && !deposit) || !state.online || state.busy;
+        btn.disabled = (!state.pending && (cash <= 0 || (total <= 0 && !deposit))) || !state.online || state.busy;
+        // Transaksi belum pasti: isian dikunci agar tidak berubah (UUID tetap milik isian yang sama).
+        main.querySelectorAll('#kc-cash, #kc-notes, #kc-deposit, [data-bill], [data-quick]').forEach(function (el) { el.disabled = !!state.pending; });
     }
 
     async function pay() {
         if (!state.online) return toast('Kasir wajib online.', 'danger');
+        if (state.pending) return send();
+        if (await loadPending()) { toast('Selesaikan dulu pembayaran yang belum pasti.', 'warning'); location.hash = '#/pending'; return; }
         var total = selectedTotal();
         var cash = Number(document.getElementById('kc-cash').value) || 0;
         var deposit = document.getElementById('kc-deposit').checked;
@@ -259,19 +321,27 @@
             var lines = 'Pelanggan: ' + state.customer.name + '\nTagihan: ' + rupiah(Math.min(cash, total)) + (deposit && cash > total ? '\nDeposit: ' + rupiah(cash - total) : '')
                 + '\nUang diterima: ' + rupiah(cash) + (!deposit && cash > total ? '\nKembalian: ' + rupiah(cash - total) : '');
             if (!confirm('Simpan pembayaran? Langsung sah & tidak bisa dibatalkan dari HP.\n\n' + lines)) return;
-            state.pending = { uuid: uuid(), body: body };
+            state.pending = { uuid: uuid(), body: body, customerName: state.customer.name, at: new Date().toISOString() };
+            // Disimpan SEBELUM dikirim: bila app tertutup saat mengirim, status bisa dicek nanti.
+            await savePending(state.pending);
         }
-        state.busy = true; refresh();
+        return send();
+    }
+
+    async function send() {
+        state.busy = true;
+        if (document.getElementById('kc-pay')) refresh();
         var r;
         try {
             r = await call('POST', '/api/v1/cashier/payments', Object.assign({ client_uuid: state.pending.uuid }, state.pending.body), 30000);
         } catch (e) {
-            state.busy = false; refresh();
+            state.busy = false;
+            if (document.getElementById('kc-pay')) refresh();
             return toast('Koneksi putus — status belum pasti. Tekan "Kirim ulang" (aman, tidak dobel).', 'danger');
         }
         state.busy = false;
         if (r.status === 200 || r.status === 201) {
-            state.pending = null;
+            await clearPending();
             state.lastReceipt = r.data.data;
             toast(r.data.data.duplicate ? 'Transaksi sudah tersimpan sebelumnya — tidak dibayar dua kali.' : 'Pembayaran tersimpan.', 'success');
             location.hash = '#/r/' + r.data.data.id;
@@ -279,9 +349,15 @@
             if (cfg.autoPrint !== false && !r.data.data.duplicate) printReceipt(r.data.data, true);
             return;
         }
-        state.pending = null; // ditolak server (data berubah) → transaksi baru perlu UUID baru
-        refresh();
+        if (r.status >= 500 || r.status === 429 || r.status === 426) {
+            if (document.getElementById('kc-pay')) refresh();
+            return toast('Server sibuk — status belum pasti. Tekan "Kirim ulang" (aman, tidak dobel).', 'danger');
+        }
+        // Ditolak server (data berubah / tidak valid): tidak tersimpan → transaksi baru perlu UUID baru.
+        await clearPending();
+        if (document.getElementById('kc-pay')) refresh();
         toast(A.firstError(r.data), 'danger');
+        if (!document.getElementById('kc-pay')) location.hash = '#/';
     }
 
     // ───────────── layar: kwitansi ─────────────
@@ -373,7 +449,9 @@
         }
     }
 
-    function renderLogout() {
+    async function renderLogout() {
+        var pend = await loadPending();
+        if (pend) { main.innerHTML = pendingCard(pend) + '<a href="#/" class="btn btn-outline-secondary w-100">Kembali</a>'; return; }
         main.innerHTML = '<div class="card"><div class="card-body"><h1 class="h5">Keluar dari akun</h1><p class="small">Mode kasir tidak menyimpan transaksi di HP.</p>'
             + '<button class="btn btn-danger w-100" id="kc-out">Keluar</button><a href="#/" class="btn btn-outline-secondary w-100 mt-2">Batal</a></div></div>';
         document.getElementById('kc-out').addEventListener('click', function () { A.logout(); });
@@ -386,6 +464,7 @@
         else if (hash === '#/kas') renderReport();
         else if (hash === '#/printer') renderPrinter();
         else if (hash === '#/keluar') renderLogout();
+        else if (hash === '#/pending') renderPending();
         else renderHome();
         window.scrollTo(0, 0);
     }

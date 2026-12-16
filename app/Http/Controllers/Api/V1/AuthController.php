@@ -33,6 +33,8 @@ class AuthController extends Controller
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
+            // APK Skytama mengirim "mobile": token HP terpisah dari token web (lihat ApiAuthService).
+            'application' => ['nullable', 'in:'.implode(',', ApiAuthService::APPLICATIONS)],
         ]);
 
         $email = $credentials['email'];
@@ -44,7 +46,7 @@ class AuthController extends Controller
         }
 
         try {
-            $result = $this->authService->authenticate($email, $credentials['password']);
+            $result = $this->authService->authenticate($email, $credentials['password'], $credentials['application'] ?? 'billing');
         } catch (GudangUnavailableException) {
             return response()->json([
                 'message' => 'Server Gudang tidak dapat dihubungi. Coba lagi beberapa saat lagi.',
@@ -65,7 +67,7 @@ class AuthController extends Controller
         }
 
         $this->limiter->clear($email, $request->ip());
-        $this->audit->record('auth.login', 'auth', $result['user'], meta: ['channel' => 'api'], actor: $result['user']);
+        $this->audit->record('auth.login', 'auth', $result['user'], meta: ['channel' => ($credentials['application'] ?? null) === 'mobile' ? 'apk' : 'api'], actor: $result['user']);
 
         return response()->json([
             'data' => [

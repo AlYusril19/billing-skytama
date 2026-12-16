@@ -26,6 +26,9 @@ use Illuminate\Validation\ValidationException;
  */
 class ApiAuthService
 {
+    /** Nama aplikasi token di Gudang: web/API Billing & APK (mobile). */
+    public const APPLICATIONS = ['billing', 'mobile'];
+
     /** Lama hasil validasi token Gudang disimpan di cache (detik). */
     public const TOKEN_CACHE_TTL = 300;
 
@@ -68,12 +71,16 @@ class ApiAuthService
      * @throws GudangUnavailableException
      * @throws AccountInactiveException kredensial benar tetapi akun nonaktif
      */
-    public function authenticate(string $email, string $password): ?array
+    public function authenticate(string $email, string $password, string $application = 'billing'): ?array
     {
+        // Gudang menyimpan satu token per (user, nama aplikasi) dan mencabut token lama saat login
+        // ulang dengan nama yang sama. APK memakai "mobile" agar login di web Billing ("billing")
+        // tidak mematikan sesi di HP, dan sebaliknya.
+        $application = in_array($application, self::APPLICATIONS, true) ? $application : 'billing';
         $response = $this->send(fn (PendingRequest $http) => $http->post($this->baseUrl.'/api/auth/login', [
             'email' => $email,
             'password' => $password,
-            'application' => 'billing',
+            'application' => $application,
         ]));
 
         if (! $response->successful()) {

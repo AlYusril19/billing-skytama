@@ -45,6 +45,7 @@ class MobileController extends Controller
             ],
             'company' => array_intersect_key(app(PublicCatalogService::class)->company(), array_flip(['name', 'address', 'phone', 'whatsapp'])),
             'receipt_design' => app(\App\Services\Receipts\ReceiptDesignService::class)->forDevice(),
+            'app' => app(\App\Services\Mobile\KolektifAppService::class)->forDevice(),
             'server_time' => now()->toIso8601String(),
         ]]);
     }

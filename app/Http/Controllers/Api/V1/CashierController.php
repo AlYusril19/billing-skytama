@@ -82,6 +82,22 @@ class CashierController extends Controller
         ], $duplicate ? 200 : 201);
     }
 
+    /**
+     * Status transaksi APK yang belum pasti (sinyal putus saat Bayar): 200 + kwitansi bila sudah
+     * tersimpan, 404 bila belum pernah sampai ke server (aman dikirim ulang atau dibatalkan).
+     */
+    public function byUuid(Request $request, string $uuid): JsonResponse
+    {
+        abort_unless(\Illuminate\Support\Str::isUuid($uuid), 404);
+        $receipt = CashierReceipt::with('customer', 'cashier:id,name')->where('client_uuid', strtolower($uuid))->first();
+        if (! $receipt) {
+            return response()->json(['message' => 'Transaksi belum tersimpan di server.'], 404);
+        }
+        abort_unless($receipt->cashier_user_id === $this->user($request)->id, 404);
+
+        return response()->json(['data' => $this->present($receipt)]);
+    }
+
     public function receipt(Request $request, CashierReceipt $receipt): JsonResponse
     {
         $user = $this->user($request);

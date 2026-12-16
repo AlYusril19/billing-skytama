@@ -7,6 +7,8 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothSocket;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -306,6 +308,29 @@ public class KolektifNativePlugin extends Plugin {
             r.put("granted", Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED);
             call.resolve(r);
         }).start();
+    }
+
+    /** Hanya membaca izin notifikasi (tanpa meminta izin). */
+    @PluginMethod
+    public void notificationStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("granted", Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED);
+        call.resolve(r);
+    }
+
+    /** Buka link (unduhan APK terbaru) di browser HP. Hanya http/https. */
+    @PluginMethod
+    public void openUrl(PluginCall call) {
+        String url = call.getString("url", "");
+        if (!(url.startsWith("https://") || url.startsWith("http://"))) { call.reject("Link tidak valid."); return; }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Tidak ada browser untuk membuka link.");
+        }
     }
 
     @PluginMethod

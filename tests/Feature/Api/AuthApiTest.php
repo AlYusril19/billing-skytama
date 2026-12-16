@@ -81,6 +81,24 @@ class AuthApiTest extends TestCase
             && $r['application'] === 'billing');
     }
 
+    /** APK memakai token Gudang terpisah ("mobile") agar login di web tidak mematikan sesi HP. */
+    public function test_apk_login_uses_separate_mobile_token_name(): void
+    {
+        $this->fakeGudang();
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'admin@skytama.test', 'password' => 'benar', 'application' => 'mobile',
+        ])->assertOk();
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/auth/login') && $r['application'] === 'mobile');
+        $this->assertDatabaseHas('audit_logs', ['event' => 'auth.login']);
+
+        // Nama aplikasi lain tidak diterima (tidak bisa dipakai mencabut token aplikasi lain).
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'admin@skytama.test', 'password' => 'benar', 'application' => 'teknisi',
+        ])->assertStatus(422)->assertJsonValidationErrors('application');
+    }
+
     public function test_login_with_wrong_password_returns_401(): void
     {
         $this->fakeGudang();

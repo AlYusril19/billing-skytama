@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Warna brand Skytama (sama dengan tema Sneat di web). -->
+    <color name="colorPrimary">#696CFF</color>
+    <color name="colorPrimaryDark">#5F61E6</color>
+    <color name="colorAccent">#696CFF</color>
+    <color name="kolektifBackground">#F5F5F9</color>
+</resources>

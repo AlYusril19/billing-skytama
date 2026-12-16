@@ -39,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'api.auth' => AuthenticateApi::class,
+            'kolektif.version' => \App\Http\Middleware\EnsureKolektifAppVersion::class,
             'perm' => RequirePermission::class,
             'billing.access' => EnsureHasBillingAccess::class,
             // Phase 12: portal pelanggan (guard `customer`, terpisah dari admin).

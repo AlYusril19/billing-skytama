@@ -75,6 +75,10 @@ Route::middleware('throttle:public-pay')->prefix('bayar/{billing:invoice_number}
 // PWA petugas kolektif: service worker & manifest tanpa login (tidak berisi data; shell & data tetap butuh login).
 Route::get('kolektif/app/sw.js', [OfflineAppController::class, 'serviceWorker'])->name('collection.app.sw');
 Route::get('kolektif/app/manifest.webmanifest', [OfflineAppController::class, 'manifest'])->name('collection.app.manifest');
+// APK Skytama Kolektif terbaru (diunggah admin di Konfigurasi → Aplikasi Kolektif). Tanpa login: petugas
+// dengan APK lama ditolak server sehingga perlu mengunduh dari sini; APK tetap butuh login akun Gudang.
+Route::get('unduh/kolektif', [\App\Http\Controllers\KolektifAppController::class, 'download'])
+    ->middleware('throttle:public-api')->name('kolektif.download');
 
 // Kembali dari Duitku setelah isi saldo deposit (signature dicek di controller).
 Route::get('bayar/saldo/{order}/selesai', [PayController::class, 'topupFinish'])
@@ -593,6 +597,9 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
             // Desain struk thermal 58mm (APK & struk web).
             Route::get('struk', [ReceiptDesignController::class, 'edit'])->name('receipt');
             Route::put('struk', [ReceiptDesignController::class, 'update'])->middleware('throttle:action')->name('receipt.update');
+            // APK Skytama Kolektif: versi minimum yang boleh mengakses server & file APK terbaru.
+            Route::get('aplikasi-kolektif', [\App\Http\Controllers\KolektifAppController::class, 'edit'])->name('kolektif-app');
+            Route::put('aplikasi-kolektif', [\App\Http\Controllers\KolektifAppController::class, 'update'])->middleware('throttle:action')->name('kolektif-app.update');
         });
 
     // ── Hak akses & audit (Phase 10) ──────────────────────────────────────

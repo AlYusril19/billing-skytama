@@ -128,6 +128,7 @@ APK `mobile/kolektif` masuk **mode kasir** untuk akun dengan izin `cashier.opera
 | `GET /api/v1/cashier/customers?q=` | Cari pelanggan (min. 2 huruf) + total & jumlah tagihan belum lunas |
 | `GET /api/v1/cashier/customers/{id}` | Tagihan belum lunas, jatuh tempo terlama dulu |
 | `POST /api/v1/cashier/payments` | `client_uuid` (wajib, idempotency), `customer_id`, `billing_ids[]`, `cash_received`, `to_deposit`, `notes`. **201** baru, **200** kiriman ulang (`duplicate: true`, kwitansi pertama). |
+| `GET /api/v1/cashier/payments/{uuid}` | Cek status transaksi yang belum pasti (sinyal putus saat bayar): **200** + data kwitansi bila `client_uuid` itu sudah tersimpan milik kasir ini, **404** bila belum (aman dikirim ulang dengan UUID yang sama). Tidak mengubah data. |
 | `GET /api/v1/cashier/receipts/{id}` | Data kwitansi (kasir pemilik atau `cashier.report`) |
 | `GET /api/v1/cashier/report?date=&cashier_id=` | Kas hari ini (kasir sendiri) / bebas tanggal & kasir untuk `cashier.report` |
 | `POST /api/v1/receipts/print` | Izin cetak kwitansi `kasir` / `kolektif` lewat `ReceiptPrintGuard` (maks. 3x cetak ulang di hari transaksi). `local_prints` = cetak offline APK kolektif sebelumnya. |

@@ -31,10 +31,10 @@ plugin Java `android/app/src/main/java/id/skytama/kolektif/KolektifNativePlugin.
 
 | Lapisan | Penerapan |
 |---|---|
-| Login | Akun Gudang lewat `POST /api/v1/auth/login`. Password tidak disimpan. Token Bearer disimpan terenkripsi AES-256-GCM dengan kunci **Android Keystore** (tidak bisa diekspor). |
+| Login | Akun Gudang lewat `POST /api/v1/auth/login` dengan `application=mobile`: token HP **terpisah** dari login web Billing (`billing`), jadi login di web tidak mencabut sesi HP dan sebaliknya. Password tidak disimpan. Token Bearer disimpan terenkripsi AES-256-GCM dengan kunci **Android Keystore** (tidak bisa diekspor). |
 | Data lokal | IndexedDB berisi data **terenkripsi AES-256-GCM** (tugas, pelanggan, antrean, foto). Kunci acak per HP disimpan di Keystore. |
-| Buka app | **PIN 6 angka** (PBKDF2-SHA256 150.000 iterasi, PIN mudah ditebak ditolak) atau **sidik jari** (BIOMETRIC_STRONG). Terkunci otomatis setelah 2 menit di latar belakang, atau lewat menu *Kunci app*. 5x salah PIN → token & PIN dihapus, wajib login ulang (antrean tetap aman & terkirim setelah login). |
-| Perangkat | Build rilis menolak **HP root** (su, Magisk/SuperSU, test-keys) dan **emulator**. Build rilis memblokir **screenshot/rekam layar** (FLAG_SECURE). |
+| Buka app | **PIN 6 angka** (PBKDF2-SHA256 150.000 iterasi, PIN mudah ditebak ditolak) atau **sidik jari** (BIOMETRIC_STRONG). Papan angka di layar + tombol sidik jari. Terkunci otomatis setelah 2 menit di latar belakang, atau lewat *Akun → Kunci app sekarang*. 5x salah PIN atau *Lupa PIN* → token & PIN dihapus, wajib login ulang (antrean tetap aman & terkirim setelah login). **Token kedaluwarsa / dicabut server (401) hanya meminta login password ulang; PIN tidak dihapus** dan tidak perlu dibuat ulang. Ganti akun di HP yang sama → PIN lama dihapus, akun baru membuat PIN sendiri. |
+| Perangkat | Build rilis menolak **HP root** (su, Magisk/SuperSU, test-keys) dan **emulator**. Build rilis memblokir **screenshot/rekam layar & pratinjau di daftar app terbaru** (FLAG_SECURE). |
 | Backup | `allowBackup=false`, data tidak ikut backup cloud / transfer perangkat. |
 | Jaringan | Build rilis **hanya HTTPS** (cleartext ditolak, server wajib `https://`). Build debug boleh HTTP untuk uji LAN/emulator. |
 | WebView | CSP tanpa skrip eksternal; debugging WebView mati di rilis. |
@@ -46,9 +46,35 @@ plugin Java `android/app/src/main/java/id/skytama/kolektif/KolektifNativePlugin.
 - Alur: **cari pelanggan** (nama / alias / kode / No. HP / desa) → **pilih tagihan** (semua terpilih, jatuh tempo terlama dulu) → **uang diterima** (tombol uang pas / 50rb / 100rb / 200rb) → kembalian atau **titip deposit** (hanya bila semua tagihan dipilih) → konfirmasi → **Bayar** → kwitansi `KWK-yymmdd-nnnn` tercetak otomatis.
 - Server: `CashierService` yang sama dengan loket web → `PaymentService::record()` langsung (billing lunas seketika) + audit `cashier.payment`.
 - **Tidak bisa bayar dua kali**: setiap transaksi membawa `client_uuid`. Bila sinyal putus setelah server menyimpan, tombol berubah jadi *Kirim ulang (aman, tidak dobel)* dengan UUID yang sama → server mengembalikan kwitansi yang sama (`cashier_receipts.client_uuid` unik, audit `cashier.payment_duplicate`).
+- **Transaksi belum pasti bertahan walau app ditutup**: sebelum dikirim, transaksi (UUID + isian) disimpan di penyimpanan aman HP (`cashier_pending`). Selama belum selesai, isian dikunci, transaksi baru & keluar akun diblokir, dan beranda menampilkan *Ada pembayaran belum pasti → Selesaikan*. Layar penyelesaian memeriksa `GET /api/v1/cashier/payments/{uuid}`: **sudah tersimpan** → kwitansi ditampilkan (tidak perlu bayar lagi); **belum** → *Kirim sekarang* (UUID sama, aman) atau *Batalkan* (uang dikembalikan ke pelanggan). Ditolak server (422, mis. tagihan sudah dibayar di loket lain) → transaksi dibuang; 5xx/429 → tetap belum pasti.
 - **Offline = terkunci**: layar penuh "Kasir wajib online" (cek ulang tiap 15 detik / saat jaringan kembali). Tidak ada data pelanggan atau transaksi kasir yang disimpan di HP.
 - **Kas hari ini**: transaksi & uang di laci milik kasir sendiri (pemegang `cashier.report` melihat semua kasir).
-- API: `GET /api/v1/cashier/customers?q=`, `GET /api/v1/cashier/customers/{id}`, `POST /api/v1/cashier/payments`, `GET /api/v1/cashier/receipts/{id}`, `GET /api/v1/cashier/report`.
+- API: `GET /api/v1/cashier/customers?q=`, `GET /api/v1/cashier/customers/{id}`, `POST /api/v1/cashier/payments`, `GET /api/v1/cashier/payments/{uuid}`, `GET /api/v1/cashier/receipts/{id}`, `GET /api/v1/cashier/report`.
+
+## Pembaruan wajib (blokir versi lama)
+
+Admin mengatur di web **Konfigurasi → Aplikasi Kolektif (APK)** (`/configurations/aplikasi-kolektif`, izin `configurations.manage`):
+
+1. **Unggah APK rilis terbaru** + nomor versinya (mis. `1.5.1`). File disimpan privat di `storage/app/private/kolektif-apk/`, disajikan di **`/unduh/kolektif`** (tanpa login; APK tetap butuh akun Gudang). Unggahan baru menggantikan file lama.
+2. **Versi minimum**. APK di bawahnya ditolak server dengan **HTTP 426** di login & seluruh API ber-token (`kolektif.version` middleware, `App\Services\Mobile\KolektifAppService`). Tidak bisa diisi lebih tinggi dari versi APK yang diunggah. Kosong = tidak dibatasi.
+
+Pengenalan APK: header `X-Kolektif-Version` (APK ≥ 1.5.1, juga dari layanan latar Java), origin WebView `http://localhost`, atau User-Agent `Dalvik/` (layanan latar APK lama). **APK ≤ 1.5.0 tidak mengirim versi** → dianggap lama dan tertolak begitu versi minimum diisi. Web Billing, PWA & klien API lain tidak terpengaruh.
+
+Di HP:
+- **APK ≥ 1.5.1**: layar penuh *Perbarui aplikasi* (versi Anda / minimal / terbaru) + tombol **Unduh versi terbaru** (dibuka di browser HP, hanya link di server yang sama) + *Coba lagi*. Bila ada versi lebih baru tapi belum wajib: titik merah di menu *Akun* + kartu *Versi X tersedia → Unduh*.
+- **APK lama**: login menampilkan pesan server (berisi link unduhan); bila masih login, app terbuka dengan data tersimpan tetapi semua kiriman ke server gagal dengan pesan yang sama.
+- **Antrean tidak hilang**: respons 426 membuat item tetap *pending*; transaksi kasir yang belum pasti tetap tersimpan. Pasang APK baru **di atas** yang lama (tanda tangan sama) → data, PIN & antrean tetap, lalu terkirim otomatis.
+
+Urutan rilis yang aman: build APK rilis → unggah di web (tanpa mengubah versi minimum) → bagikan link → setelah petugas memperbarui, isi versi minimum. Server mencatat versi tiap HP lewat heartbeat (`app_version`) di halaman status sinkron.
+
+## Tampilan & navigasi
+
+- **Navigasi bawah**: kolektif *Beranda · Antrean · Printer · Akun*; kasir *Transaksi · Kas · Printer · Akun*. Header menampilkan nama & mode.
+- **Akun** (lembar dari bawah): nama, mode, **versi aplikasi**, server, status notifikasi & bertugas, tips Xiaomi, *Kunci app sekarang*, *Keluar dari akun*. Versi juga tampil di bawah layar login/PIN (`v1.5.0`, build debug ditandai *uji*). Sumber versi: `package.json` → `KOLEKTIF_CONFIG.version` & `versionName` Gradle.
+- **Tombol Kembali Android**: menutup lembar/menu yang terbuka → halaman sebelumnya → di beranda / layar login/PIN app **diminimalkan** (tidak ditutup; sesi, antrean & layanan bertugas tetap jalan). Diatur `MainActivity` + `window.KolektifBack()`.
+- **Bertugas dilanjutkan**: bila HP restart / app dimatikan sistem saat sesi bertugas aktif, layanan lokasi dijalankan lagi saat app dibuka (bila izin lokasi masih ada).
+- **Tema**: selalu terang (tidak ikut mode gelap HP agar warna struk/angka tetap terbaca), status bar ungu brand, splash ungu dengan ikon struk (Android 12+ memakai `drawable-nodpi/splash_icon.png`).
+- **Android 15**: `values-v35` memakai `windowOptOutEdgeToEdgeEnforcement` dan Capacitor `adjustMarginsForEdgeToEdge: 'auto'` agar header & navigasi bawah tidak tertutup status bar / gesture bar.
 
 ## Notifikasi & lokasi (mode kolektif)
 

@@ -40,6 +40,7 @@ const shared = [
     'assets/vendor/libs/dexie/dexie.min.js',
     'assets/css/kolektif-app.css',
     'assets/js/kolektif/app.js',
+    'assets/img/pwa/kolektif-any-192.png',
     'assets/js/kolektif/escpos.js', // penyusun struk ESC/POS (sama dengan pratinjau Desain Struk di web)
 ];
 for (const rel of shared) {
@@ -66,6 +67,8 @@ writeFileSync(join(root, 'capacitor.config.json'), JSON.stringify({
     android: {
         allowMixedContent: false,
         webContentsDebuggingEnabled: !release,
+        // Android 15 memaksa edge-to-edge: tanpa ini header tertutup status bar & bawah tertutup navigasi.
+        adjustMarginsForEdgeToEdge: 'auto',
     },
 }, null, 2) + '\n');
 

@@ -1,13 +1,111 @@
-/* Layar login / PIN / perangkat tidak aman di atas app. */
+/*
+ * Tampilan khusus APK Skytama Kolektif (di atas kolektif-app.css & tema Sneat).
+ * Warna brand #696cff. Ramah jempol: target sentuh ≥ 44px, navigasi bawah, lembar dari bawah.
+ */
+:root { --ka-primary: #696cff; --ka-primary-dark: #5f61e6; --ka-bg: #f5f5f9; --ka-text: #384551; --ka-muted: #8592a3; --ka-nav-h: 62px; }
+
+/* ───────── Layar login / PIN / perangkat tidak aman ───────── */
 .ka-gate {
-    position: fixed; inset: 0; z-index: 100; background: #f5f5f9; overflow-y: auto;
-    display: flex; align-items: flex-start; justify-content: center;
-    padding: max(2rem, env(safe-area-inset-top)) 1rem 2rem;
+    position: fixed; inset: 0; z-index: 100; background: var(--ka-bg); overflow-y: auto;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding: 0 1rem 1.5rem;
 }
 .ka-gate[hidden] { display: none; }
-.ka-gate-box { width: 100%; max-width: 380px; background: #fff; border-radius: .75rem; padding: 1.5rem 1.25rem; box-shadow: 0 2px 10px rgba(67, 89, 113, .15); }
-.ka-gate-logo { width: 56px; height: 56px; border-radius: 1rem; margin: 0 auto .5rem; background: #696cff; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
-.ka-pin { letter-spacing: .6em; font-size: 1.5rem; }
+.ka-gate:focus { outline: none; }
+.ka-gate-hero {
+    position: absolute; top: 0; left: 0; right: 0; height: 210px; z-index: 0;
+    background: linear-gradient(160deg, #7b7eff 0%, #696cff 45%, #5653e0 100%);
+    border-bottom-left-radius: 32px; border-bottom-right-radius: 32px;
+}
+.ka-gate-box {
+    position: relative; z-index: 1; width: 100%; max-width: 400px; margin-top: 56px;
+    background: #fff; border-radius: 1.25rem; padding: 1.5rem 1.25rem 1.25rem;
+    box-shadow: 0 10px 30px rgba(67, 89, 113, .18);
+}
+.ka-gate-logo { width: 72px; height: 72px; margin: -60px auto .75rem; border-radius: 1.25rem; overflow: hidden; box-shadow: 0 6px 18px rgba(105, 108, 255, .35); background: #fff; }
+.ka-gate-logo img { width: 100%; height: 100%; display: block; }
+.ka-gate-version { position: relative; z-index: 1; margin-top: auto; padding-top: 1.25rem; font-size: .75rem; color: var(--ka-muted); }
+.ka-gate .form-label { font-weight: 600; font-size: .8rem; text-transform: none; letter-spacing: 0; }
+.ka-gate .input-group-text { background: #fff; }
+.ka-gate .btn-lg { border-radius: .75rem; padding-top: .8rem; padding-bottom: .8rem; }
+
+/* PIN: titik & papan angka */
+.ka-pin-dots { display: flex; justify-content: center; gap: .9rem; margin: .75rem 0 1rem; }
+.ka-pin-dots span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ka-primary); transition: background .12s, transform .12s; }
+.ka-pin-dots span.on { background: var(--ka-primary); transform: scale(1.1); }
+.ka-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin-top: .25rem; }
+.ka-keypad button {
+    height: 60px; border: 0; border-radius: 1rem; background: #f3f4ff; color: var(--ka-text);
+    font-size: 1.5rem; font-weight: 600; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.ka-keypad button:active { background: #e1e2ff; transform: scale(.97); }
+.ka-keypad button .bx { font-size: 1.6rem; vertical-align: middle; }
+.ka-keypad button[data-k="bio"] { color: var(--ka-primary); }
+.ka-shake { animation: ka-shake .35s; }
+@keyframes ka-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+/* ───────── Kerangka app (setelah login) ───────── */
+body.ka-native { background: var(--ka-bg); }
+body.ka-native .ka-header {
+    background: linear-gradient(120deg, #696cff 0%, #5f61e6 100%);
+    padding: .75rem 1rem; box-shadow: 0 2px 12px rgba(105, 108, 255, .3);
+    flex-wrap: wrap; row-gap: 0;
+}
+body.ka-native #ka-menu-btn, body.ka-native #ka-menu { display: none !important; }
+body.ka-native .ka-brand { font-size: 1.1rem; }
+.ka-who { order: 3; flex-basis: 100%; font-size: .75rem; color: rgba(255, 255, 255, .85); margin-top: -.1rem; }
+body.ka-native #ka-net { font-weight: 600; letter-spacing: .02em; padding: .35rem .7rem; }
+body.ka-native .ka-main { padding-bottom: calc(var(--ka-nav-h) + 1.5rem); }
+body.ka-native .card { border: 0; border-radius: 1rem; box-shadow: 0 2px 10px rgba(67, 89, 113, .08); }
+body.ka-native .list-group { border-radius: 1rem; }
+body.ka-native .list-group-item { border-color: #eef0f4; }
+body.ka-native .btn { border-radius: .75rem; }
+body.ka-native .btn-lg { padding-top: .75rem; padding-bottom: .75rem; }
+body.ka-native .form-control, body.ka-native .form-select { border-radius: .65rem; }
+body.ka-native .ka-stat { border-radius: .85rem; background: #f6f7ff; }
+body.ka-native .ka-task { padding-top: .85rem; padding-bottom: .85rem; }
+body.ka-native .ka-sticky-actions { bottom: var(--ka-nav-h); background: transparent; padding-bottom: .5rem; }
+body.ka-native .ka-toast { bottom: calc(var(--ka-nav-h) + 12px); border-radius: .85rem; }
+body.ka-gated .ka-bottom-nav { display: none; }
+
+/* Navigasi bawah */
+.ka-bottom-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: var(--ka-nav-h);
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    background: #fff; border-top: 1px solid #eceef2; box-shadow: 0 -2px 12px rgba(67, 89, 113, .06);
+}
+.ka-bottom-nav a {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: var(--ka-muted); text-decoration: none; font-size: .7rem; font-weight: 600; -webkit-tap-highlight-color: transparent;
+}
+.ka-bottom-nav a .bx { font-size: 1.45rem; }
+.ka-bottom-nav a.active { color: var(--ka-primary); }
+.ka-bottom-nav a.active .bx { background: #ecedff; border-radius: 1rem; padding: 2px 16px; }
+
+/* Lembar Akun (dari bawah) */
+.ka-sheet { position: fixed; inset: 0; z-index: 60; background: rgba(35, 52, 70, 0); transition: background .2s; }
+.ka-sheet[hidden] { display: none; }
+.ka-sheet.open { background: rgba(35, 52, 70, .45); }
+.ka-sheet-panel {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow-y: auto;
+    background: #fff; border-top-left-radius: 1.5rem; border-top-right-radius: 1.5rem;
+    padding: .5rem 1.25rem 1.25rem; transform: translateY(100%); transition: transform .2s ease-out;
+}
+.ka-sheet.open .ka-sheet-panel { transform: translateY(0); }
+.ka-sheet-grip { width: 42px; height: 5px; border-radius: 3px; background: #d9dee3; margin: .25rem auto 1rem; }
+.ka-avatar {
+    width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #7b7eff, #5653e0); color: #fff; font-weight: 700; font-size: 1.15rem;
+}
+.ka-info .list-group-item { padding-left: 0; padding-right: 0; font-size: .9rem; }
+
+/* Layar "Perbarui aplikasi" (server menolak versi lama) */
+.ka-update-icon { display: inline-flex; width: 64px; height: 64px; border-radius: 50%; align-items: center; justify-content: center; background: #ecedff; color: var(--ka-primary); font-size: 2rem; }
+.ka-update-versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: .5rem; text-align: center; }
+.ka-update-versions > div { background: #f6f7ff; border-radius: .75rem; padding: .5rem .25rem; }
+.ka-update-versions span { display: block; font-size: .7rem; color: var(--ka-muted); }
+.ka-bottom-nav a.ka-has-update { position: relative; }
+.ka-bottom-nav a.ka-has-update::after { content: ''; position: absolute; top: 8px; left: calc(50% + 12px); width: 9px; height: 9px; border-radius: 50%; background: #ff3e1d; box-shadow: 0 0 0 2px #fff; }
 
 /* Mode kasir: kunci layar saat offline (pembayaran langsung sah → wajib online). */
 .ka-offline-lock { position: fixed; inset: 0; z-index: 90; background: rgba(35, 52, 70, .92); color: #fff;

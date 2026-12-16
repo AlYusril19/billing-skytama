@@ -52,6 +52,12 @@ public final class MobileSync {
 
     // ───────────── HTTP ─────────────
 
+    /** Versi APK (versionName) — dikirim ke server agar APK lama bisa ditolak (426). */
+    static String appVersion(Context ctx) {
+        try { return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName; }
+        catch (Exception e) { return "0.0.0"; }
+    }
+
     /** @return {status, body} ; status -1 = jaringan gagal. */
     static Object[] http(Context ctx, String method, String path, JSONObject body) {
         String server = SecureStore.getQuiet(ctx, "server");
@@ -65,6 +71,7 @@ public final class MobileSync {
             con.setReadTimeout(20000);
             con.setRequestProperty("Accept", "application/json");
             con.setRequestProperty("Authorization", "Bearer " + token);
+            con.setRequestProperty("X-Kolektif-Version", appVersion(ctx));
             if (body != null) {
                 con.setDoOutput(true);
                 con.setRequestProperty("Content-Type", "application/json");

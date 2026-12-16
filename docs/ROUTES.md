@@ -51,9 +51,9 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/login` |  | _belum login_ | login | AuthenticatedSession@store |
 | POST | `/logout` | logout | _login_ |  | AuthenticatedSession@destroy |
 | PUT | `/password` | password.update | _login_ | sensitive | Password@update |
-| GET | `/profile` | profile.edit | _login_ |  | Profile@edit (`?menu=account\|notification\|security`) |
-| PUT | `/profile` | profile.update | _login_ | action | Profile@update (biodata / ID Telegram → Gudang `user/update`) |
-| POST | `/profile/photo` | profile.photo | _login_ | action | Profile@updatePhoto (potong persegi 600 px JPEG → Gudang `user/profile-update`) |
+| GET | `/profile` | profile.edit | _login_ |  | Profile@edit |
+| PUT | `/profile` | profile.update | _login_ | action | Profile@update |
+| POST | `/profile/photo` | profile.photo | _login_ | action | Profile@updatePhoto |
 | POST | `/session/ping` | session.ping | _login_ | 60,1 | AuthenticatedSession@ping |
 
 ### Customer
@@ -375,6 +375,8 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/billings/payment-matrix` | billings.payment-matrix | reports.view / collection.view / collection.report / collection.tasks |  | PaymentMatrix@index |
 | GET | `/billings/payment-matrix/export` | billings.payment-matrix.export | reports.view / collection.view / collection.report / collection.tasks | action | PaymentMatrix@export |
 | GET | `/billings/{billing}/kwitansi` | billings.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@latest |
+| GET | `/configurations/aplikasi-kolektif` | configurations.kolektif-app | configurations.manage |  | KolektifApp@edit |
+| PUT | `/configurations/aplikasi-kolektif` | configurations.kolektif-app.update | configurations.manage | action | KolektifApp@update |
 | GET | `/customers/alias` | customers.alias | customers.update |  | CustomerAlias@create |
 | POST | `/customers/alias` | customers.alias.store | customers.update | sensitive | CustomerAlias@store |
 | POST | `/customers/alias/preview` | customers.alias.preview | customers.update | action | CustomerAlias@preview |
@@ -454,6 +456,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | PUT | `/sistem/koneksi-api/{service}` | system.integrations.update | _login + role Billing_ | sensitive | Integration@update |
 | DELETE | `/sistem/koneksi-api/{service}` | system.integrations.reset | _login + role Billing_ | sensitive | Integration@reset |
 | POST/PUT | `/sistem/koneksi-api/{service}/tes` | system.integrations.test | _login + role Billing_ | sensitive | Integration@test |
+| GET | `/unduh/kolektif` | kolektif.download | _publik_ | public-api | KolektifApp@download |
 
 ## Web — Portal pelanggan
 
@@ -548,12 +551,12 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | Method | URL | Nama route | Permission | Throttle | Controller@method |
 |---|---|---|---|---|---|
 | GET | `/api/v1/customers` | api.v1.customers.index | customers.view | api | Customer@index |
-| GET | `/api/v1/customers/stats` | api.v1.customers.stats | customers.view | api | Customer@stats |
 | POST | `/api/v1/customers` | api.v1.customers.store | customers.create | api | Customer@store |
 | POST | `/api/v1/customers/import` | api.v1.customers.import.store | customers.create | api, sensitive | CustomerImport@store |
 | GET | `/api/v1/customers/import/columns` | api.v1.customers.import.columns | customers.create | api | CustomerImport@columns |
 | POST | `/api/v1/customers/import/preview` | api.v1.customers.import.preview | customers.create | api, action | CustomerImport@preview |
 | GET | `/api/v1/customers/import/template` | api.v1.customers.import.template | customers.create | api | CustomerImport@template |
+| GET | `/api/v1/customers/stats` | api.v1.customers.stats | customers.view | api | Customer@stats |
 | GET | `/api/v1/customers/{customer}` | api.v1.customers.show | customers.view | api | Customer@show |
 | PUT/PATCH | `/api/v1/customers/{customer}` | api.v1.customers.update | customers.update | api | Customer@update |
 
@@ -593,6 +596,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/api/v1/cashier/customers` | api.v1.cashier.customers | cashier.operate | api, 120,1 | Cashier@customers |
 | GET | `/api/v1/cashier/customers/{customer}` | api.v1.cashier.customer | cashier.operate | api | Cashier@customer |
 | POST | `/api/v1/cashier/payments` | api.v1.cashier.pay | cashier.operate | api, action | Cashier@pay |
+| GET | `/api/v1/cashier/payments/{uuid}` | api.v1.cashier.payments.uuid | cashier.operate | api | Cashier@byUuid |
 | GET | `/api/v1/cashier/receipts/{receipt}` | api.v1.cashier.receipt | cashier.operate / cashier.report | api | Cashier@receipt |
 | GET | `/api/v1/cashier/report` | api.v1.cashier.report | cashier.operate / cashier.report | api | Cashier@report |
 | GET | `/api/v1/online-payments` | api.v1.online-payments.index | payments.online | api | OnlinePayment@index |

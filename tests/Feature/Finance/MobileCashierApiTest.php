@@ -127,6 +127,25 @@ class MobileCashierApiTest extends FinanceTestCase
             ->assertJsonPath('data.full', false);
     }
 
+    public function test_uncertain_payment_can_be_checked_by_uuid(): void
+    {
+        [$customer, $oct] = $this->customerWithTwoBills();
+        $uuid = (string) Str::uuid();
+
+        // Belum pernah sampai server → 404 (aman dikirim ulang / dibatalkan).
+        $this->as($this->kasir)->getJson('/api/v1/cashier/payments/'.$uuid)->assertNotFound();
+
+        $this->as($this->kasir)->postJson('/api/v1/cashier/payments', ['client_uuid' => $uuid, 'customer_id' => $customer->id, 'billing_ids' => [$oct->id], 'cash_received' => 150000])
+            ->assertCreated();
+        $this->as($this->kasir)->getJson('/api/v1/cashier/payments/'.strtoupper($uuid))->assertOk()
+            ->assertJsonPath('data.total_paid', 150000)->assertJsonPath('data.customer.id', $customer->id);
+
+        // Kasir lain tidak bisa melihat transaksi ini; UUID tidak valid → 404.
+        $other = User::factory()->withBillingRole(Permissions::CASHIER)->create();
+        $this->as($other)->getJson('/api/v1/cashier/payments/'.$uuid)->assertNotFound();
+        $this->as($this->kasir)->getJson('/api/v1/cashier/payments/bukan-uuid')->assertNotFound();
+    }
+
     public function test_cashier_validation_and_partial_payment(): void
     {
         [$customer, $oct, $nov] = $this->customerWithTwoBills();

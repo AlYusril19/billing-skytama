@@ -89,11 +89,12 @@ Route::prefix('v1')
         });
 
         // Login memakai akun Gudang. Dibatasi 10 percobaan / menit.
+        // `kolektif.version`: APK Skytama Kolektif di bawah versi minimum ditolak 426 (lihat KolektifAppService).
         Route::post('auth/login', [AuthController::class, 'login'])
-            ->middleware('throttle:login')
+            ->middleware(['kolektif.version', 'throttle:login'])
             ->name('auth.login');
 
-        Route::middleware(['api.auth', 'throttle:api'])->group(function () {
+        Route::middleware(['kolektif.version', 'api.auth', 'throttle:api'])->group(function () {
 
             Route::get('auth/me', [AuthController::class, 'me'])
                 ->name('auth.me');
@@ -437,6 +438,7 @@ Route::prefix('v1')
                     Route::get('customers', [ApiCashierController::class, 'customers'])->middleware('throttle:120,1')->name('customers');
                     Route::get('customers/{customer}', [ApiCashierController::class, 'customer'])->name('customer');
                     Route::post('payments', [ApiCashierController::class, 'pay'])->middleware('throttle:action')->name('pay');
+                    Route::get('payments/{uuid}', [ApiCashierController::class, 'byUuid'])->name('payments.uuid');
                 });
                 Route::get('receipts/{receipt}', [ApiCashierController::class, 'receipt'])->middleware('perm:cashier.operate,cashier.report')->name('receipt');
                 Route::get('report', [ApiCashierController::class, 'report'])->middleware('perm:cashier.operate,cashier.report')->name('report');

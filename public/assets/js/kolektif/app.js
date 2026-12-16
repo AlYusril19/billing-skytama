@@ -17,7 +17,8 @@
 (function () {
     'use strict';
 
-    var APP_VERSION = '1.1.0';
+    // Versi dari build APK (config.js); web PWA memakai versi tetap.
+    var APP_VERSION = (window.KOLEKTIF_CONFIG && window.KOLEKTIF_CONFIG.version) || '1.1.0';
     var root = document.getElementById('kolektif-app');
     if (!root || !window.Dexie) return;
     var CFG = root.dataset;
@@ -281,6 +282,8 @@
         try { data = await res.json(); } catch (e) { data = null; }
         if (res.status === 200 && data === null) return { status: 502, data: { message: 'Respon server tidak dikenali.' } };
         state.netDown = false;
+        // APK di bawah versi minimum (426): antrean tetap pending, layar "Perbarui aplikasi" dari native.js.
+        if (res.status === 426 && A.onUpdateRequired) A.onUpdateRequired(data || {});
         return { status: res.status, data: data || {} };
     }
 
@@ -589,7 +592,7 @@
         var cfg = await getMeta('printer', {}) || {};
         if (!cfg.address) {
             // Cetak otomatis tidak boleh mengganggu alur simpan: cukup beri tahu.
-            toast('Belum ada printer. Atur di menu ⋮ → Printer.', 'warning');
+            toast('Belum ada printer. Atur di menu Printer.', 'warning');
             if (!auto) location.hash = '#/printer';
             return;
         }
@@ -1312,11 +1315,15 @@
             items.forEach(function (n) { toast(n.title, n.priority === 'high' ? 'warning' : 'info'); });
             if (items.some(function (n) { return /^collection\./.test(n.type || ''); }) && navigator.onLine) syncNow('notification', true);
         });
+        // Menu ⋮ (web PWA). APK memakai navigasi bawah; elemen menu bisa tidak ada.
         var menuBtn = document.getElementById('ka-menu-btn');
         var menu = document.getElementById('ka-menu');
-        menuBtn.addEventListener('click', function () { menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', String(!menu.hidden)); });
-        menu.addEventListener('click', function () { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); });
-        document.getElementById('ka-logout').addEventListener('click', function () { location.hash = '#/keluar'; });
+        if (menuBtn && menu) {
+            menuBtn.addEventListener('click', function () { menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', String(!menu.hidden)); });
+            menu.addEventListener('click', function () { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); });
+        }
+        var logoutBtn = document.getElementById('ka-logout');
+        if (logoutBtn) logoutBtn.addEventListener('click', function () { location.hash = '#/keluar'; });
         var printerLink = document.getElementById('ka-printer-link');
         if (printerLink) printerLink.hidden = !A.print;
 

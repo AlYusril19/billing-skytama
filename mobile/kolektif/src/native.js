@@ -6,8 +6,13 @@
  *    password tidak pernah disimpan.
  *  - Kunci enkripsi data lokal (AES-256-GCM, acak per HP) juga di Keystore; IndexedDB hanya
  *    menyimpan data terenkripsi (seal/open).
- *  - PIN 6 digit (PBKDF2) + sidik jari; terkunci otomatis setelah 2 menit di latar belakang;
- *    5x salah PIN → wajib login ulang (antrean tetap aman).
+ *  - PIN 6 digit (PBKDF2) + sidik jari, papan angka di layar; terkunci otomatis setelah 2 menit di
+ *    latar belakang; 5x salah PIN → wajib login ulang (antrean tetap aman). Token kedaluwarsa /
+ *    dicabut TIDAK menghapus PIN (cukup login ulang); PIN baru hanya bila ganti akun / lupa PIN.
+ *  - Login memakai nama token Gudang "mobile" (terpisah dari web "billing"), jadi login di web
+ *    tidak mematikan sesi di HP.
+ *  - Navigasi bawah (Beranda/Antrean/Printer/Akun atau Transaksi/Kas/Printer/Akun), lembar Akun
+ *    (versi app, server, kunci, keluar), tombol Kembali Android (window.KolektifBack).
  *  - Tolak HP root / emulator pada build rilis.
  *  - Cetak kwitansi ke printer thermal Bluetooth 58mm (ESC/POS) tanpa app pihak ketiga.
  *  - Mode ditentukan server setelah login (GET /api/v1/mobile/profile):
@@ -31,6 +36,11 @@
     var started = false;
     var currentMode = null;   // 'collector' | 'cashier'
     var hiddenAt = null;
+    var VERSION = CONF.version || '-';
+    // Dikirim di setiap request: server menolak (426) APK di bawah versi minimum yang diatur admin.
+    var VERSION_HEADER = { 'X-Kolektif-Version': VERSION };
+    var updateInfo = null;    // diisi saat server menolak versi ini (426)
+    var profileInfo = null;   // profil terakhir dari server (mode, izin)
     var readyResolve;
     var ready = new Promise(function (r) { readyResolve = r; });
 
@@ -80,12 +90,22 @@
     function equalB64(a, b) { if (!a || !b || a.length !== b.length) return false; var r = 0; for (var i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
 
     // ───────────── layar (gate) ─────────────
-    function showGate(html) { gate.innerHTML = '<div class="ka-gate-box">' + html + '</div>'; gate.hidden = false; }
-    function hideGate() { gate.hidden = true; gate.innerHTML = ''; }
-    function gateError(msg) { var e = gate.querySelector('[data-err]'); if (e) { e.textContent = msg || ''; e.hidden = !msg; } }
+    function showGate(html) {
+        gate.innerHTML = '<div class="ka-gate-hero"></div><div class="ka-gate-box">' + html + '</div>'
+            + '<div class="ka-gate-version">Skytama Kolektif v' + h(VERSION) + (CONF.release ? '' : ' · uji') + '</div>';
+        gate.hidden = false;
+        document.body.classList.add('ka-gated');
+    }
+    function hideGate() { gate.hidden = true; gate.innerHTML = ''; document.body.classList.remove('ka-gated'); }
+    function gateError(msg) {
+        var e = gate.querySelector('[data-err]');
+        if (e) { e.textContent = msg || ''; e.hidden = !msg; }
+        var box = gate.querySelector('.ka-gate-box');
+        if (msg && box) { box.classList.remove('ka-shake'); void box.offsetWidth; box.classList.add('ka-shake'); }
+    }
     function brand(sub) {
-        return '<div class="text-center mb-3"><div class="ka-gate-logo"><i class="bx bx-receipt"></i></div>'
-            + '<h1 class="h5 mb-0">Skytama Kolektif</h1>' + (sub ? '<div class="small text-muted">' + h(sub) + '</div>' : '') + '</div>';
+        return '<div class="text-center mb-3"><div class="ka-gate-logo"><img src="assets/img/pwa/kolektif-any-192.png" alt=""></div>'
+            + '<h1 class="h5 mb-1">Skytama Kolektif</h1>' + (sub ? '<div class="small text-muted">' + h(sub) + '</div>' : '') + '</div>';
     }
 
     function screenInsecure(reason) {
@@ -94,17 +114,33 @@
 
     function screenLogin(message) {
         return new Promise(function (resolve) {
+            var serverValue = session.server || CONF.defaultServer || '';
+            var showServer = !CONF.lockServer && !serverValue;
             showGate(brand('Masuk dengan akun Gudang')
                 + (message ? '<div class="alert alert-warning small py-2">' + h(message) + '</div>' : '')
-                + '<form id="g-login" novalidate>'
+                + '<form id="g-login" novalidate autocomplete="on">'
                 + '<div class="alert alert-danger small py-2" data-err hidden></div>'
-                + '<label class="form-label" for="g-server">Alamat server</label>'
-                + '<input class="form-control mb-2" id="g-server" type="url" inputmode="url" autocomplete="off" value="' + h(session.server || CONF.defaultServer || '') + '"' + (CONF.lockServer ? ' readonly' : '') + '>'
                 + '<label class="form-label" for="g-email">Email</label>'
-                + '<input class="form-control mb-2" id="g-email" type="email" autocomplete="username" value="' + h(session.lastEmail || '') + '">'
+                + '<div class="input-group input-group-merge mb-3"><span class="input-group-text"><i class="bx bx-envelope"></i></span>'
+                + '<input class="form-control" id="g-email" type="email" inputmode="email" autocomplete="username" placeholder="nama@skytama.com" value="' + h(session.lastEmail || '') + '"></div>'
                 + '<label class="form-label" for="g-pass">Password</label>'
-                + '<input class="form-control mb-3" id="g-pass" type="password" autocomplete="current-password">'
-                + '<button class="btn btn-primary btn-lg w-100" id="g-submit">Masuk</button></form>');
+                + '<div class="input-group input-group-merge mb-3"><span class="input-group-text"><i class="bx bx-lock-alt"></i></span>'
+                + '<input class="form-control" id="g-pass" type="password" autocomplete="current-password" placeholder="••••••••">'
+                + '<button type="button" class="input-group-text" id="g-eye" aria-label="Tampilkan password"><i class="bx bx-show"></i></button></div>'
+                + '<div id="g-server-wrap"' + (showServer ? '' : ' hidden') + '><label class="form-label" for="g-server">Alamat server</label>'
+                + '<input class="form-control mb-3" id="g-server" type="url" inputmode="url" autocomplete="off" placeholder="https://billing.contoh.id" value="' + h(serverValue) + '"' + (CONF.lockServer ? ' readonly' : '') + '></div>'
+                + '<button class="btn btn-primary btn-lg w-100" id="g-submit">Masuk</button>'
+                + (CONF.lockServer || showServer ? '' : '<button type="button" class="btn btn-link btn-sm w-100 mt-2" id="g-server-toggle"><i class="bx bx-server me-1"></i>Server: ' + h(serverValue.replace(/^https?:\/\//, '')) + '</button>')
+                + '</form>');
+            var eye = document.getElementById('g-eye');
+            eye.addEventListener('click', function () {
+                var p = document.getElementById('g-pass'), show = p.type === 'password';
+                p.type = show ? 'text' : 'password';
+                eye.innerHTML = '<i class="bx ' + (show ? 'bx-hide' : 'bx-show') + '"></i>';
+            });
+            var toggle = document.getElementById('g-server-toggle');
+            if (toggle) toggle.addEventListener('click', function () { document.getElementById('g-server-wrap').hidden = false; toggle.hidden = true; });
+            (session.lastEmail ? document.getElementById('g-pass') : document.getElementById('g-email')).focus();
             var form = document.getElementById('g-login');
             form.addEventListener('submit', async function (ev) {
                 ev.preventDefault();
@@ -112,64 +148,103 @@
                 var server = trimSlash(document.getElementById('g-server').value);
                 var email = document.getElementById('g-email').value.trim();
                 var pass = document.getElementById('g-pass').value;
-                if (!/^https?:\/\//i.test(server)) return gateError('Alamat server harus diawali https://');
+                if (!/^https?:\/\//i.test(server)) { document.getElementById('g-server-wrap').hidden = false; return gateError('Alamat server harus diawali https://'); }
                 if (!CONF.allowHttp && !/^https:\/\//i.test(server)) return gateError('Demi keamanan, server wajib HTTPS.');
                 if (!email || !pass) return gateError('Isi email dan password.');
                 var btn = document.getElementById('g-submit');
-                btn.disabled = true; btn.textContent = 'Memeriksa…';
+                btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Memeriksa…';
                 try {
                     var res = await fetch(server + '/api/v1/auth/login', {
-                        method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ email: email, password: pass }), credentials: 'omit',
+                        method: 'POST', headers: Object.assign({ 'Accept': 'application/json', 'Content-Type': 'application/json' }, VERSION_HEADER),
+                        // "mobile": token HP terpisah dari login web Billing.
+                        body: JSON.stringify({ email: email, password: pass, application: 'mobile' }), credentials: 'omit',
                     });
                     var data = {};
                     try { data = await res.json(); } catch (e) { /* */ }
+                    if (res.status === 426) { session.server = server; return screenUpdate(data); }
                     if (!res.ok || !data.data || !data.data.token) {
                         btn.disabled = false; btn.textContent = 'Masuk';
                         return gateError((data && data.message) || ('Login gagal (HTTP ' + res.status + ').'));
                     }
                     var user = { id: data.data.user.id, name: data.data.user.name };
                     var previous = session.user;
+                    var switched = !!(previous && previous.id !== user.id);
                     session.token = data.data.token; session.user = user; session.server = server; session.lastEmail = email;
                     await sset('token', session.token);
                     await sset('user', JSON.stringify(user));
                     await sset('server', server);
                     await sset('last_email', email);
-                    // Ganti akun → PIN lama tidak berlaku untuk akun baru.
-                    if (previous && previous.id !== user.id) { await sdel('pin_hash'); await sdel('pin_salt'); }
+                    // Ganti akun → PIN lama tidak berlaku untuk akun baru. Akun sama → PIN tetap.
+                    if (switched) { await sdel('pin_hash'); await sdel('pin_salt'); await sdel('profile'); }
                     await sset('pin_tries', '0');
-                    resolve({ switched: !!(previous && previous.id !== user.id) });
+                    resolve({ switched: switched });
                 } catch (e) {
                     btn.disabled = false; btn.textContent = 'Masuk';
-                    gateError('Tidak bisa terhubung ke server. Periksa alamat & internet.');
+                    gateError('Tidak bisa terhubung ke server. Periksa internet' + (showServer ? ' & alamat server.' : '.'));
                 }
             });
         });
     }
 
-    function pinPad(id) {
-        return '<input class="form-control form-control-lg text-center ka-pin" id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off">';
+    /**
+     * Papan angka PIN 6 digit di layar (tanpa keyboard sistem). opts: { title, sub, bio: fn|null,
+     * extra: html tombol tambahan }. onComplete(pin) dipanggil saat 6 digit terisi; kembalikan
+     * false/pesan untuk mengosongkan & menampilkan kesalahan.
+     */
+    function pinScreen(opts, onComplete) {
+        var pin = '';
+        showGate(brand(opts.sub || '')
+            + '<div class="text-center fw-semibold mb-2" id="g-pin-title">' + h(opts.title) + '</div>'
+            + '<div class="ka-pin-dots" aria-live="polite" aria-label="PIN">' + '<span></span>'.repeat(6) + '</div>'
+            + '<div class="alert alert-danger small py-2 text-center" data-err hidden></div>'
+            + '<div class="ka-keypad" role="group" aria-label="Papan angka PIN">'
+            + ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(function (k) { return '<button type="button" data-k="' + k + '">' + k + '</button>'; }).join('')
+            + (opts.bio ? '<button type="button" data-k="bio" aria-label="Sidik jari"><i class="bx bx-fingerprint"></i></button>' : '<span></span>')
+            + '<button type="button" data-k="0">0</button>'
+            + '<button type="button" data-k="del" aria-label="Hapus"><i class="bx bx-left-arrow-alt"></i></button>'
+            + '</div>' + (opts.extra || ''));
+        var dots = gate.querySelectorAll('.ka-pin-dots span');
+        var busy = false;
+        var paint = function () { dots.forEach(function (d, i) { d.classList.toggle('on', i < pin.length); }); };
+        var press = async function (k) {
+            if (busy) return;
+            if (k === 'bio') { if (opts.bio) opts.bio(); return; }
+            if (k === 'del') { pin = pin.slice(0, -1); paint(); return; }
+            if (pin.length >= 6) return;
+            pin += k; paint();
+            if (pin.length === 6) {
+                busy = true;
+                var res = await onComplete(pin);
+                busy = false;
+                if (res !== true) { pin = ''; paint(); if (typeof res === 'string') gateError(res); }
+            }
+        };
+        gate.querySelectorAll('.ka-keypad [data-k]').forEach(function (b) {
+            b.addEventListener('click', function () { press(b.dataset.k); });
+        });
+        // Keyboard fisik / emulator juga bisa.
+        gate.onkeydown = function (e) { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del'); };
+        gate.tabIndex = -1; gate.focus();
+        return { setTitle: function (t) { document.getElementById('g-pin-title').textContent = t; pin = ''; paint(); gateError(''); } };
     }
 
     function screenSetPin() {
         return new Promise(function (resolve) {
-            showGate(brand('Buat PIN 6 angka untuk membuka app')
-                + '<form id="g-pin" novalidate><div class="alert alert-danger small py-2" data-err hidden></div>'
-                + '<label class="form-label" for="g-pin1">PIN baru</label>' + pinPad('g-pin1')
-                + '<label class="form-label mt-2" for="g-pin2">Ulangi PIN</label>' + pinPad('g-pin2')
-                + '<button class="btn btn-primary btn-lg w-100 mt-3">Simpan PIN</button></form>');
-            document.getElementById('g-pin1').focus();
-            document.getElementById('g-pin').addEventListener('submit', async function (ev) {
-                ev.preventDefault();
-                var a = document.getElementById('g-pin1').value, b = document.getElementById('g-pin2').value;
-                if (!/^\d{6}$/.test(a)) return gateError('PIN harus 6 angka.');
-                if (/^(\d)\1{5}$/.test(a) || a === '123456' || a === '654321') return gateError('PIN terlalu mudah ditebak.');
-                if (a !== b) return gateError('PIN tidak sama.');
+            var first = null;
+            var ui = pinScreen({ title: 'Buat PIN 6 angka', sub: 'PIN dipakai untuk membuka app di HP ini' }, async function (pin) {
+                if (first === null) {
+                    if (/^(\d)\1{5}$/.test(pin) || '0123456789'.indexOf(pin) >= 0 || '9876543210'.indexOf(pin) >= 0) return 'PIN terlalu mudah ditebak. Coba angka lain.';
+                    first = pin;
+                    ui.setTitle('Ulangi PIN');
+                    return false;
+                }
+                if (pin !== first) { first = null; ui.setTitle('Buat PIN 6 angka'); return 'PIN tidak sama. Ulangi dari awal.'; }
                 var salt = b64(crypto.getRandomValues(new Uint8Array(16)));
                 await sset('pin_salt', salt);
-                await sset('pin_hash', await pinHash(a, salt));
+                await sset('pin_hash', await pinHash(pin, salt));
                 await sset('pin_tries', '0');
                 resolve();
+                return true;
             });
         });
     }
@@ -178,38 +253,42 @@
         return new Promise(async function (resolve) {
             var bio = false;
             try { bio = (await Native.biometricAvailable()).available; } catch (e) { bio = false; }
-            showGate(brand(session.user ? session.user.name : '')
-                + '<form id="g-unlock" novalidate><div class="alert alert-danger small py-2" data-err hidden></div>'
-                + '<label class="form-label" for="g-pin">Masukkan PIN</label>' + pinPad('g-pin')
-                + '<button class="btn btn-primary btn-lg w-100 mt-3">Buka</button>'
-                + (bio ? '<button type="button" class="btn btn-outline-primary btn-lg w-100 mt-2" id="g-bio"><i class="bx bx-fingerprint me-1"></i>Sidik jari</button>' : '')
-                + '<button type="button" class="btn btn-link w-100 mt-2" id="g-forgot">Lupa PIN? Login ulang</button></form>');
+            var done = false;
+            var finish = async function () { if (done) return; done = true; await sset('pin_tries', '0'); resolve(); };
             var tryBio = async function () {
-                try { var r = await Native.biometricAuth({ reason: 'Buka Skytama Kolektif' }); if (r && r.ok) { await sset('pin_tries', '0'); resolve(); } }
+                try { var r = await Native.biometricAuth({ reason: 'Buka Skytama Kolektif' }); if (r && r.ok) finish(); }
                 catch (e) { /* dibatalkan → pakai PIN */ }
             };
-            if (bio) { document.getElementById('g-bio').addEventListener('click', tryBio); tryBio(); }
-            else document.getElementById('g-pin').focus();
-            document.getElementById('g-forgot').addEventListener('click', async function () {
-                await forgetLogin();
-                location.reload();
-            });
-            document.getElementById('g-unlock').addEventListener('submit', async function (ev) {
-                ev.preventDefault();
-                var pin = document.getElementById('g-pin').value;
+            pinScreen({
+                title: 'Masukkan PIN', sub: session.user ? 'Halo, ' + session.user.name : '',
+                bio: bio ? tryBio : null,
+                extra: '<button type="button" class="btn btn-link btn-sm w-100 mt-2" id="g-forgot">Lupa PIN? Login ulang</button>',
+            }, async function (pin) {
                 var ok = equalB64(await pinHash(pin, await sget('pin_salt')), await sget('pin_hash'));
-                if (ok) { await sset('pin_tries', '0'); return resolve(); }
+                if (ok) { finish(); return true; }
                 var tries = Number(await sget('pin_tries') || 0) + 1;
                 await sset('pin_tries', String(tries));
                 if (tries >= MAX_PIN_TRIES) {
                     await forgetLogin();
                     alert('PIN salah ' + MAX_PIN_TRIES + ' kali. Silakan login ulang. Catatan yang belum terkirim tetap aman.');
-                    return location.reload();
+                    location.reload();
+                    return true;
                 }
-                document.getElementById('g-pin').value = '';
-                gateError('PIN salah. Sisa ' + (MAX_PIN_TRIES - tries) + ' percobaan.');
+                return 'PIN salah. Sisa ' + (MAX_PIN_TRIES - tries) + ' percobaan.';
             });
+            document.getElementById('g-forgot').addEventListener('click', async function () {
+                if (!confirm('Lupa PIN? Anda perlu login ulang dengan password Gudang, lalu membuat PIN baru. Catatan yang belum terkirim tetap aman.')) return;
+                await forgetLogin();
+                location.reload();
+            });
+            if (bio) tryBio();
         });
+    }
+
+    /** Token ditolak server (kedaluwarsa / dicabut): hanya token yang dihapus, PIN tetap. */
+    async function expireToken() {
+        session.token = null;
+        await sdel('token');
     }
 
     /** Hapus token & PIN (antrean & kunci enkripsi tetap, agar catatan belum terkirim bisa dikirim). */
@@ -238,7 +317,7 @@
         try {
             res = await fetch(session.server + path, {
                 method: method, credentials: 'omit', cache: 'no-store', signal: ctrl.signal,
-                headers: Object.assign({ 'Accept': 'application/json', 'Authorization': 'Bearer ' + session.token }, body ? { 'Content-Type': 'application/json' } : {}),
+                headers: Object.assign({ 'Accept': 'application/json', 'Authorization': 'Bearer ' + session.token }, VERSION_HEADER, body ? { 'Content-Type': 'application/json' } : {}),
                 body: body ? JSON.stringify(body) : undefined,
             });
         } catch (e) {
@@ -246,7 +325,49 @@
         } finally { clearTimeout(timer); }
         var data = {};
         try { data = await res.json(); } catch (e) { /* */ }
+        if (res.status === 426) screenUpdate(data);
         return { status: res.status, data: data };
+    }
+
+    // ───────────── versi tidak didukung (426) ─────────────
+    function newerThan(a, b) {
+        var x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number);
+        for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+        return false;
+    }
+    /** Link unduhan hanya dibuka bila berada di server yang sama (bukan link sembarang). */
+    function safeDownloadUrl(url) {
+        return url && session.server && String(url).indexOf(session.server + '/') === 0 ? url : null;
+    }
+    async function openDownload(url) {
+        try { await Native.openUrl({ url: url }); }
+        catch (e) { alert('Tidak bisa membuka link. Buka manual di browser:\n' + url); }
+    }
+    /**
+     * Server menolak versi APK ini: layar penuh "Perbarui aplikasi". Data di HP (antrean, PIN) tidak
+     * disentuh; setelah APK baru dipasang di atasnya, antrean langsung terkirim.
+     */
+    function screenUpdate(info) {
+        info = info || {};
+        if (updateInfo && !gate.hidden && document.getElementById('g-update')) return;
+        updateInfo = info;
+        closeAccount();
+        var url = safeDownloadUrl(info.download_url);
+        showGate(brand('Pembaruan wajib')
+            + '<div class="text-center mb-3" id="g-update"><span class="ka-update-icon"><i class="bx bx-cloud-download"></i></span></div>'
+            + '<h2 class="h5 text-center mb-2">Perbarui aplikasi</h2>'
+            + '<p class="small text-center text-muted mb-3">Versi ini sudah tidak bisa terhubung ke server. Pasang versi terbaru untuk melanjutkan.</p>'
+            + '<div class="ka-update-versions mb-3"><div><span>Versi Anda</span><strong>' + h(VERSION) + '</strong></div>'
+            + '<div><span>Versi minimal</span><strong>' + h(info.min_version || '-') + '</strong></div>'
+            + (info.latest_version ? '<div><span>Terbaru</span><strong class="text-success">' + h(info.latest_version) + '</strong></div>' : '') + '</div>'
+            + '<div class="alert alert-success small py-2"><i class="bx bx-shield-quarter me-1"></i>Catatan yang belum terkirim tetap aman dan otomatis terkirim setelah diperbarui. Jangan hapus aplikasi lama — pasang versi baru di atasnya.</div>'
+            + (url
+                ? '<button type="button" class="btn btn-primary btn-lg w-100 mb-2" id="g-download"><i class="bx bx-download me-1"></i>Unduh versi terbaru</button>'
+                + '<div class="small text-muted text-center mb-2">Setelah terunduh, buka file APK lalu pilih <strong>Perbarui / Instal</strong>.</div>'
+                : '<div class="alert alert-warning small py-2">Minta file APK terbaru ke admin.</div>')
+            + '<button type="button" class="btn btn-outline-secondary w-100" id="g-update-retry">Sudah diperbarui? Coba lagi</button>');
+        if (url) document.getElementById('g-download').addEventListener('click', function () { openDownload(url); });
+        document.getElementById('g-update-retry').addEventListener('click', function () { location.reload(); });
     }
     function firstError(data) {
         if (data && data.errors) { var k = Object.keys(data.errors)[0]; if (k) return data.errors[k][0]; }
@@ -272,11 +393,13 @@
         get userId() { return session.user ? session.user.id : null; },
         urls: urls,
         credentials: 'omit',
-        headers: function () { return session.token ? { 'Authorization': 'Bearer ' + session.token } : {}; },
+        headers: function () { return Object.assign(session.token ? { 'Authorization': 'Bearer ' + session.token } : {}, VERSION_HEADER); },
+        onUpdateRequired: function (info) { screenUpdate(info); },
         seal: seal, open: open, sealBytes: sealBytes, openBytes: openBytes,
         onAuthExpired: async function () {
             if (!gate.hidden) return;
-            var r = await screenLogin('Sesi berakhir. Login lagi untuk mengirim catatan (data di HP aman).');
+            await expireToken();
+            var r = await screenLogin('Sesi login berakhir. Login lagi untuk melanjutkan (data di HP aman, PIN tidak berubah).');
             if (r.switched) return location.reload();
             setUrls();
             hideGate();
@@ -291,7 +414,7 @@
                 await Native.disableNotifications();
             } catch (e) { /* tetap keluar */ }
             try {
-                await fetch(session.server + '/api/v1/auth/logout', { method: 'POST', headers: { 'Accept': 'application/json', 'Authorization': 'Bearer ' + session.token }, credentials: 'omit' });
+                await fetch(session.server + '/api/v1/auth/logout', { method: 'POST', headers: Object.assign({ 'Accept': 'application/json', 'Authorization': 'Bearer ' + session.token }, VERSION_HEADER), credentials: 'omit' });
             } catch (e) { /* offline: token tetap dihapus dari HP */ }
             await forgetLogin();
             await sdel('user');
@@ -342,20 +465,22 @@
             var r = null;
             try { r = await apiCall('GET', '/api/v1/mobile/profile', null, 15000); } catch (e) { r = null; }
             if (r && r.status === 401) {
-                await forgetLogin();
-                var again = await screenLogin('Sesi berakhir. Silakan login lagi.');
+                // Token kedaluwarsa / dicabut: login ulang saja, PIN tetap (akun sama).
+                await expireToken();
+                var again = await screenLogin('Sesi login berakhir. Login lagi untuk melanjutkan (PIN tidak berubah).');
                 if (again.switched) return location.reload();
-                if (!(await sget('pin_hash'))) await screenSetPin();
+                setUrls();
                 continue;
             }
             if (r && r.status === 200 && r.data.data) {
                 var p = r.data.data;
-                await sset('profile', JSON.stringify({ userId: session.user.id, mode: p.mode, company: p.company, permissions: p.permissions, message: p.message, receipt_design: p.receipt_design }));
+                profileInfo = p;
+                await sset('profile', JSON.stringify({ userId: session.user.id, mode: p.mode, company: p.company, permissions: p.permissions, message: p.message, receipt_design: p.receipt_design, app: p.app }));
                 return p;
             }
             var cached = await sget('profile');
             cached = cached ? JSON.parse(cached) : null;
-            if (cached && cached.userId === session.user.id && cached.mode) return cached;
+            if (cached && cached.userId === session.user.id && cached.mode) { profileInfo = cached; return cached; }
             await new Promise(function (resolve) {
                 showGate(brand(session.user ? session.user.name : '') + '<div class="alert alert-warning">Butuh internet untuk menyiapkan aplikasi pertama kali.</div>'
                     + '<button class="btn btn-primary w-100" id="g-retry">Coba lagi</button>');
@@ -390,6 +515,106 @@
         document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(poll, 1500); });
     }
 
+    // ───────────── navigasi bawah & lembar Akun ─────────────
+    var NAV = {
+        collector: [['#/', 'bx-home-alt', 'Beranda'], ['#/antrean', 'bx-transfer-alt', 'Antrean'], ['#/printer', 'bx-printer', 'Printer'], ['account', 'bx-user-circle', 'Akun']],
+        cashier: [['#/', 'bx-store-alt', 'Transaksi'], ['#/kas', 'bx-wallet', 'Kas'], ['#/printer', 'bx-printer', 'Printer'], ['account', 'bx-user-circle', 'Akun']],
+    };
+
+    function setupShell(profile) {
+        document.body.classList.add('ka-native', 'ka-mode-' + profile.mode);
+        var nav = document.createElement('nav');
+        nav.className = 'ka-bottom-nav';
+        nav.setAttribute('aria-label', 'Navigasi utama');
+        nav.innerHTML = NAV[profile.mode].map(function (it) {
+            return '<a href="' + (it[0] === 'account' ? '#' : it[0]) + '" data-nav="' + it[0] + '"><i class="bx ' + it[1] + '"></i><span>' + it[2] + '</span></a>';
+        }).join('');
+        document.body.appendChild(nav);
+        nav.querySelector('[data-nav="account"]').addEventListener('click', function (e) { e.preventDefault(); openAccount(); });
+        var mark = function () {
+            var hash = location.hash || '#/';
+            nav.querySelectorAll('[data-nav]').forEach(function (a) {
+                var k = a.dataset.nav;
+                a.classList.toggle('active', k !== 'account' && (k === '#/' ? (hash === '#/' || hash === '#' || hash === '' || /^#\/(t|c|r)\//.test(hash)) : hash.indexOf(k) === 0));
+            });
+        };
+        window.addEventListener('hashchange', mark);
+        mark();
+        // Sapaan di header.
+        var who = document.createElement('div');
+        who.className = 'ka-who';
+        who.textContent = (session.user ? session.user.name.split(' ')[0] : '') + ' · ' + (profile.mode === 'cashier' ? 'Kasir' : 'Kolektif');
+        var brandEl = document.querySelector('.ka-brand');
+        if (brandEl) brandEl.after(who);
+    }
+
+    async function openAccount() {
+        var sheet = document.getElementById('ka-account');
+        if (!sheet) {
+            sheet = document.createElement('div');
+            sheet.id = 'ka-account';
+            sheet.className = 'ka-sheet';
+            sheet.setAttribute('role', 'dialog');
+            sheet.setAttribute('aria-modal', 'true');
+            sheet.setAttribute('aria-label', 'Akun');
+            document.body.appendChild(sheet);
+            sheet.addEventListener('click', function (e) { if (e.target === sheet) closeAccount(); });
+        }
+        var name = session.user ? session.user.name : '-';
+        var initials = name.split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
+        var duty = null, notif = null;
+        try { duty = currentMode === 'collector' ? await Native.dutyStatus() : null; } catch (e) { /* */ }
+        try { notif = await Native.notificationStatus(); } catch (e) { /* */ }
+        var host = String(session.server || '').replace(/^https?:\/\//, '');
+        var appInfo = (profileInfo && profileInfo.app) || {};
+        var newUrl = appInfo.latest_version && newerThan(appInfo.latest_version, VERSION) ? safeDownloadUrl(appInfo.download_url) : null;
+        sheet.innerHTML = '<div class="ka-sheet-panel">'
+            + '<div class="ka-sheet-grip"></div>'
+            + '<div class="d-flex align-items-center gap-3 mb-3"><div class="ka-avatar">' + h(initials) + '</div>'
+            + '<div><div class="fw-semibold fs-6">' + h(name) + '</div><span class="badge bg-label-primary">' + (currentMode === 'cashier' ? 'Kasir' : 'Petugas Kolektif') + '</span></div></div>'
+            + '<div class="list-group list-group-flush ka-info">'
+            + '<div class="list-group-item d-flex justify-content-between"><span><i class="bx bx-info-circle me-2"></i>Versi aplikasi</span><strong>' + h(VERSION) + (CONF.release ? '' : ' (uji)') + '</strong></div>'
+            + '<div class="list-group-item d-flex justify-content-between"><span><i class="bx bx-server me-2"></i>Server</span><span class="text-truncate ms-3 text-muted" style="max-width:55%">' + h(host) + '</span></div>'
+            + '<div class="list-group-item d-flex justify-content-between"><span><i class="bx bx-bell me-2"></i>Notifikasi</span>' + (notif && notif.granted ? '<span class="text-success">Aktif</span>' : '<span class="text-danger">Belum diizinkan</span>') + '</div>'
+            + (duty ? '<div class="list-group-item d-flex justify-content-between"><span><i class="bx bx-current-location me-2"></i>Bertugas</span>' + (duty.active ? '<span class="text-success">Ya, lokasi dibagikan</span>' : '<span class="text-muted">Tidak</span>') + '</div>' : '')
+            + '</div>'
+            + (newUrl ? '<div class="alert alert-info d-flex align-items-center gap-2 mt-3 mb-0 py-2"><i class="bx bx-gift fs-4"></i><div class="flex-grow-1 small"><strong>Versi ' + h(appInfo.latest_version) + ' tersedia</strong>' + (appInfo.release_notes ? '<div>' + h(appInfo.release_notes) + '</div>' : '') + '</div>'
+                + '<button type="button" class="btn btn-sm btn-primary" id="ka-acc-update">Unduh</button></div>' : '')
+            + '<div class="small text-muted my-3"><i class="bx bx-bulb me-1"></i>HP Xiaomi/Redmi/POCO: aktifkan <strong>Autostart</strong> dan baterai <strong>Tanpa batasan</strong> untuk app ini agar notifikasi & lokasi bertugas tetap jalan.</div>'
+            + '<button type="button" class="btn btn-outline-primary w-100 mb-2" id="ka-acc-lock"><i class="bx bx-lock-alt me-1"></i>Kunci app sekarang</button>'
+            + '<button type="button" class="btn btn-outline-danger w-100 mb-2" id="ka-acc-out"><i class="bx bx-log-out me-1"></i>Keluar dari akun</button>'
+            + '<button type="button" class="btn btn-link w-100" id="ka-acc-close">Tutup</button>'
+            + '</div>';
+        sheet.hidden = false;
+        requestAnimationFrame(function () { sheet.classList.add('open'); });
+        document.getElementById('ka-acc-close').addEventListener('click', closeAccount);
+        if (newUrl) document.getElementById('ka-acc-update').addEventListener('click', function () { openDownload(newUrl); });
+        document.getElementById('ka-acc-lock').addEventListener('click', function () { closeAccount(); lockNow(); });
+        document.getElementById('ka-acc-out').addEventListener('click', function () { closeAccount(); location.hash = '#/keluar'; });
+    }
+
+    function closeAccount() {
+        var sheet = document.getElementById('ka-account');
+        if (!sheet || sheet.hidden) return false;
+        sheet.classList.remove('open');
+        setTimeout(function () { sheet.hidden = true; }, 200);
+        return true;
+    }
+
+    /**
+     * Tombol Kembali Android (dipanggil MainActivity): 'handled' = sudah ditangani di app,
+     * 'minimize' = minimalkan app, 'history' = halaman sebelumnya.
+     */
+    window.KolektifBack = function () {
+        if (closeAccount()) return 'handled';
+        var menu = document.getElementById('ka-menu');
+        if (menu && !menu.hidden) { menu.hidden = true; return 'handled'; }
+        if (!gate.hidden) return 'minimize';
+        var hash = location.hash || '#/';
+        if (hash === '#/' || hash === '#' || hash === '') return 'minimize';
+        return 'history';
+    };
+
     // ───────────── alur awal ─────────────
     async function boot() {
         if (!Native) { showGate(brand() + '<div class="alert alert-danger">Komponen native tidak tersedia.</div>'); return; }
@@ -406,16 +631,23 @@
         var u = await sget('user');
         session.user = u ? JSON.parse(u) : null;
 
-        if (!session.token || !session.user) await screenLogin();
+        var justLoggedIn = false;
+        if (!session.token || !session.user) { await screenLogin(); justLoggedIn = true; }
         if (!(await sget('pin_hash'))) await screenSetPin();
-        else await screenUnlock();
+        else if (!justLoggedIn) await screenUnlock(); // baru login dengan password → tidak perlu PIN lagi
 
         setUrls();
         var profile = await resolveMode();
+        if (updateInfo) return; // versi ini ditolak server: layar "Perbarui aplikasi" tetap tampil
         if (!profile || !profile.mode) return screenNoAccess(profile && profile.message);
         hideGate();
         started = true;
         currentMode = profile.mode;
+        setupShell(profile);
+        if (profile.app && profile.app.latest_version && newerThan(profile.app.latest_version, VERSION) && safeDownloadUrl(profile.app.download_url)) {
+            var dot = document.querySelector('.ka-bottom-nav [data-nav="account"]');
+            if (dot) dot.classList.add('ka-has-update');
+        }
         startNotifications();
         if (profile.mode === 'cashier') {
             // Loket kasir (online). app.js kolektif tidak dijalankan (ready tidak pernah selesai).
