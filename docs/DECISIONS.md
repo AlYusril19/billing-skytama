@@ -685,3 +685,10 @@ Detail: [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md).
 - Pengaju yang sendiri memegang izin itu langsung dijalankan, jadi tidak ada tugas approval. Keputusan setuju/tolak memperbarui status tugas dan mengabari pengaju.
 - Antrean `mitra_takedowns` masuk `LiveSummaryService::APPROVAL_KEYS` (dihitung dari tabel sumber) dan menjadi badge menu Daftar Mitra.
 - Permintaan yang sudah menunggu sebelum perubahan ini tidak dibuatkan notifikasi susulan (di DB dev tidak ada yang menunggu).
+
+## Jatuh tempo terpisah dari tanggal tagihan, `due_after_days` (2026-12-16)
+
+- Konfigurasi `due_after_days` (grup billing, 0–28, bawaan 0): `BillingService::dueDateFor()` = tanggal tagihan (global: `billing_date` periode; per layanan: `billing_day`) + N hari. `billing_date`, siklus (`BillingCycleService`) dan nominal tidak memakai nilai ini.
+- Overdue tetap satu aturan (`due_date < hari ini`), jadi jatuh tempo 15 = telat mulai 16. Pengingat, umur piutang, rating, dan Review Suspend ikut bergeser karena semuanya membaca `due_date`.
+- Tagihan prorata yang layanannya mulai setelah tanggal tagihan: jatuh tempo = hari pertama layanan + N (tenggang yang sama).
+- Saat nilai diubah lewat Konfigurasi, `shiftUnpaidDueDates()` menggeser `due_date` semua tagihan unpaid sebesar selisihnya (kecuali tagihan akhir pemakaian & saldo awal), dicatat di audit `billing.due_dates_shifted`. Alasan: pengguna ingin aturan baru langsung berlaku untuk tagihan bulan berjalan; selisih (bukan hitung ulang) menjaga penyesuaian prorata/manual dan bisa dikembalikan.

@@ -131,10 +131,11 @@ class BillingService
     }
 
     /**
-     * Jatuh tempo:
+     * Jatuh tempo = tanggal tagihan + konfigurasi due_after_days (bawaan 0). Tanggal tagihan:
      * - global      : tanggal billing periode (billing_date).
      * - per_service : tanggal penagihan layanan (billing_day) pada bulan periode,
      *                 dibatasi akhir bulan; tanpa billing_day → billing_date periode.
+     * Hanya menentukan kapan tagihan dihitung telat; nominal & siklus tidak memakai nilai ini.
      */
     public function dueDateFor(BillingPeriod $period, CustomerService $service, ?string $mode = null): Carbon
     {
@@ -142,11 +143,61 @@ class BillingService
 
         if ($mode === self::MODE_PER_SERVICE && $service->billing_day) {
             $month = Carbon::create($period->year, $period->month, 1);
-
-            return $month->day(min((int) $service->billing_day, $month->daysInMonth));
+            $billingDate = $month->day(min((int) $service->billing_day, $month->daysInMonth));
+        } else {
+            $billingDate = $period->billing_date->copy();
         }
 
-        return $period->billing_date->copy();
+        return $billingDate->addDays($this->dueAfterDays());
+    }
+
+    /**
+     * Konfigurasi due_after_days berubah: geser jatuh tempo semua tagihan yang belum lunas sebesar selisihnya
+     * (mis. 0 → 10 = mundur 10 hari), supaya aturan baru langsung berlaku. Tagihan lunas / dibatalkan,
+     * tagihan akhir pemakaian, dan saldo awal tidak diubah. Nominal tidak berubah.
+     *
+     * @return int jumlah tagihan yang digeser
+     */
+    public function shiftUnpaidDueDates(int $fromDays, int $toDays): int
+    {
+        $delta = $toDays - $fromDays;
+        if ($delta === 0) {
+            return 0;
+        }
+
+        $count = 0;
+        DB::transaction(function () use ($delta, &$count) {
+            Billing::query()
+                ->where('status', Billing::STATUS_UNPAID)
+                ->whereNotIn('billing_type', [Billing::TYPE_FINAL, Billing::TYPE_OPENING])
+                ->whereNotNull('due_date')
+                ->select(['id', 'due_date'])
+                ->chunkById(500, function ($billings) use ($delta, &$count) {
+                    foreach ($billings as $billing) {
+                        Billing::whereKey($billing->id)->update([
+                            'due_date' => $billing->due_date->copy()->addDays($delta)->toDateString(),
+                        ]);
+                        $count++;
+                    }
+                });
+        });
+
+        if ($count > 0) {
+            $this->audit->record(
+                'billing.due_dates_shifted', 'billing', null,
+                ['due_after_days' => $fromDays], ['due_after_days' => $toDays],
+                "Jatuh tempo {$count} tagihan belum lunas digeser ".($delta > 0 ? '+' : '').$delta.' hari',
+                ['shifted' => $count, 'delta_days' => $delta],
+            );
+        }
+
+        return $count;
+    }
+
+    /** Jumlah hari dari tanggal tagihan sampai jatuh tempo (konfigurasi due_after_days, 0–28). */
+    public function dueAfterDays(): int
+    {
+        return max(0, min(28, (int) $this->configurationService->get('due_after_days', 0)));
     }
 
     /**
@@ -266,9 +317,11 @@ class BillingService
         $snapshot = $plan['snapshot'];
         $firstDay = Carbon::parse($snapshot['segments'][0][0]);
 
-        // Tagihan prorata tidak boleh jatuh tempo sebelum layanan mulai.
-        if ($firstDay->gt($dueDate)) {
-            $dueDate = $firstDay;
+        // Tagihan prorata tidak boleh jatuh tempo sebelum layanan mulai: layanan yang mulai setelah
+        // tanggal tagihan jatuh tempo di hari pertamanya + tenggang due_after_days yang sama.
+        $grace = $this->dueAfterDays();
+        if ($firstDay->gt($dueDate->copy()->subDays($grace))) {
+            $dueDate = $firstDay->copy()->addDays($grace);
         }
 
         // Tagihan akhir (bayar di akhir, suspend / putus): jatuh tempo hari itu.

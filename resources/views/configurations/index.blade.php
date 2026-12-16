@@ -33,6 +33,8 @@
         'notify_due_reminder_days' => 'Contoh "3,1" = H-3 dan H-1. Kosongkan untuk menonaktifkan.',
         'notify_overdue_days' => 'Contoh "1,7" = 1 dan 7 hari setelah jatuh tempo. Kosongkan untuk menonaktifkan.',
         'customer_code_prefix' => 'Huruf/angka, maks. 10. Contoh: SKY, SMU, NET.',
+        'due_after_days' => 'Tagihan tetap terbit di tanggal tagihan; pelanggan dihitung telat setelah jatuh tempo. Contoh tanggal tagihan 5 + 10 hari = jatuh tempo tanggal 15 (telat mulai tanggal 16). 0 = jatuh tempo sama dengan tanggal tagihan. Tagihan yang belum lunas ikut digeser saat angka ini diubah. Nominal tagihan tidak berubah.',
+        'suspend_after_days' => 'Dihitung dari jatuh tempo, bukan dari tanggal tagihan.',
         'dedicated_admin_fee_percent' => 'Tarif bawaan layanan dedicated/mitra baru, dihitung dari harga pokok. Bisa diubah per pelanggan. Contoh 10 atau 2.5.',
         'dedicated_bhp_uso_percent' => 'Tarif bawaan BHP USO dari harga pokok (mis. 1.75). Bisa diubah per pelanggan; layanan yang sudah ada tidak berubah.',
         'mitra_price_per_mbps' => 'Harga internet mitra reseller per Mbps per bulan (Rp), bawaan saat mendaftarkan mitra. Bisa beda per mitra dan per tanggal berlaku (upgrade).',
@@ -46,6 +48,7 @@
         'billing_day' => [1, 28],
         'auto_generate_day' => [1, 28],
         'suspend_after_days' => [0, 365],
+        'due_after_days' => [0, 28],
         'customer_code_digits' => [3, 10],
         'customer_code_start' => [1, 999999999],
     ];

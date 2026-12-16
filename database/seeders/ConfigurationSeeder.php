@@ -122,6 +122,14 @@ class ConfigurationSeeder extends Seeder
             ],
 
             [
+                'key' => 'due_after_days',
+                'value' => '0',
+                'type' => 'integer',
+                'group' => 'billing',
+                'description' => 'Jatuh tempo (hari setelah tanggal tagihan)',
+            ],
+
+            [
                 'key' => 'prorate_enabled',
                 'value' => '0',
                 'type' => 'boolean',

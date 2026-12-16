@@ -60,15 +60,26 @@ class ConfigurationController extends Controller
             $configurations['company_logo'] = $path;
         }
 
+        $oldDueAfterDays = (int) $this->configurationService->get('due_after_days', 0);
+
         $this->configurationService->updateMultiple(
             $configurations
         );
+
+        // Jatuh tempo diubah: tagihan yang belum lunas ikut digeser (nominal tidak berubah).
+        $message = 'Konfigurasi berhasil diperbarui.';
+        if (array_key_exists('due_after_days', $configurations)
+            && (int) $configurations['due_after_days'] !== $oldDueAfterDays) {
+            $shifted = app(\App\Services\Billing\BillingService::class)
+                ->shiftUnpaidDueDates($oldDueAfterDays, (int) $configurations['due_after_days']);
+            $message .= " Jatuh tempo {$shifted} tagihan belum lunas ikut disesuaikan.";
+        }
 
         return redirect()
             ->route('configurations.index')
             ->with(
                 'success',
-                'Konfigurasi berhasil diperbarui.'
+                $message
             );
     }
 }

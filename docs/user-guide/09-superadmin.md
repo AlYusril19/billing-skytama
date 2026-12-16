@@ -29,6 +29,7 @@ Form role membantu Anda dengan dua cara:
 Di **Sistem → Konfigurasi** Anda mengatur:
 
 - tanggal tagih, mode jatuh tempo, prefix invoice;
+- **jatuh tempo (hari setelah tanggal tagihan)**: tagihan tetap terbit di tanggal tagih, tetapi pelanggan baru dihitung telat setelah jatuh tempo. Contoh tanggal tagih 5 dan isian `10` → jatuh tempo tanggal 15, telat mulai tanggal 16. `0` = jatuh tempo sama dengan tanggal tagih. Saat angka ini diubah, jatuh tempo semua tagihan yang **belum lunas** ikut digeser; nominal tidak berubah. Batas hari suspend dihitung dari jatuh tempo, jadi sesuaikan juga bila tanggal suspend tidak boleh mundur (mis. dulu 15 → sekarang 5 agar tetap sekitar tanggal 20);
 - **prorata** (tagihan per hari saat aktif, suspend, atau putus di tengah bulan);
 - batas hari sebelum pelanggan masuk Review Suspend;
 - generate otomatis;

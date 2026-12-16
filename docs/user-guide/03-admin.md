@@ -39,7 +39,7 @@ Dashboard memperbarui diri setiap 30 detik (lihat penanda **● Live**):
 
 ## 3. Review Suspend: bersikap tegas tapi manusiawi
 
-Pelanggan muncul di **Review Suspend** setelah melewati jatuh tempo lebih dari batas hari di Konfigurasi (bawaan 15 hari). Untuk tiap pelanggan Anda punya dua pilihan:
+Pelanggan muncul di **Review Suspend** setelah melewati jatuh tempo lebih dari batas hari di Konfigurasi (bawaan 15 hari). Jatuh tempo bisa diberi jarak dari tanggal tagih di Konfigurasi (*Jatuh tempo (hari setelah tanggal tagihan)*), mis. tagihan tanggal 5 jatuh tempo tanggal 15. Untuk tiap pelanggan Anda punya dua pilihan:
 
 - **Beri Toleransi**: isi tanggal batas dan catatan, misalnya *"janji bayar tgl 20, sudah konfirmasi via WA"*. Pelanggan tidak akan muncul lagi sampai tanggal itu.
 - **Suspend**: internet diisolir lewat router. Status layanan baru berubah **setelah router memastikan** isolir berhasil. Hasilnya bisa dipantau di **Jaringan → Tindakan Jaringan**.
