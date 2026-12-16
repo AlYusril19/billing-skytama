@@ -12,8 +12,8 @@
                 <i class="bx bx-history me-1" aria-hidden="true"></i>Riwayat Pelanggan
             </a>
         @endif
-        <a href="{{ route('billings.invoice', $billing) }}" target="_blank" rel="noopener" class="btn btn-outline-primary">
-            <i class="bx bx-printer me-1" aria-hidden="true"></i>Invoice<span class="visually-hidden"> (tab baru)</span>
+        <a href="{{ route('billings.invoice', $billing) }}" data-print-frame class="btn btn-outline-primary">
+            <i class="bx bx-printer me-1" aria-hidden="true"></i>Cetak Invoice
         </a>
         @can('notifications.remind')
         @if($billing->status === 'unpaid' && $whatsappEnabled)

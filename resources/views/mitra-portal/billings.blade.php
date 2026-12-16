@@ -46,7 +46,7 @@
                             <a href="{{ route('mitra-portal.billings.show', $invoice) }}#diskusi" class="btn btn-sm btn-icon btn-text-secondary" title="Pertanyaan tagihan" aria-label="Pertanyaan tagihan {{ $invoice->invoice_number }}">
                                 <i class="bx bx-message-rounded-dots" aria-hidden="true"></i><small>{{ $commentCounts[$invoice->id] }}</small></a>
                         @endif
-                        <a href="{{ route('mitra-portal.invoice', $invoice) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Cetak</a>
+                        <a href="{{ route('mitra-portal.invoice', $invoice) }}" data-print-frame class="btn btn-sm btn-outline-secondary">Cetak</a>
                         @if($invoice->status === 'unpaid' && ! in_array($invoice->id, $pendingIds, true))
                             <a href="{{ route('mitra-portal.billings.show', $invoice) }}#bayar" class="btn btn-sm btn-primary">Bayar</a>
                         @endif

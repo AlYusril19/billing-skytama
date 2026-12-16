@@ -20,7 +20,7 @@ Penagihan bersifat pascabayar: pemakaian satu bulan ditagihkan setelah bulan ter
 - **Invoice 2 (informasi)** = rincian tagihan internet: bandwidth × harga per Mbps per hari yang berlaku, dikurangi kompensasi gangguan layanan (SLA), ditambah biaya admin dan BHP USO.
 - **Cashback** = Invoice 1 − Invoice 2, diterbitkan setelah invoice lunas dan dicairkan sesuai jadwal pencairan.
 
-Pilih **Cetak** untuk mencetak invoice beserta lampiran rincian tagihan internet.
+Pilih **Cetak** untuk mencetak invoice beserta lampiran rincian tagihan internet. Jendela cetak langsung muncul tanpa membuka tab baru; pilih printer atau *Simpan sebagai PDF*.
 
 ## Konfirmasi pembayaran
 

@@ -89,7 +89,7 @@
                             @endcan
                         @endif
                         <x-button.icon :href="route('billings.show', $billing)" icon="bx-show" label="Detail" variant="primary" />
-                        <x-button.icon :href="route('billings.invoice', $billing)" icon="bx-printer" label="Cetak invoice" variant="secondary" target="_blank" />
+                        <x-button.icon :href="route('billings.invoice', $billing)" icon="bx-printer" label="Cetak invoice" variant="secondary" data-print-frame />
                         @if($billing->paidAmount() > 0)
                             <x-button.icon :href="route('billings.receipt', [$billing, 'cetak' => 1])" icon="bx-receipt" label="Cetak kwitansi 58mm" variant="success" target="_blank" />
                         @endif

@@ -15,7 +15,7 @@
                :subtitle="'Pemakaian '.$billing->period_start?->translatedFormat('F Y').' · jatuh tempo '.$billing->due_date?->format('d/m/Y')">
     <x-slot:actions>
         <a href="{{ route('mitra-portal.billings.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bx bx-arrow-back me-1" aria-hidden="true"></i>Tagihan</a>
-        <a href="{{ route('mitra-portal.invoice', $billing) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary"><i class="bx bx-printer me-1" aria-hidden="true"></i>Cetak</a>
+        <a href="{{ route('mitra-portal.invoice', $billing) }}" data-print-frame class="btn btn-sm btn-outline-primary"><i class="bx bx-printer me-1" aria-hidden="true"></i>Cetak</a>
     </x-slot:actions>
 </x-page-header>
 
