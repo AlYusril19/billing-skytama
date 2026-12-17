@@ -17,7 +17,12 @@ User baru muncul di Billing setelah **login pertama kali** dengan akun Gudangnya
 
 Butuh peran lain, misalnya **Finance** atau **Teknisi**? Buat di **Role & Permission → Tambah Role**, lalu pilih **paket** yang tersedia: *Petugas Kolektif, Admin Penagihan, Kasir, Finance (Verifikasi & Rekonsiliasi), Pengesah Setoran Kolektif*. Untuk teknisi, centang grup **Jaringan**.
 
-**Owner yang ikut menyetujui take down invoice mitra:** buat / ubah role owner dan centang **Setujui / tolak take down invoice mitra** (grup Mitra Reseller, `mitras.invoices.takedown`). Hak ini tidak diberikan ke admin; superadmin selalu punya.
+**Owner yang ikut menyetujui take down invoice mitra:** buat / ubah role owner dan centang **Setujui / tolak take down invoice mitra** (grup Mitra Reseller, `mitras.invoices.takedown`). Hak ini tidak diberikan ke admin; superadmin selalu punya. Pemegang hak ini menerima permintaan take down sebagai **approval di lonceng / Pusat Notifikasi** (lihat panduan [Notifikasi](12-notifikasi.md#lonceng)).
+
+**Menu kiri mengikuti role.** Setelah role diberikan, menu user langsung menyesuaikan:
+
+- **kasir** dan **kolektif** melihat *Menu Kerja* di paling atas (lihat panduan [Mulai di sini](01-mulai.md#menu-kiri-disusun-per-tugas));
+- admin, operator, dan superadmin melihat grup biasa di bawah judul *Pelanggan & Penagihan*, *Jaringan & Laporan*, dan *Pengaturan*.
 
 Form role membantu Anda dengan dua cara:
 
@@ -29,7 +34,7 @@ Form role membantu Anda dengan dua cara:
 Di **Sistem → Konfigurasi** Anda mengatur:
 
 - tanggal tagih, mode jatuh tempo, prefix invoice;
-- **jatuh tempo (hari setelah tanggal tagihan)**: tagihan tetap terbit di tanggal tagih, tetapi pelanggan baru dihitung telat setelah jatuh tempo. Contoh tanggal tagih 5 dan isian `10` → jatuh tempo tanggal 15, telat mulai tanggal 16. `0` = jatuh tempo sama dengan tanggal tagih. Saat angka ini diubah, jatuh tempo semua tagihan yang **belum lunas** ikut digeser; nominal tidak berubah. Batas hari suspend dihitung dari jatuh tempo, jadi sesuaikan juga bila tanggal suspend tidak boleh mundur (mis. dulu 15 → sekarang 5 agar tetap sekitar tanggal 20);
+- **Jatuh tempo (hari setelah tanggal tagihan)** di bagian *Penagihan* (0–28, bawaan 0): tagihan tetap terbit di tanggal tagih, tetapi pelanggan baru dihitung telat setelah jatuh tempo. Contoh tanggal tagih 5 dan isian `10` → jatuh tempo tanggal 15, telat mulai tanggal 16. `0` = jatuh tempo sama dengan tanggal tagih. Saat angka ini diubah, jatuh tempo semua tagihan yang **belum lunas** ikut digeser; nominal tidak berubah. Batas hari suspend dihitung dari jatuh tempo, jadi sesuaikan juga bila tanggal suspend tidak boleh mundur (mis. dulu 15 → sekarang 5 agar tetap sekitar tanggal 20);
 - **prorata** (tagihan per hari saat aktif, suspend, atau putus di tengah bulan);
 - batas hari sebelum pelanggan masuk Review Suspend;
 - generate otomatis;
@@ -38,7 +43,23 @@ Di **Sistem → Konfigurasi** Anda mengatur:
 - notifikasi WhatsApp dan Telegram beserta template pesannya;
 - **format kode pelanggan** (bagian *Kode Pelanggan*): prefix, pola, jumlah digit, nomor awal, dan apakah nomor diulang tiap tahun/bulan. Contoh prefix `SKY`, pola `{PREFIX}-{TH}{BULAN}-{NOMOR}`, 4 digit, mulai 1001 → `SKY-2612-1001`. Pratinjau kode berikutnya langsung berubah saat Anda mengetik. Hanya berlaku untuk pelanggan **baru**; kode lama tetap.
 
-> Mengubah aturan tagihan (prorata, tanggal tagih) memengaruhi **tagihan berikutnya**, bukan tagihan yang sudah terbit. Ubah di awal periode dan beri tahu tim.
+> Mengubah aturan tagihan (prorata, tanggal tagih) memengaruhi **tagihan berikutnya**, bukan tagihan yang sudah terbit. Ubah di awal periode dan beri tahu tim. Pengecualian: angka *Jatuh tempo* langsung menggeser jatuh tempo tagihan yang belum lunas (tagihan akhir dan saldo awal tidak ikut). Pergeseran ini tercatat di Riwayat Aktivitas.
+
+## 2a. Desain Struk 58mm
+
+Menu **Sistem → Desain Struk 58mm** mengatur tampilan kwitansi thermal (kasir, admin, dan petugas kolektif). Ubah isian, lihat pratinjaunya, lalu simpan.
+
+## 2b. Aplikasi Kolektif (APK)
+
+Menu **Sistem → Aplikasi Kolektif (APK)** mengatur aplikasi Android petugas lapangan.
+
+1. **APK terbaru**: pilih file APK **rilis**, isi **Versi APK** persis seperti di aplikasi (mis. `1.5.1`), dan bila perlu **Catatan pembaruan**. Klik **Simpan**.
+2. **Versi minimum**: aplikasi di bawah versi ini **ditolak server** dan diminta memperbarui. Kosongkan bila semua versi boleh. Versi minimum tidak boleh lebih tinggi dari APK yang diunggah.
+3. Kartu **Link unduhan untuk petugas** berisi alamat `/unduh/kolektif`. Klik **Salin**, lalu bagikan ke petugas. Link bisa dibuka tanpa login.
+
+> Unggah APK baru **dulu**, baru naikkan versi minimum. Dengan begitu petugas yang tertolak bisa langsung mengunduh pembaruan. Versi 1.5.0 ke bawah selalu tertolak begitu versi minimum diisi.
+
+Web, App Offline di browser, dan klien API lain tidak terpengaruh versi minimum.
 
 ## 3. Riwayat aktivitas & login
 

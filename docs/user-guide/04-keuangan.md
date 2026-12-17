@@ -38,6 +38,24 @@ Pembayaran online tercatat **otomatis** begitu Duitku mengonfirmasi. Di **Penagi
 
 Setiap malam sistem juga mencocokkan ulang transaksi online secara otomatis.
 
+### Biaya admin & uang bersih
+
+Setiap transaksi online yang **lunas** menampilkan tiga angka di kolom nominal:
+
+- **Admin**: biaya admin Duitku untuk transaksi itu.
+- **Bersih**: uang yang benar-benar masuk ke rekening perusahaan.
+- **Cair**: tanggal pencairan (settlement) dari Duitku, bila sudah diketahui.
+
+Keterangan di atas tabel menjelaskan siapa yang menanggung biaya admin. Bila ditanggung perusahaan: uang bersih = nominal − biaya admin.
+
+Biaya admin diambil **otomatis** dari Duitku kira-kira tiap 30 menit. Tulisan kuning *Biaya admin belum diketahui* berarti datanya belum ada. Isi sendiri:
+
+1. Klik tombol **Biaya admin** di baris transaksi.
+2. Ketik biayanya (rupiah), lalu simpan.
+3. Angka yang diisi manual diberi label **manual**.
+
+Cocokkan **uang bersih** dengan mutasi pencairan Duitku di rekening perusahaan.
+
 ## Target penagihan
 
 Buka **Laporan → Target Penagihan**:

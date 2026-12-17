@@ -228,6 +228,8 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
 
     // Panduan penggunaan sesuai role / permission user.
     Route::get('panduan', [UserGuideController::class, 'index'])->name('guide.index');
+    Route::get('panduan/cari', [UserGuideController::class, 'search'])->middleware('throttle:guide')->name('guide.search');
+    Route::get('panduan/indeks', [UserGuideController::class, 'searchIndex'])->middleware('throttle:guide')->name('guide.search-index');
     Route::get('panduan/{guide}', [UserGuideController::class, 'show'])->name('guide.show');
 
     // ── Customer ──────────────────────────────────────────────────────────

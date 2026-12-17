@@ -419,6 +419,8 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/opening-balances/{openingBalance}` | opening-balances.show | billing.opening-balance |  | OpeningBalance@show |
 | POST | `/opening-balances/{openingBalance}/revert` | opening-balances.revert | billing.opening-balance | sensitive | OpeningBalance@revert |
 | GET | `/panduan` | guide.index | _login + role Billing_ |  | UserGuide@index |
+| GET | `/panduan/cari` | guide.search | _login + role Billing_ | guide | UserGuide@search |
+| GET | `/panduan/indeks` | guide.search-index | _login + role Billing_ | guide | UserGuide@searchIndex |
 | GET | `/panduan/{guide}` | guide.show | _login + role Billing_ |  | UserGuide@show |
 | GET | `/payments/{payment}/kwitansi` | payments.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@show |
 | GET | `/pesan` | chat.index | _login + role Billing_ |  | Chat@index |

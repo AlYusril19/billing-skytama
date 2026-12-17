@@ -1,6 +1,6 @@
 # Panduan Mengelola Website (Landing Page)
 
-Website publik SKYTAMA dikelola dari menu **Pengaturan → Landing Page**. Yang Anda ubah di sini langsung tampil untuk calon pelanggan.
+Website publik SKYTAMA dikelola dari grup menu **Landing Page**, di bawah judul *Pengaturan* di menu kiri. Yang Anda ubah di sini langsung tampil untuk calon pelanggan.
 
 ## Yang bisa diatur
 
@@ -20,3 +20,5 @@ Website publik SKYTAMA dikelola dari menu **Pengaturan → Landing Page**. Yang 
 - **Form daftar pasang baru** di website tidak menyimpan data pendaftar di Billing. Pendaftar diarahkan ke **WhatsApp** kantor, jadi pastikan nomor WhatsApp di pengaturan selalu benar dan aktif.
 - Gunakan gambar yang jelas dengan ukuran wajar, sebaiknya di bawah 1 MB, supaya website tetap cepat dibuka dari HP.
 - Berita dan galeri bisa disimpan sebagai draf dulu, lalu diterbitkan setelah dicek.
+- Isi berita, layanan, dan promo ditulis dengan **editor teks** (tebal, daftar, gambar). Klik **Pratinjau** untuk melihat hasilnya seperti di HP sebelum menyimpan. Pratinjau tidak menyimpan apa pun.
+- Logo yang diunggah di **Sistem → Konfigurasi** ikut tampil di website.

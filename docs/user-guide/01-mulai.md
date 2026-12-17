@@ -18,10 +18,54 @@ Kalau setelah masuk muncul tulisan *"Belum ada akses"*, artinya akun Anda belum 
 
 | Bagian | Gunanya |
 |---|---|
-| **Menu kiri** | Semua halaman dikelompokkan: Pelanggan, Penagihan, Penagihan Kolektif, Jaringan, Laporan, dan lainnya. Klik nama grup untuk membuka isinya. Di HP, menu dibuka dengan tombol ☰ di kiri atas. |
-| **Kotak cari di atas** | Ketik kode, nama, atau no. HP pelanggan lalu tekan Enter. Ini cara tercepat menemukan pelanggan. |
-| **Foto profil di kanan atas** | Profil Anda, ganti password, dan tombol keluar. |
-| **Panduan Pengguna** | Halaman yang sedang Anda baca. Ada di bagian paling bawah menu kiri. |
+| **Menu kiri** | Semua halaman yang boleh Anda buka. Di HP, buka dengan tombol ☰ di kiri atas. Susunannya dijelaskan di bawah. |
+| **Kotak cari di atas** | Ketik kode, nama, alias, atau no. HP pelanggan, lalu tekan Enter. Cara tercepat menemukan pelanggan. (Tidak tampil untuk kasir dan petugas kolektif.) |
+| **Lonceng & ikon Pesan** | Notifikasi, approval yang menunggu, dan chat dengan rekan. Lihat panduan *Notifikasi, diskusi & pesan*. |
+| **Foto profil di kanan atas** | **Profil & Password**, Konfigurasi (bila Anda berhak), dan tombol **Log Out**. |
+| **Panduan Pengguna** | Halaman yang sedang Anda baca. Ada di bagian paling bawah menu kiri, di bawah judul *Bantuan*. |
+
+## Menu kiri disusun per tugas
+
+Menu dibagi menjadi beberapa bagian berjudul. Judul yang tidak berisi menu untuk Anda tidak ditampilkan.
+
+| Bagian | Isinya |
+|---|---|
+| **Menu Kerja** | Hanya untuk kasir dan petugas kolektif. Berisi pekerjaan harian Anda, paling atas di bawah Dashboard. |
+| **Pelanggan & Penagihan** | Pelanggan, Penagihan, Kasir, Mitra Reseller, Penagihan Kolektif, Suspend & Restore. |
+| **Jaringan & Laporan** | Jaringan dan semua laporan. |
+| **Pengaturan** | Master Data, Sistem, **Landing Page** (website), Hak Akses & Audit. |
+
+Isi **Menu Kerja**:
+
+- **Kasir**: Layani Pembayaran, Laporan Kas, Izin Cetak Ulang.
+- **Petugas kolektif**: Tugas Saya, App Offline, Rekap Bayar Tahunan.
+
+Menu lain Anda (bila ada) tetap ada di bawah judul *Menu Lainnya*.
+
+Kalau sebuah grup hanya punya **satu** menu untuk Anda, menu itu tampil langsung tanpa perlu dibuka. Contohnya operator yang hanya melihat *Review Restore*.
+
+## Profil Saya
+
+Klik foto profil di kanan atas, lalu pilih **Profil & Password**. Halaman ini punya tiga tab:
+
+1. **Akun**: ubah nama, No HP, alamat, dan tanggal lahir. Klik **Simpan**. Email hanya bisa diubah di aplikasi Gudang.
+2. **Notifikasi**: isi **ID Telegram** (angka, bukan username) supaya Anda bisa menerima pesan dari bot. ID bisa dilihat lewat bot *@userinfobot*.
+3. **Keamanan**: ganti password. Minimal 8 karakter dan berbeda dari password lama.
+
+Untuk mengganti foto, klik **Ganti foto** di kartu atas. Foto ukuran apa pun otomatis dipotong persegi dan dikecilkan. Klik foto untuk melihatnya lebih besar.
+
+> Perubahan profil disimpan ke akun Gudang, jadi ikut berubah di aplikasi Gudang dan Teknisi.
+
+## Mencari di panduan
+
+Bingung letak sebuah fitur? Pakai kotak **Cari di panduan** di atas halaman Panduan Pengguna.
+
+1. Tekan tombol **/** di keyboard (atau klik kotaknya), lalu ketik kata kunci, misalnya *cetak ulang* atau *jatuh tempo*.
+2. Hasil muncul langsung saat Anda mengetik. Kata yang cocok diberi warna kuning.
+3. Pilih hasil dengan **panah atas/bawah**, lalu tekan **Enter**. Atau klik/sentuh hasilnya.
+4. Anda langsung dibawa ke bagian yang tepat. Kata yang dicari ikut disorot di halaman. Klik **✕** pada bilah sorotan untuk menghapusnya.
+
+Pencarian hanya mencari di panduan yang boleh Anda baca.
 
 ## Angka merah di menu
 
@@ -70,7 +114,7 @@ Di halaman daftar (pelanggan, tagihan, laporan, dan lainnya) **tidak ada lagi to
 
 ## Keluar
 
-Klik foto profil di kanan atas, lalu pilih **Keluar**. Biasakan keluar bila memakai komputer bersama.
+Klik foto profil di kanan atas, lalu pilih **Log Out**. Biasakan keluar bila memakai komputer bersama.
 
 ### Keluar otomatis kalau ditinggal
 

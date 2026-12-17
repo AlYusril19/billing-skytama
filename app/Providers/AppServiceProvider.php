@@ -72,6 +72,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('sensitive', fn (Request $request) => Limit::perMinute(10)->by($perRoute($request)));
         RateLimiter::for('notify', fn (Request $request) => Limit::perMinute(20)->by($perRoute($request)));
         RateLimiter::for('action', fn (Request $request) => Limit::perMinute(30)->by($perRoute($request)));
+        // Panduan: pencarian & indeks (indeks diambil sekali per halaman, hasil dicari di browser).
+        RateLimiter::for('guide', fn (Request $request) => Limit::perMinute(120)->by($perRoute($request)));
         // Sinkronisasi PWA petugas kolektif: satu request per transaksi, antrean bisa puluhan item.
         RateLimiter::for('collection-sync', fn (Request $request) => Limit::perMinute(180)->by($perRoute($request)));
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by($actor($request)));

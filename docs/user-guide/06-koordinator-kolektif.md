@@ -45,6 +45,8 @@ Di **Penagihan Kolektif → Sinkronisasi Offline** (live) Anda bisa melihat:
 - **Status petugas**: kapan terakhir HP petugas tersambung, dan berapa catatan yang belum terkirim. Petugas yang lama tidak tersambung perlu diingatkan.
 - **Perlu diperiksa**: catatan offline yang tidak bisa diproses otomatis, misalnya pelanggan sudah membayar lewat jalur lain, atau tugasnya sudah dipindah.
 
+Petugas yang aplikasinya ditolak karena versinya terlalu lama perlu memperbarui aplikasi. Bagikan link unduhan dari **Sistem → Aplikasi Kolektif (APK)** (lihat panduan [Superadmin](09-superadmin.md#2b-aplikasi-kolektif-apk)) atau minta admin mengirimkannya.
+
 Untuk setiap konflik, cari tahu faktanya dengan menghubungi petugas, lalu pilih **Sudah ditangani** atau **Diabaikan / tidak perlu tindakan** dan tulis catatannya. Menandai konflik **tidak** membuat pembayaran. Kalau uang memang diterima, catat lewat jalur yang benar.
 
 ## 6. Laporan & target

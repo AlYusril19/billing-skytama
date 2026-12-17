@@ -2,9 +2,13 @@
 
 @section('title', 'Panduan Pengguna')
 
+@include('guide.partials.assets')
+
 @section('content')
 
 <x-page-header title="Panduan Pengguna" subtitle="Cara memakai Skytama Billing, disesuaikan dengan tugas Anda." />
+
+<x-guide.search :topics="$topics" large />
 
 <div class="alert alert-primary d-flex gap-3 align-items-start" role="note">
     <i class="bx bx-info-circle fs-3" aria-hidden="true"></i>

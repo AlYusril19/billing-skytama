@@ -10,7 +10,9 @@ Terima kasih sudah turun ke lapangan! 🙏 Panduan ini menjelaskan cara memakai 
 
 ## Membuka daftar tugas
 
-Buka menu **Penagihan Kolektif → Tugas Saya**. Anda akan melihat:
+Menu kerja Anda ada **paling atas** di menu kiri, di bawah judul *Menu Kerja*: **Tugas Saya**, **App Offline**, dan **Rekap Bayar Tahunan**.
+
+Buka **Tugas Saya**. Anda akan melihat:
 
 - **Harus ditagih**: pelanggan yang masih punya tagihan, lengkap dengan alamat, nomor telepon, tombol **Maps**, dan **sisa yang harus dibayar**.
 - **Pencapaian**: berapa yang sudah Anda kumpulkan bulan ini dibanding target.
@@ -56,11 +58,27 @@ Di daerah yang sinyalnya lemah, pakai **App Offline** (menu di halaman Tugas Say
 
 > Jangan menghapus data browser atau aplikasi sebelum semua catatan terkirim. Jumlah yang belum terkirim terlihat di aplikasi.
 
+### Memasang atau memperbarui aplikasi Skytama Kolektif
+
+Aplikasi Android diunduh dari web Billing, bukan dari Play Store.
+
+1. Minta **link unduhan** ke admin. Bentuknya `alamat-billing/unduh/kolektif`. Link ini bisa dibuka tanpa login.
+2. Buka link di HP, unduh file APK, lalu pasang. Bila HP bertanya, izinkan pemasangan dari browser.
+3. Memperbarui? Pasang saja **di atas** aplikasi lama. Jangan hapus aplikasi lama dulu, supaya catatan dan PIN Anda tetap ada.
+
+Kadang kantor menetapkan **versi minimum**. Aplikasi yang lebih lama dari itu ditolak server:
+
+- Aplikasi versi baru menampilkan layar **Perbarui aplikasi** dengan tombol **Unduh versi terbaru**.
+- Aplikasi versi lama menampilkan pesan galat berisi link unduhan.
+- Catatan yang belum terkirim dan PIN **tetap aman**. Setelah diperbarui, catatan dikirim seperti biasa.
+
+Versi aplikasi Anda bisa dilihat di menu **Akun** di dalam aplikasi.
+
 Kadang catatan offline **masuk pemeriksaan** (konflik), misalnya karena pelanggan sudah membayar di kantor lebih dulu. Itu bukan kesalahan Anda. Admin akan memeriksanya.
 
 ## Rekap bayar pelanggan Anda
 
-Menu **Laporan → Rekap Bayar Tahunan** menampilkan pelanggan yang ditugaskan kepada Anda dalam satu tabel per bulan, mirip buku rekap. **Kotak kosong berarti belum lunas.** Pilih desa untuk mempersempit daftar, lalu **Cetak** untuk dibawa ke lapangan.
+Menu **Rekap Bayar Tahunan** (di *Menu Kerja*) menampilkan pelanggan yang ditugaskan kepada Anda dalam satu tabel per bulan, mirip buku rekap. **Kotak kosong berarti belum lunas.** Pilih desa untuk mempersempit daftar, lalu **Cetak** untuk dibawa ke lapangan.
 
 Cara membaca isi kolom bulan (angka dalam **ribuan rupiah**, 150 = Rp150.000):
 

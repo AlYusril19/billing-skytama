@@ -2,7 +2,13 @@
 
 Panduan ini untuk Anda yang bertugas di **loket kantor**, menerima pembayaran **tunai** dari pelanggan. Setiap pembayaran yang Anda simpan **langsung sah**. Tidak perlu menunggu pengesahan seperti setoran petugas kolektif, karena uangnya langsung masuk laci kantor.
 
-Menu Anda sengaja dibuat sederhana: **Kasir → Layani Pembayaran** dan **Kasir → Laporan Kas**. Setelah masuk, Anda langsung dibawa ke layar kasir.
+Menu Anda sengaja dibuat sederhana. Semuanya ada **paling atas** di menu kiri, di bawah judul *Menu Kerja*:
+
+- **Layani Pembayaran**: layar kasir.
+- **Laporan Kas**: transaksi Anda hari ini.
+- **Izin Cetak Ulang**: hanya tampil bila Anda berhak menyetujui cetak ulang.
+
+Setelah masuk, Anda langsung dibawa ke layar kasir.
 
 ## Melayani pelanggan
 

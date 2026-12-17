@@ -20,6 +20,8 @@ Semua pemberitahuan untuk Anda ada di **lonceng** di kanan atas, di sebelah foto
 
 ## Yang perlu diketahui
 
+- Ingin menerima pesan bot Telegram? Isi **ID Telegram** di **Profil & Password → tab Notifikasi** (lihat [Mulai di sini](01-mulai.md#profil-saya)).
+- **Take down invoice mitra** yang diajukan admin masuk sebagai approval bagi superadmin / owner. Tombol **Tinjau** membuka halaman mitranya. Pengaju mendapat kabar *disetujui* atau *ditolak*.
 - Anda hanya melihat notifikasi milik Anda sendiri.
 - Notifikasi tidak menambah hak akses. Bila halaman tujuan menolak, minta superadmin mengatur hak akses Anda.
 - Approval yang masih menunggu tidak bisa diarsipkan. Setelah diputuskan, statusnya berubah (Disetujui / Ditolak / Dibatalkan / Selesai) dan baru bisa diarsipkan.
@@ -39,6 +41,10 @@ Yang perlu diketahui:
 - Hanya orang yang **berhak melihat data itu** yang bisa membaca diskusinya dan bisa disebut. Bila nama tidak muncul di daftar, orang itu tidak punya akses ke data tersebut.
 - Petugas kolektif bisa membaca dan membalas diskusi tugasnya sendiri, setorannya, dan kunjungannya.
 - Komentar hanya bisa dihapus oleh penulisnya, dan tidak bisa diedit.
+
+### Melihat profil rekan
+
+Klik **foto atau nama** penulis komentar, atau foto di header chat. Muncul kotak kecil berisi foto, nama, role, status, email, dan no. HP rekan, lengkap dengan tombol WhatsApp. Alamat, tanggal lahir, dan ID Telegram tidak ditampilkan.
 
 ## Pesan (chat privat)
 

@@ -7,6 +7,7 @@ Sebagai admin, Anda menjaga agar **tagihan terbit tepat waktu, pembayaran tercat
 | Kapan | Apa yang dilakukan | Menu |
 |---|---|---|
 | Awal bulan (tanggal tagih) | Pastikan tagihan bulan ini sudah terbit | Penagihan → Periode & Generate |
+| Sehari setelah jatuh tempo | Pelanggan yang belum bayar mulai dihitung telat | Dashboard, Laporan → Piutang |
 | Setiap hari | Pantau Dashboard: uang masuk hari ini, jatuh tempo hari ini, setoran menunggu | Dashboard |
 | Setiap hari | Sahkan setoran petugas kolektif | Penagihan Kolektif → Pengesahan Setoran |
 | Setelah jatuh tempo + toleransi | Tinjau pelanggan yang perlu disuspend | Suspend & Restore → Review Suspend |
@@ -23,6 +24,8 @@ Tagihan bisa terbit **otomatis** (bila diaktifkan di Konfigurasi) atau **manual*
 
 Tenang, generate **aman diulang**. Pelanggan yang sudah punya tagihan bulan itu tidak akan ditagih dua kali, dan pelanggan yang baru aktif belakangan akan ikut tertagih.
 
+Tanggal **jatuh tempo** tagihan = tanggal tagih + angka *Jatuh tempo (hari setelah tanggal tagihan)* di **Sistem → Konfigurasi → Penagihan**. Contoh: tanggal tagih 5, isian 10 → jatuh tempo tanggal 15, telat mulai tanggal 16. Nominal tagihan tidak berubah. Pengaturannya dijelaskan di panduan [Superadmin](09-superadmin.md#2-konfigurasi).
+
 Setelah generate, sistem otomatis:
 
 - memotong tagihan dengan **saldo deposit** pelanggan dan **kompensasi** yang sudah disetujui;
@@ -36,6 +39,12 @@ Dashboard memperbarui diri setiap 30 detik (lihat penanda **● Live**):
 - **Ringkasan periode**: total tagihan, sudah dibayar, sisa, lewat jatuh tempo. Saat dibuka, dashboard langsung menampilkan **periode bulan ini**. Kalau periode bulan ini belum ada, yang tampil adalah periode terdekat. Kalau belum ada periode sama sekali, periode bulan ini dibuat otomatis sebagai *draft* (belum ada tagihan, generate tetap dari menu Periode & Generate). Ganti periodenya lewat pilihan *Periode*, termasuk *Semua periode*.
 - **Pelanggan** (bila Anda boleh melihat pelanggan): angka besar = **pelanggan aktif**, termasuk yang sedang isolir (jumlah isolirnya tertulis di bawah angka). **Prospek** ditampilkan terpisah. Pelanggan **nonaktif / putus** tidak dicampur ke angka aktif: klik tombol **Nonaktif / putus** untuk membuka jumlahnya per desa. Pilih **Desa** di kanan atas kartu untuk melihat angka satu desa saja. Semua angka bisa diklik untuk membuka daftar pelanggan yang sudah tersaring (desa + status). Pelanggan yang diarsipkan tidak dihitung. Bagian ini diperbarui saat halaman dimuat ulang, tidak ikut pembaruan 30 detik.
 - **Grafik 14 hari**: uang masuk per hari, untuk melihat pola, misalnya ramai tiap tanggal berapa.
+
+## 2a. Mencetak invoice
+
+Klik ikon printer di **Daftar Billing**, atau **Cetak Invoice** di detail tagihan. Jendela cetak langsung muncul tanpa tab baru. Tahan **Ctrl** saat klik untuk membuka invoice di tab baru.
+
+Invoice memakai desain baru: status (Lunas / Belum Lunas / Lewat Jatuh Tempo / Dibatalkan), Tanggal Invoice, Periode, Jatuh Tempo, **Tanggal Bayar**, rincian, riwayat pembayaran, rekening tujuan, dan stempel LUNAS. Desain yang sama dipakai di portal pelanggan dan portal mitra. Rinciannya ada di panduan [Kasir](02-kasir.md#mencetak-invoice).
 
 ## 3. Review Suspend: bersikap tegas tapi manusiawi
 
@@ -103,7 +112,7 @@ Bisa juga lewat **Ubah Data & Tarif** (isi **Berlaku Mulai**).
 
 **Salah catat riwayat bandwidth?** Selama bulannya belum punya invoice, klik **Ubah** di baris **Riwayat bandwidth** untuk memperbaiki tanggal / Mbps / harga, atau **Hapus baris**. Baris di bulan yang sudah punya invoice bertanda **Terkunci**: take down invoice bulan itu dulu.
 
-**Take down invoice** (invoice salah, belum dibayar sama sekali): di daftar invoice mitra klik **Take down**, isi alasan. Invoice mitra bulan itu akan dibatalkan setelah **disetujui superadmin / owner** (izin *mitras.invoices.takedown*). Permintaan yang menunggu tampil di halaman mitra dan di **Daftar Mitra**; penyetuju klik **Setujui take down** atau **Tolak**. Bila yang mengajukan sudah punya izin itu, langsung dijalankan. Setelah dibatalkan, riwayat bandwidth bulan itu bisa diperbaiki dan invoice dibuat ulang (nomor sama). Invoice yang sudah ada pembayaran tidak bisa di-take down.
+**Take down invoice** (invoice salah, belum dibayar sama sekali): di daftar invoice mitra klik **Take down**, isi alasan. Invoice mitra bulan itu akan dibatalkan setelah **disetujui superadmin / owner** (izin *mitras.invoices.takedown*). Permintaan yang menunggu tampil di halaman mitra, di **Daftar Mitra** (angka merah di menu), dan sebagai **approval di lonceng / Pusat Notifikasi** penyetuju. Penyetuju klik **Tinjau** di notifikasi (atau buka mitranya), lalu **Setujui take down** atau **Tolak**. Pengaju mendapat kabar keputusannya di lonceng. Bila yang mengajukan sudah punya izin itu, langsung dijalankan. Setelah dibatalkan, riwayat bandwidth bulan itu bisa diperbaiki dan invoice dibuat ulang (nomor sama). Invoice yang sudah ada pembayaran tidak bisa di-take down.
 
 **Invoice tiap bulan (bayar di akhir):** mitra membayar setelah memakai. Pemakaian satu bulan dihitung setelah bulan itu selesai dan ditagih di bulan berikutnya, mis. pemakaian **Oktober** dibuat mulai 1 November dan masuk tagihan **November**. Pemakaian bulan yang belum selesai belum bisa dibuat invoicenya. Buka mitranya, di **Buat invoice bulanan** pilih **Bulan Pemakaian**, isi **Pokok Tagihan** dan **Jam Gangguan (SLA)** (bawaan 0; klik *Pakai saran* untuk memakai angka dari monitoring IP). Sistem membuat **satu tagihan** beserta lampiran rincian internet:
 

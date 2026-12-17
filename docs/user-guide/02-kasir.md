@@ -33,6 +33,25 @@ Isi nominal sesuai uang yang diterima. Tagihan tetap berstatus *belum lunas*, da
 
 > **Penting:** nominal dan tanggal pembayaran yang sudah tersimpan **tidak bisa diubah** oleh kasir, demi keamanan keuangan. Kalau ada yang salah input, segera lapor ke admin. Jangan mencatat ulang untuk "menutupi" kesalahan.
 
+## Mencetak invoice
+
+1. Buka **Penagihan → Daftar Billing**, lalu klik ikon printer di baris tagihan. Atau buka detail tagihan dan klik **Cetak Invoice**.
+2. Jendela cetak browser **langsung muncul**, tanpa membuka tab baru.
+3. Pilih printer, atau pilih *Simpan sebagai PDF* untuk dikirim lewat WhatsApp.
+
+> Ingin melihat invoice di layar dulu? Tahan **Ctrl** sambil klik (atau klik tengah mouse). Invoice terbuka di tab baru.
+
+Isi invoice:
+
+- kop perusahaan, nomor invoice, dan status (**Lunas**, **Belum Lunas**, **Lewat Jatuh Tempo**, atau **Dibatalkan**);
+- **Tanggal Invoice**, **Periode**, **Jatuh Tempo**, dan **Tanggal Bayar** (bila sudah lunas);
+- data pelanggan, detail layanan, dan rincian tagihan bernomor;
+- total, sudah dibayar, dan sisa;
+- **riwayat pembayaran**: tanggal dan metode setiap pembayaran;
+- rekening tujuan transfer (bila belum lunas) dan stempel **LUNAS** (bila sudah lunas).
+
+Kwitansi 58mm tidak berubah. Tombolnya tetap **Cetak Kwitansi 58mm**.
+
 ## Pelanggan dengan dua nama
 
 Ada pelanggan yang dikenal di lapangan dengan nama lama, sedangkan datanya memakai nama KTP. Billing menyimpan keduanya:
@@ -61,6 +80,8 @@ Ada pelanggan yang dikenal di lapangan dengan nama lama, sedangkan datanya memak
 | Pertanyaan pelanggan | Lihat di mana |
 |---|---|
 | "Tagihan saya berapa?" | Detail pelanggan → bagian **Belum Lunas** |
+| "Batas bayarnya kapan?" | Detail tagihan → **Jatuh Tempo**. Jatuh tempo bisa beberapa hari setelah tanggal tagihan, sesuai Konfigurasi. Pelanggan baru dihitung telat sehari setelah jatuh tempo. |
+| "Minta invoice / bukti lunas." | Detail tagihan → **Cetak Invoice**. Invoice lunas memuat tanggal bayar dan stempel LUNAS. |
 | "Sudah saya bayar, kok masih ditagih?" | Detail tagihan → riwayat pembayaran. Kalau bayar lewat petugas lapangan, cek apakah setorannya sudah **disahkan**. |
 | "Kenapa tagihan saya beda dari biasanya?" | Detail tagihan → rincian. Bisa karena prorata (aktif/putus di tengah bulan), ubah paket, kompensasi gangguan, atau tunggakan lama (*Saldo awal*). |
 | "Bisa bayar online?" | Bisa. Admin dapat mengirim link bayar, atau pelanggan membayar sendiri lewat **portal pelanggan**. |

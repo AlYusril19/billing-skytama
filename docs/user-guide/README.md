@@ -18,6 +18,10 @@ Panduan memakai aplikasi, ditulis dengan bahasa sehari-hari untuk setiap peran. 
 | [12-notifikasi.md](12-notifikasi.md) | Semua pengguna: lonceng, Pusat Notifikasi, approval yang menunggu, komentar @mention, chat privat | (semua) |
 | [13-portal-mitra.md](13-portal-mitra.md) | Mitra reseller: dashboard, bayar & kirim bukti transfer, diskusi tagihan, cashback (juga tampil di menu Panduan portal mitra) | akun Gudang role *mitra* |
 
+Halaman panduan di aplikasi punya **pencarian** (tombol `/`, hasil langsung, kata disorot, lompat ke judul bagian), daftar isi per halaman, bagian yang bisa dilipat, dan tombol salin tautan bagian. Indeks pencarian dibuat dari judul `##`/`###` di file ini dan hanya memuat panduan yang boleh dibaca user (`GET /panduan/indeks`).
+
+Tautan antar-panduan ditulis biasa, mis. `[Kasir](02-kasir.md#mencetak-invoice)`. Di aplikasi tautan itu diarahkan ke halaman panduannya; bila user tidak berhak membuka panduan tujuan, tautan tampil sebagai teks biasa. Anchor = judul bagian dalam huruf kecil dengan tanda hubung (`## 2. Konfigurasi` → `#2-konfigurasi`).
+
 Aturan tampil diatur di `App\Support\UserGuides`. Menambah panduan baru:
 
 1. Tulis file `.md` di folder ini.
