@@ -11,6 +11,7 @@
 <x-page-header title="Kesehatan Server"
                :subtitle="'Paket & pengaturan yang kurang di server ini agar semua fitur berjalan maksimal · diperiksa '.$checkedAt->format('d/m/Y H:i:s')">
     <x-slot:actions>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalPanduanServer"><i class="bx bx-book-open me-1" aria-hidden="true"></i>Panduan server</button>
         <a href="{{ route('system.server-health') }}" class="btn btn-outline-primary"><i class="bx bx-refresh me-1" aria-hidden="true"></i>Periksa ulang</a>
     </x-slot:actions>
 </x-page-header>
@@ -29,6 +30,17 @@
         Setelah memasang paket / mengubah php.ini, <strong>restart web server</strong> (Apache / php-fpm) lalu klik <em>Periksa ulang</em>.
     </div>
 @endif
+
+{{-- Arahan scheduler hanya muncul selama scheduler belum berjalan; panduan lengkap tetap ada di popup --}}
+@unless($scheduler[0])
+    <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert" data-arahan-scheduler>
+        <div><strong><i class="bx bx-time-five me-1" aria-hidden="true"></i>Scheduler belum berjalan</strong> ({{ $scheduler[1] }}). Pasang cron <code>schedule:run</code> tiap menit di server, cukup sekali.</div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('system.server-health.skrip-scheduler') }}" class="btn btn-sm btn-warning"><i class="bx bx-download me-1" aria-hidden="true"></i>Unduh pasang-scheduler.sh</a>
+            <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalPanduanServer" data-tab="scheduler">Cara pasang</button>
+        </div>
+    </div>
+@endunless
 
 @foreach($groups as $group)
     @php($problems = collect($group['items'])->where('status', '!=', 'ok')->count())
@@ -70,4 +82,9 @@
 @endforeach
 
 <p class="small text-muted">PHP yang diperiksa adalah PHP yang melayani web ({{ PHP_SAPI }}). PHP untuk cron/scheduler (CLI) bisa berbeda; periksa dengan <code>php -m</code> di terminal server.</p>
+@include('admin.partials.panduan-server', [
+    'schedulerJalan' => $scheduler[0],
+    'schedulerKet' => $scheduler[1],
+    'urlSkrip' => route('system.server-health.skrip-scheduler'),
+])
 @endsection

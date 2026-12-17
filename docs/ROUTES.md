@@ -446,6 +446,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/revenue-shares/{revenueShare}/document` | revenue-shares.document | revenue-shares.view |  | RevenueShare@document |
 | POST | `/revenue-shares/{revenueShare}/pay` | revenue-shares.pay | revenue-shares.manage | action | RevenueShare@pay |
 | GET | `/sistem/kesehatan-server` | system.server-health | _login + role Billing_ |  | ServerHealth |
+| GET | `/sistem/kesehatan-server/pasang-scheduler.sh` | system.server-health.skrip-scheduler | _login + role Billing_ (superadmin) |  | ServerHealth@skripScheduler |
 | GET | `/sistem/klien-api` | system.api-clients.index | _login + role Billing_ |  | ApiClient@index |
 | POST | `/sistem/klien-api` | system.api-clients.store | _login + role Billing_ |  | ApiClient@store |
 | GET | `/sistem/klien-api/create` | system.api-clients.create | _login + role Billing_ |  | ApiClient@create |

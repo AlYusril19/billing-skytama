@@ -154,6 +154,15 @@ class ServerHealthService
         return $items;
     }
 
+    /** @return array{0:bool,1:string} [jalan (detak ≤ 5 menit), keterangan] — dipakai popup Panduan server */
+    public function schedulerStatus(): array
+    {
+        $beat = Cache::get(self::HEARTBEAT_KEY);
+        $last = $beat ? Carbon::parse($beat) : null;
+
+        return [$last !== null && (int) $last->diffInMinutes(now()) <= 5, $last ? 'terakhir '.$last->diffForHumans() : 'belum pernah berjalan'];
+    }
+
     private function automation(): array
     {
         $beat = Cache::get(self::HEARTBEAT_KEY);
@@ -167,7 +176,7 @@ class ServerHealthService
             'Tanpa scheduler: tagihan bulanan tidak dibuat otomatis, pengingat WhatsApp tidak terkirim, status Duitku tidak tersinkron, dan pemantauan & suspend router berhenti.',
             PHP_OS_FAMILY === 'Windows'
                 ? 'Task Scheduler Windows: jalankan tiap 1 menit  php "'.base_path('artisan').'" schedule:run'
-                : 'Tambahkan cron:  * * * * * cd '.base_path().' && php artisan schedule:run >> /dev/null 2>&1',
+                : 'Tambahkan cron:  '.PanduanCron::untukServer()['baris'].'  (lihat tombol Panduan server)',
         )];
 
         $queue = (string) config('queue.default');

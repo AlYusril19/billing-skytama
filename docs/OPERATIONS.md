@@ -59,6 +59,11 @@ Catatan: mengubah zona waktu juga menggeser tampilan jam data lama (`created_at`
 
 Aktifkan di **Konfigurasi → Penagihan → Generate billing otomatis**, lalu pastikan scheduler Laravel berjalan.
 
+Cara termudah di server Debian: buka **Sistem → Kesehatan Server** dari web produksi → **Panduan server** → tab
+**Scheduler** → **Unduh pasang-scheduler.sh**, salin ke server, lalu `sudo bash pasang-scheduler.sh`. Skrip berisi folder,
+PHP CLI, dan user web server itu; memasang `cron` bila perlu, baris crontab untuk user web (baris lama diganti), lalu
+menguji sekali. Popup yang sama berisi letak direktori penting dan perintah Debian (paket, izin folder, Nginx, deploy).
+
 Linux (cron):
 
 ```cron

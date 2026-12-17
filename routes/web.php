@@ -571,6 +571,7 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
 
     // ── Kesehatan server (khusus superadmin) ─────────────────────────────
     Route::get('sistem/kesehatan-server', ServerHealthController::class)->name('system.server-health');
+    Route::get('sistem/kesehatan-server/pasang-scheduler.sh', [ServerHealthController::class, 'skripScheduler'])->name('system.server-health.skrip-scheduler');
 
     // ── Koneksi API keluar (menimpa .env) & klien API per project (khusus superadmin) ──
     Route::prefix('sistem')->name('system.')->group(function () {
