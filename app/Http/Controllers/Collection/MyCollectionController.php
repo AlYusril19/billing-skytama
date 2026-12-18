@@ -149,6 +149,8 @@ class MyCollectionController extends Controller
             'reason.required_if' => 'Alasan wajib diisi untuk pilihan ini.',
             'proof.image' => 'Bukti harus berupa foto.',
             'proof.max' => 'Ukuran foto bukti maksimal 4 MB.',
+            'proof.uploaded' => 'Foto bukti gagal terkirim (terlalu besar atau tidak bisa dibaca HP). Simpan foto ke galeri, pilih lagi, lalu kirim.',
+            'proof.mimes' => 'Bukti harus berupa foto (JPG, PNG, WEBP).',
         ] + PaymentService::bankMessages();
     }
 

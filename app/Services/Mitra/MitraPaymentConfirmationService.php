@@ -61,6 +61,18 @@ class MitraPaymentConfirmationService
         ];
     }
 
+    /** @return array<string, string> */
+    public static function messages(): array
+    {
+        return [
+            'proof.required' => 'Lampirkan foto / screenshot bukti transfer.',
+            'proof.uploaded' => 'Bukti gagal terkirim (file terlalu besar atau tidak bisa dibaca HP). Simpan foto ke galeri, pilih lagi, lalu kirim. Bisa juga kirim screenshot bukti transfer.',
+            'proof.file' => 'Bukti gagal terkirim. Pilih lagi foto / screenshot bukti transfer.',
+            'proof.mimes' => 'Bukti harus berupa foto (JPG, PNG, WEBP) atau PDF.',
+            'proof.max' => 'Ukuran bukti maksimal 5 MB. Kirim screenshot bukti transfer agar lebih kecil.',
+        ];
+    }
+
     /** @return array<string, mixed> */
     public static function decisionRules(bool $reject = false): array
     {

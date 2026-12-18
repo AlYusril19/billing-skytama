@@ -133,7 +133,8 @@
                     @include('payments._bank-fields', ['form' => 'report-form', 'compact' => true, 'destinationOptional' => true])
                     <div class="mb-3">
                         <label for="proof" class="form-label">Foto bukti (opsional)</label>
-                        <input type="file" id="proof" name="proof" accept="image/*" capture="environment" class="form-control @error('proof') is-invalid @enderror">
+                        <input type="file" id="proof" name="proof" accept="image/*" capture="environment" class="form-control @error('proof') is-invalid @enderror"
+                               data-proof-upload data-max-mb="4">
                         @error('proof')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <p class="small text-muted mb-3">Setelah disimpan, kwitansi bisa dicetak atau diperlihatkan ke pelanggan. Tagihan baru lunas setelah setoran disahkan kantor.</p>

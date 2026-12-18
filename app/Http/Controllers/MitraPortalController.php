@@ -91,7 +91,7 @@ class MitraPortalController extends Controller
     public function storeConfirmation(Request $request, Billing $billing)
     {
         $service = $this->own($request, $billing);
-        $data = $request->validate(MitraPaymentConfirmationService::rules());
+        $data = $request->validate(MitraPaymentConfirmationService::rules(), MitraPaymentConfirmationService::messages());
 
         try {
             $this->confirmations->submit($request->user(), $service, $billing, $data, $request->file('proof'));

@@ -107,6 +107,27 @@ class MitraPortalTest extends FinanceTestCase
         $this->get(route('billings.show', $this->invoice))->assertRedirect(route('mitra-portal.index'));
     }
 
+    public function test_proof_upload_is_prepared_on_phone_and_failed_upload_explains_what_to_do(): void
+    {
+        $this->actingAs($this->account);
+
+        // Form memakai pengolah bukti (baca saat dipilih + perkecil foto), menerima foto apa pun & PDF.
+        $this->get(route('mitra-portal.billings.show', $this->invoice))->assertOk()
+            ->assertSee('data-proof-upload data-max-mb="5"', false)
+            ->assertSee('accept="image/*,application/pdf"', false)
+            ->assertSee('assets/js/proof-upload.js', false);
+
+        // Upload ditolak PHP (mis. melebihi upload_max_filesize): pesan Bahasa Indonesia, bukan "failed to upload".
+        $tmp = tempnam(sys_get_temp_dir(), 'proof');
+        file_put_contents($tmp, 'x');
+        $failed = new \Illuminate\Http\UploadedFile($tmp, 'bukti.jpg', 'image/jpeg', UPLOAD_ERR_INI_SIZE, true);
+        $this->post(route('mitra-portal.confirmations.store', $this->invoice), $this->confirmation(['proof' => $failed]))
+            ->assertSessionHasErrors(['proof' => 'Bukti gagal terkirim (file terlalu besar atau tidak bisa dibaca HP). Simpan foto ke galeri, pilih lagi, lalu kirim. Bisa juga kirim screenshot bukti transfer.']);
+        $this->post(route('mitra-portal.confirmations.store', $this->invoice), $this->confirmation(['proof' => null]))
+            ->assertSessionHasErrors(['proof' => 'Lampirkan foto / screenshot bukti transfer.']);
+        $this->assertSame(0, MitraPaymentConfirmation::count());
+    }
+
     public function test_manual_payment_confirmation_approved_records_transfer_with_banks(): void
     {
         $this->actingAs($this->account);

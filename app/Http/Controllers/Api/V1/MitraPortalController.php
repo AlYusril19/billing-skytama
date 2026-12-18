@@ -95,7 +95,7 @@ class MitraPortalController extends Controller
     public function storeConfirmation(Request $request, Billing $billing): JsonResponse
     {
         $service = $this->own($request, $billing);
-        $data = $request->validate(MitraPaymentConfirmationService::rules());
+        $data = $request->validate(MitraPaymentConfirmationService::rules(), MitraPaymentConfirmationService::messages());
 
         return $this->guard(fn () => response()->json(['data' => $this->presentConfirmation(
             $this->confirmations->submit($request->user(), $service, $billing, $data, $request->file('proof'))->load(['billing', 'destinationAccount']), false

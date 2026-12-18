@@ -31,7 +31,8 @@ Pilih **Cetak** untuk mencetak invoice beserta lampiran rincian tagihan internet
    - **dari bank**: bank asal, atas nama, dan nomor rekening (opsional);
    - **ke rekening**: rekening SKYTAMA tujuan transfer;
    - nomor referensi (opsional);
-   - **bukti transfer**: foto, tangkapan layar, atau PDF, maksimal 5 MB.
+   - **bukti transfer**: foto, tangkapan layar, atau PDF, maksimal 5 MB. Foto yang besar otomatis diperkecil di HP sebelum dikirim. Setelah dipilih, muncul pratinjau dan tulisan *Bukti siap dikirim*; tunggu tulisan itu sebelum menekan **Kirim**.
+   - Bila muncul pesan foto tidak bisa dibuka, simpan dulu foto/screenshot bukti ke galeri HP, lalu pilih lagi dari **Galeri / File Manager** (bukan langsung dari Google Photos online atau WhatsApp).
 4. Pilih **Kirim konfirmasi pembayaran**. Status konfirmasi menjadi *Menunggu dicek*.
 5. Tim billing memverifikasi bukti dengan mutasi rekening:
    - **Diterima**: pembayaran tercatat pada invoice. Invoice lunas apabila nominal menutup sisa tagihan.

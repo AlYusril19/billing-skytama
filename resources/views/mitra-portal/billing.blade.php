@@ -165,8 +165,9 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="proof">Bukti transfer</label>
-                        <input type="file" id="proof" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf" class="form-control @error('proof') is-invalid @enderror" required>
-                        <small class="text-muted">Foto / screenshot (JPG, PNG, WEBP) atau PDF, maks. 5 MB.</small>
+                        <input type="file" id="proof" name="proof" accept="image/*,application/pdf" class="form-control @error('proof') is-invalid @enderror" required
+                               data-proof-upload data-max-mb="5" aria-describedby="proof-help">
+                        <small class="text-muted d-block" id="proof-help">Foto / screenshot bukti transfer atau PDF. Foto besar otomatis diperkecil.</small>
                         @error('proof')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="mb-3">
