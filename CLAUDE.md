@@ -8,6 +8,14 @@ Aturan dan peta proyek ini ada di dokumen berikut. Baca sebelum mengubah apa pun
 
 Port dev 8081, DB clone `by_claude_billing` (jangan sentuh DB `billing` asli).
 
+## Commit & versi (bila owner minta commit)
+
+- Web ini sudah lama production: **jangan pakai kata "Beta"** di pesan commit atau nomor versi baru.
+- Format pesan commit rilis: `Billing_v0.x.y (ringkasan singkat)`, melanjutkan nomor terakhir
+  (commit terakhir yang masih ber-Beta: `Beta_Billing_v0.1.26` → berikutnya `Billing_v0.1.27`).
+- Riwayat "Beta_Billing_..." di git dan docs lama biarkan, jangan diubah.
+- Branch lokal `master` di-push ke `origin` branch `main`: `git push origin HEAD:main`.
+
 ## Ketergantungan ke Web Gudang
 
 Billing memakai API gudang hanya untuk login dan akun: `POST /api/auth/login` (`application=billing`),
