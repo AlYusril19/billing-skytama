@@ -295,15 +295,16 @@ Pelanggan diarsipkan dan mitra reseller tidak dihitung. Query opsional `village`
 
 - `active`: status pelanggan `active`, **termasuk isolir**; `isolir`: bagian dari `active` yang punya layanan `suspended`.
 - `inactive`: nonaktif / putus (tidak masuk angka utama); `prospect`: belum berlangganan; `total` = `active + inactive + prospect`.
+- `new_this_month`: pelanggan aktif dengan tanggal pasang (`installation_date`) di bulan berjalan.
 
 ```json
 {
   "data": {
     "village": "kalikatir",
-    "summary": { "active": 114, "isolir": 0, "inactive": 4, "prospect": 0, "total": 118 },
+    "summary": { "active": 114, "isolir": 0, "inactive": 4, "prospect": 0, "new_this_month": 1, "total": 118 },
     "villages": [
-      { "key": "bangsri", "name": "Bangsri", "active": 0, "isolir": 0, "inactive": 1, "prospect": 0 },
-      { "key": "-", "name": "(Tanpa desa)", "active": 3, "isolir": 0, "inactive": 2, "prospect": 0 }
+      { "key": "bangsri", "name": "Bangsri", "active": 0, "isolir": 0, "inactive": 1, "prospect": 0, "new_this_month": 0 },
+      { "key": "-", "name": "(Tanpa desa)", "active": 3, "isolir": 0, "inactive": 2, "prospect": 0, "new_this_month": 0 }
     ]
   }
 }

@@ -22,14 +22,14 @@ class DashboardCustomerStatsTest extends FinanceTestCase
         $this->travelTo('2026-12-11 09:00');
 
         // Sukamaju (ejaan berbeda-beda tetap satu desa): 2 aktif (1 isolir), 1 nonaktif, 1 prospek.
-        $this->makeCustomer(['village' => 'Sukamaju', 'name' => 'Aktif Sukamaju']);
+        $this->makeCustomer(['village' => 'Sukamaju', 'name' => 'Aktif Sukamaju', 'installation_date' => '2026-12-05']);
         $isolir = $this->makeCustomer(['village' => ' sukamaju ', 'name' => 'Isolir Sukamaju']);
         $this->makeService($isolir, $this->user, CustomerService::STATUS_SUSPENDED);
         $this->makeCustomer(['village' => 'SUKAMAJU', 'status' => 'inactive', 'name' => 'Putus Sukamaju']);
         $this->makeCustomer(['village' => 'Sukamaju', 'status' => 'prospect']);
 
         // Bangsri: 1 aktif, 2 nonaktif.
-        $this->makeCustomer(['village' => 'Bangsri', 'name' => 'Aktif Bangsri']);
+        $this->makeCustomer(['village' => 'Bangsri', 'name' => 'Aktif Bangsri', 'installation_date' => '2026-11-20']);
         $this->makeCustomer(['village' => 'Bangsri', 'status' => 'inactive']);
         $this->makeCustomer(['village' => 'Bangsri', 'status' => 'inactive']);
 
@@ -47,9 +47,9 @@ class DashboardCustomerStatsTest extends FinanceTestCase
     {
         $stats = app(CustomerStatsService::class);
 
-        $this->assertSame(['active' => 4, 'isolir' => 1, 'inactive' => 3, 'prospect' => 1, 'total' => 8], $stats->summary());
-        $this->assertSame(['active' => 2, 'isolir' => 1, 'inactive' => 1, 'prospect' => 1, 'total' => 4], $stats->summary('sukamaju'));
-        $this->assertSame(['active' => 1, 'isolir' => 0, 'inactive' => 2, 'prospect' => 0, 'total' => 3], $stats->summary('bangsri'));
+        $this->assertSame(['active' => 4, 'isolir' => 1, 'inactive' => 3, 'prospect' => 1, 'new_this_month' => 1, 'total' => 8], $stats->summary());
+        $this->assertSame(['active' => 2, 'isolir' => 1, 'inactive' => 1, 'prospect' => 1, 'new_this_month' => 1, 'total' => 4], $stats->summary('sukamaju'));
+        $this->assertSame(['active' => 1, 'isolir' => 0, 'inactive' => 2, 'prospect' => 0, 'new_this_month' => 0, 'total' => 3], $stats->summary('bangsri'));
         $this->assertSame(1, $stats->summary(CustomerStatsService::NO_VILLAGE)['active']);
         $this->assertSame(0, $stats->summary('tidak-ada')['total']);
 
@@ -63,11 +63,13 @@ class DashboardCustomerStatsTest extends FinanceTestCase
 
         $response->assertSee('Pelanggan aktif')
             ->assertSee('data-testid="customers-active">4<', false)
-            ->assertSee('termasuk', false)
+            ->assertSee('3 normal')
             ->assertSee('1 isolir')
+            ->assertSee('+1 baru')
             ->assertSee('data-bs-target="#dash-inactive"', false)
             ->assertSee('Lihat daftar nonaktif (3)')
-            ->assertSee('Pelanggan aktif per desa')
+            ->assertSee('Aktif per desa')
+            ->assertSee('data-village-search', false)
             // Tautan ke daftar pelanggan terfilter desa + status.
             ->assertSee(e(route('customers.index', ['status' => 'inactive', 'village' => 'bangsri'])), false)
             ->assertSee(e(route('customers.index', ['status' => 'active', 'village' => 'sukamaju'])), false);
@@ -81,7 +83,8 @@ class DashboardCustomerStatsTest extends FinanceTestCase
             ->assertSee('data-testid="customers-active">1<', false)
             ->assertSee('Lihat daftar nonaktif (2)')
             ->assertSee('<option value="bangsri" selected', false)
-            ->assertDontSee('Pelanggan aktif per desa');
+            ->assertSee('peringkat')
+            ->assertSee('class="dash-village is-current"', false);
     }
 
     public function test_customer_list_filters_by_village_key(): void
@@ -114,8 +117,8 @@ class DashboardCustomerStatsTest extends FinanceTestCase
         $api = $this->withHeaders(['X-API-Key' => self::KEY]);
 
         $api->getJson('/api/v1/customers/stats')->assertOk()
-            ->assertJsonPath('data.summary', ['active' => 4, 'isolir' => 1, 'inactive' => 3, 'prospect' => 1, 'total' => 8])
-            ->assertJsonPath('data.villages.0', ['key' => 'bangsri', 'name' => 'Bangsri', 'active' => 1, 'isolir' => 0, 'inactive' => 2, 'prospect' => 0]);
+            ->assertJsonPath('data.summary', ['active' => 4, 'isolir' => 1, 'inactive' => 3, 'prospect' => 1, 'new_this_month' => 1, 'total' => 8])
+            ->assertJsonPath('data.villages.0', ['key' => 'bangsri', 'name' => 'Bangsri', 'active' => 1, 'isolir' => 0, 'inactive' => 2, 'prospect' => 0, 'new_this_month' => 0]);
 
         $api->getJson('/api/v1/customers/stats?village=sukamaju')->assertOk()
             ->assertJsonPath('data.village', 'sukamaju')

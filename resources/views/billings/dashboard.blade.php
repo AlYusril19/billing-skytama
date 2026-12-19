@@ -162,7 +162,7 @@
                         ['Dibatalkan', $statusCounts['cancelled'], 'secondary', ['status' => 'cancelled']],
                     ] as [$label, $count, $color, $query])
                         <li class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                            <span><span class="badge badge-dot bg-{{ $color }} me-2" aria-hidden="true"></span>{{ $label }}</span>
+                            <span><span class="dash-dot bg-{{ $color }}" aria-hidden="true"></span>{{ $label }}</span>
                             <a href="{{ route('billings.index', $query + $periodQuery) }}" class="fw-semibold" data-live-value="status-{{ $query['status'] }}">
                                 {{ number_format($count, 0, ',', '.') }}<span class="visually-hidden"> billing {{ $label }}</span>
                             </a>
@@ -232,6 +232,13 @@
 </x-card>
 
 @endsection
+
+@push('styles')
+<style>
+    /* Titik warna legenda (Sneat tidak punya .badge-dot). */
+    .dash-dot { display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; margin-right: .5rem; vertical-align: .05em; }
+</style>
+@endpush
 
 @push('scripts')
 <script src="{{ asset('assets/vendor/libs/apex-charts/apexcharts.js') }}"></script>

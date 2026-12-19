@@ -31,7 +31,7 @@ class CustomerStatsService
      * Ringkasan total, opsional untuk satu desa (kunci desa / NO_VILLAGE).
      * $rows: hasil byVillage() yang sudah dihitung, agar tidak dihitung dua kali.
      *
-     * @return array{active: int, isolir: int, inactive: int, prospect: int, total: int}
+     * @return array{active: int, isolir: int, inactive: int, prospect: int, new_this_month: int, total: int}
      */
     public function summary(?string $villageKey = null, ?Collection $rows = null): array
     {
@@ -48,6 +48,7 @@ class CustomerStatsService
             'isolir' => $sum('isolir'),
             'inactive' => $sum('inactive'),
             'prospect' => $sum('prospect'),
+            'new_this_month' => $sum('new_this_month'),
             'total' => $sum('active') + $sum('inactive') + $sum('prospect'),
         ];
     }
@@ -55,7 +56,9 @@ class CustomerStatsService
     /**
      * Jumlah per desa, urut nama desa ("Tanpa desa" paling akhir).
      *
-     * @return Collection<int, array{key: string, name: string, active: int, isolir: int, inactive: int, prospect: int}>
+     * new_this_month = pelanggan aktif dengan tanggal pasang di bulan berjalan.
+     *
+     * @return Collection<int, array{key: string, name: string, active: int, isolir: int, inactive: int, prospect: int, new_this_month: int}>
      */
     public function byVillage(): Collection
     {
@@ -73,10 +76,17 @@ class CustomerStatsService
             ->groupBy('village')
             ->get();
 
+        $newThisMonth = Customer::query()->regular()
+            ->where('status', 'active')
+            ->whereBetween('installation_date', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])
+            ->selectRaw('village, COUNT(*) as aggregate')
+            ->groupBy('village')
+            ->get();
+
         $villages = [];
         $touch = function (?string $village) use (&$villages): string {
             $key = CollectionVillagePic::keyFor($village) ?? self::NO_VILLAGE;
-            $villages[$key] ??= ['key' => $key, 'spellings' => [], 'active' => 0, 'isolir' => 0, 'inactive' => 0, 'prospect' => 0];
+            $villages[$key] ??= ['key' => $key, 'spellings' => [], 'active' => 0, 'isolir' => 0, 'inactive' => 0, 'prospect' => 0, 'new_this_month' => 0];
 
             return $key;
         };
@@ -95,6 +105,10 @@ class CustomerStatsService
 
         foreach ($isolir as $row) {
             $villages[$touch($row->village)]['isolir'] += (int) $row->aggregate;
+        }
+
+        foreach ($newThisMonth as $row) {
+            $villages[$touch($row->village)]['new_this_month'] += (int) $row->aggregate;
         }
 
         return collect($villages)
