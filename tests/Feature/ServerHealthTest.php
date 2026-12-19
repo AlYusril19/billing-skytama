@@ -63,6 +63,9 @@ class ServerHealthTest extends TestCase
         $skrip = $this->actingAs($super)->get(route('system.server-health.skrip-scheduler'))->assertOk();
         $this->assertStringStartsWith('#!/usr/bin/env bash', $skrip->getContent());
         $this->assertStringContainsString('schedule:run', $skrip->getContent());
+        $this->assertStringContainsString('awk -v f="$PENANDA"', $skrip->getContent(), 'hanya baris web ini yang diganti');
+        $this->assertStringNotContainsString("grep -v 'schedule:run'", $skrip->getContent(), 'dulu menghapus scheduler web lain');
+        $this->assertStringContainsString('schedule:clear-cache', $skrip->getContent(), 'kunci tugas dibersihkan saat reboot');
 
         $admin = User::factory()->withBillingRole(Permissions::ADMIN)->create();
         $this->actingAs($admin)->get(route('system.server-health.skrip-scheduler'))->assertForbidden();

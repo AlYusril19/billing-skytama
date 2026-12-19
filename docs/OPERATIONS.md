@@ -64,6 +64,11 @@ Cara termudah di server Debian: buka **Sistem → Kesehatan Server** dari web pr
 PHP CLI, dan user web server itu; memasang `cron` bila perlu, baris crontab untuk user web (baris lama diganti), lalu
 menguji sekali. Popup yang sama berisi letak direktori penting dan perintah Debian (paket, izin folder, Nginx, deploy).
 
+Gudang, teknisi, dan billing di server yang sama aman dipasang bergantian: skrip hanya mengganti baris crontab milik
+folder web ini. Tahan reboot: cron aktif saat boot dan baris `@reboot ... schedule:clear-cache` membersihkan kunci tugas
+yang tertinggal. Skrip lama (sebelum 20 Des 2026) menghapus semua baris `schedule:run`; bila pernah dipakai, jalankan
+ulang skrip baru dari halaman Kesehatan Server/Status Server ketiga web.
+
 Linux (cron):
 
 ```cron

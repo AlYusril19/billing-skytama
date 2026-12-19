@@ -72,6 +72,12 @@
                         @if ($panduan['antrean'])<p class="small text-muted">{{ $panduan['antrean'] }}</p>@endif
                         <p class="small mb-2">Terdeteksi: <strong>{{ $cron['distro'] ?? $cron['os'] }}</strong>
                             · user web <code>{{ $cron['user'] ?? 'www-data' }}</code> · PHP CLI <code>{{ $cron['php'] }}</code></p>
+                        <div class="alert alert-secondary small py-2">
+                            <strong>Web gudang, teknisi, dan billing di server yang sama aman dipasang bergantian.</strong>
+                            Setiap web hanya mengganti baris crontab miliknya (dikenali dari <code>{{ trim($cron['penanda']) }}</code>); baris web lain tidak disentuh.
+                            <br><strong>Tahan reboot:</strong> layanan cron diaktifkan saat boot, <code>schedule:run</code> langsung jalan tiap menit tanpa perlu web server,
+                            dan baris <code>@reboot</code> membersihkan kunci tugas yang tertinggal (<code>schedule:clear-cache</code>) supaya tugas harian tidak tertahan.
+                        </div>
                         <h6 class="mt-3 mb-1">Cara 1 — skrip otomatis untuk Debian/Ubuntu (disarankan)</h6>
                         @unless ($cron['linux'])
                             <div class="alert alert-info small py-2">Web ini sedang berjalan di <strong>{{ $cron['os'] }}</strong>, jadi path di skrip & perintah mengikuti server ini.
