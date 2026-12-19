@@ -77,6 +77,7 @@ class BillingController extends Controller
                 ->limit(5)
                 ->get(),
             'payLink' => app(OnlinePaymentService::class)->publicUrlIfPayable($billing),
+            'onlineTestMode' => app(OnlinePaymentService::class)->testModeInProduction(),
             'availableDeposit' => $billing->status === Billing::STATUS_UNPAID
                 ? app(DepositService::class)->availableFor($billing->customer_id, $billing->customer_service_id)
                 : 0.0,

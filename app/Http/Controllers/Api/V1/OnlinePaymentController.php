@@ -34,6 +34,7 @@ class OnlinePaymentController extends Controller
 
         return response()->json(['data' => [
             'enabled' => $this->online->enabled(),
+            'test_mode' => $this->online->testModeInProduction(),
             'payable' => $payable,
             'amount' => $payable ? $this->online->amountFor($billing) : 0,
             'url' => $this->online->enabled() && $payable ? $this->online->publicUrl($billing) : null,

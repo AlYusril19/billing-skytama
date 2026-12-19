@@ -176,6 +176,42 @@ class OnlinePaymentTest extends TestCase
         $this->assertSame('system', $audit->actor_type);
     }
 
+    public function test_sandbox_in_production_is_hidden_from_customers_and_never_settles_bills(): void
+    {
+        $this->app['env'] = 'production';
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class); // di luar env testing CSRF aktif
+        $this->fakeDuitku();
+        $online = app(OnlinePaymentService::class);
+
+        $this->assertTrue($online->testModeInProduction());
+        $this->assertFalse($online->customerEnabled());
+        $this->assertNull($online->publicUrlIfPayable($this->billing)); // {link_bayar} WhatsApp kosong
+
+        // Pelanggan (tanpa login staf): halaman bayar menolak, checkout tidak membuat transaksi.
+        $this->get($this->payUrl())->assertOk()->assertSee('Pembayaran online belum tersedia.');
+        $this->post($this->payUrl('pay.checkout'))->assertRedirect()->assertSessionHas('error');
+        $this->assertSame(0, OnlinePayment::count());
+
+        // Staf yang login tetap bisa menguji, tetapi transaksi sandbox tidak melunasi tagihan.
+        $this->actingAs($this->admin);
+        $this->get(route('online-payments.index'))->assertOk()->assertSee('Duitku masih mode sandbox di server production');
+        $transaction = $this->checkout();
+        $this->sendCallback($transaction)->assertOk();
+
+        $transaction->refresh();
+        $this->assertSame('paid', $transaction->status);
+        $this->assertTrue($transaction->needs_review);
+        $this->assertStringContainsString('sandbox', $transaction->review_note);
+        $this->assertSame(Billing::STATUS_UNPAID, $this->billing->fresh()->status);
+        $this->assertSame(0, $this->billing->payments()->count());
+        $this->assertTrue(AuditLog::where('event', 'payment.online_sandbox_ignored')->exists());
+
+        // Live (sandbox=false) di production: normal lagi.
+        config(['services.duitku.sandbox' => false]);
+        $this->assertFalse($online->testModeInProduction());
+        $this->assertNotNull($online->publicUrlIfPayable($this->billing));
+    }
+
     public function test_callback_rejects_bad_signature_wrong_merchant_and_wrong_amount(): void
     {
         $this->fakeDuitku();

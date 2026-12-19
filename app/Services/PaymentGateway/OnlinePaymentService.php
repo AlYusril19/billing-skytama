@@ -45,6 +45,40 @@ class OnlinePaymentService
         return $this->gateway->enabled();
     }
 
+    /**
+     * Gateway masih mode uji coba (sandbox) padahal aplikasi berjalan di production.
+     * Pembayaran sandbox tidak memindahkan uang, jadi tidak boleh sampai ke pelanggan
+     * dan tidak boleh melunasi tagihan sungguhan.
+     */
+    public function testModeInProduction(): bool
+    {
+        return app()->isProduction() && $this->gateway->enabled() && $this->gateway->sandbox();
+    }
+
+    /** Pembayaran online boleh ditawarkan ke pelanggan (link WA, portal, halaman bayar publik). */
+    public function customerEnabled(): bool
+    {
+        return $this->enabled() && ! $this->testModeInProduction();
+    }
+
+    /** Untuk pengunjung saat ini: pelanggan ikut customerEnabled(); staf yang login tetap bisa menguji sandbox. */
+    public function enabledForVisitor(): bool
+    {
+        return $this->testModeInProduction() ? auth('web')->check() : $this->enabled();
+    }
+
+    /** @throws DomainException */
+    private function ensureCheckoutAllowed(?int $userId): void
+    {
+        if (! $this->enabled()) {
+            throw new DomainException('Pembayaran online belum diaktifkan.');
+        }
+
+        if ($this->testModeInProduction() && $userId === null && ! auth('web')->check()) {
+            throw new DomainException('Pembayaran online belum tersedia. Silakan bayar lewat transfer atau kasir.');
+        }
+    }
+
     /** Link halaman bayar untuk pelanggan (aman dibagikan; tidak bisa ditebak). */
     public function publicUrl(Billing $billing): string
     {
@@ -54,7 +88,7 @@ class OnlinePaymentService
     /** Link publik bila tagihan masih bisa dibayar online, selain itu null. */
     public function publicUrlIfPayable(Billing $billing): ?string
     {
-        return $this->enabled() && $this->payable($billing) ? $this->publicUrl($billing) : null;
+        return $this->customerEnabled() && $this->payable($billing) ? $this->publicUrl($billing) : null;
     }
 
     public function payable(Billing $billing): bool
@@ -79,9 +113,7 @@ class OnlinePaymentService
      */
     public function checkoutUrl(Billing $billing, ?int $userId = null, array $options = []): OnlinePayment
     {
-        if (! $this->enabled()) {
-            throw new DomainException('Pembayaran online belum diaktifkan.');
-        }
+        $this->ensureCheckoutAllowed($userId);
 
         $billing->loadMissing(['customer', 'billingPeriod']);
 
@@ -162,9 +194,7 @@ class OnlinePaymentService
      */
     public function depositCheckout(Customer $customer, int $amount, ?int $serviceId = null, ?int $userId = null, array $options = []): OnlinePayment
     {
-        if (! $this->enabled()) {
-            throw new DomainException('Pembayaran online belum diaktifkan.');
-        }
+        $this->ensureCheckoutAllowed($userId);
 
         if ($serviceId && ! $customer->services()->whereKey($serviceId)->exists()) {
             throw new DomainException('Layanan tidak milik customer ini.');
@@ -408,6 +438,15 @@ class OnlinePaymentService
             if ($fill !== []) {
                 $online->update($fill);
             }
+
+            return $online;
+        }
+
+        if ($this->testModeInProduction()) {
+            $online->update(['needs_review' => true, 'review_note' => 'Transaksi uji (sandbox Duitku): tidak ada uang masuk, tidak dicatat sebagai pembayaran.']);
+            $this->audit->record('payment.online_sandbox_ignored', 'payments', $online, null, null, $online->merchant_order_id, [
+                'amount' => (float) $online->amount,
+            ]);
 
             return $online;
         }

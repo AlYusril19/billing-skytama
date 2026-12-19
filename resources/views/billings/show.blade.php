@@ -335,6 +335,8 @@
 
             @if(! $onlineEnabled)
                 <p class="text-muted small mb-0">Pembayaran online (Duitku) belum diaktifkan. Lihat <code>docs/OPERATIONS.md</code>.</p>
+            @elseif($onlineTestMode ?? false)
+                <p class="text-warning small mb-0">Duitku masih mode sandbox (uji coba): link bayar online tidak diberikan ke pelanggan sampai akun Duitku produksi aktif.</p>
             @elseif($payLink)
                 <label for="pay-link" class="form-label small">Link bayar untuk pelanggan</label>
                 <div class="input-group input-group-sm mb-2">

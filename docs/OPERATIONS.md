@@ -309,6 +309,13 @@ disimpan di database dan tidak tampil di aplikasi.
 > `DUITKU_VERIFY_CALLBACK_IP=true` hanya bila server menerima IP asli pengirim (tidak di belakang
 > proxy/CDN). Callback selalu diverifikasi signature HMAC-SHA256 walau opsi ini mati.
 
+> **Sandbox di server production** (`APP_ENV=production` + `DUITKU_SANDBOX=true`, mis. selama akun Duitku
+> masih diverifikasi): link bayar online **disembunyikan dari pelanggan** (`{link_bayar}` WhatsApp kosong,
+> tombol Bayar di portal & halaman `/bayar` mati) dan transaksi sandbox yang "dibayar" **tidak melunasi tagihan**
+> (ditandai *Perlu dicek*, audit `payment.online_sandbox_ignored`). Staf yang login tetap bisa mencoba alur bayar.
+> Halaman Pembayaran Online & Kesehatan Server menampilkan peringatan. Saat live: `DUITKU_SANDBOX=false`,
+> kredensial produksi, `DUITKU_VERIFY_CALLBACK_IP=true`, lalu `php artisan config:cache`.
+
 ### 3. Cara pakai
 
 - **Detail billing → Pembayaran Online**: salin **Link bayar untuk pelanggan** dan kirim ke pelanggan.

@@ -15,6 +15,12 @@
         Pembayaran online belum aktif. Isi <code>DUITKU_ENABLED</code>, <code>DUITKU_MERCHANT_CODE</code>, dan
         <code>DUITKU_API_KEY</code> di <code>.env</code> (lihat <code>docs/OPERATIONS.md</code>).
     </div>
+@elseif($testModeInProduction)
+    <div class="alert alert-danger" role="alert">
+        <strong>Duitku masih mode sandbox di server production.</strong> Link bayar online disembunyikan dari pelanggan
+        (pesan WhatsApp, portal, halaman bayar), dan transaksi uji tidak melunasi tagihan. Staf yang login tetap bisa mencoba.
+        Setelah akun Duitku disetujui: <code>DUITKU_SANDBOX=false</code>, isi kredensial produksi, lalu <code>php artisan config:cache</code>.
+    </div>
 @elseif($sandbox)
     <div class="alert alert-info" role="note">
         Mode <strong>sandbox</strong> (uji coba Duitku): transaksi tidak memakai uang sungguhan.

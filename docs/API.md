@@ -822,10 +822,14 @@ sebagai pembayaran billing (`payment_method: "duitku"`).
 
 ### `GET /billings/{id | invoice_number}/payment-link`
 
+`test_mode` = `true` bila Duitku masih sandbox di server production: `url` kosong dan `online_payment_enabled` portal `false`
+(link tidak boleh dibagikan ke pelanggan).
+
 ```json
 {
   "data": {
     "enabled": true,
+    "test_mode": false,
     "payable": true,
     "amount": 150000,
     "url": "https://billing.example/bayar/INV261100041?signature=...",

@@ -103,7 +103,7 @@ class PayController extends Controller
     {
         return [
             'billing' => $billing,
-            'enabled' => $this->online->enabled(),
+            'enabled' => $this->online->enabledForVisitor(),
             'payable' => $this->online->payable($billing),
             'amount' => $this->online->amountFor($billing),
             'companyName' => $this->settings->company('company_name', config('app.name')),

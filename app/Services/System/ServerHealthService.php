@@ -123,6 +123,28 @@ class ServerHealthService
         ];
     }
 
+    /** @return array{0: string, 1: string, 2: string, 3: string} */
+    private function duitkuMode(): array
+    {
+        $online = app(\App\Services\PaymentGateway\OnlinePaymentService::class);
+
+        if (! $online->enabled()) {
+            return ['ok', 'nonaktif', 'Pelanggan membayar lewat transfer manual / kasir.', 'Aktifkan setelah akun Duitku produksi disetujui (lihat docs/OPERATIONS.md).'];
+        }
+
+        if ($online->testModeInProduction()) {
+            return ['warn', 'sandbox di production',
+                'Link bayar online disembunyikan dari pelanggan dan transaksi uji tidak melunasi tagihan.',
+                'Setelah akun Duitku disetujui: DUITKU_SANDBOX=false, isi merchant code & API key produksi, DUITKU_VERIFY_CALLBACK_IP=true, lalu php artisan config:cache.'];
+        }
+
+        $ipCheck = (bool) config('services.duitku.verify_callback_ip');
+
+        return [$ipCheck || ! app()->isProduction() ? 'ok' : 'warn', config('services.duitku.sandbox') ? 'sandbox' : 'live',
+            'Callback Duitku selalu dicek tanda tangannya; pembatasan IP menambah lapisan pengaman.',
+            'Set DUITKU_VERIFY_CALLBACK_IP=true di .env (server tanpa proxy/Cloudflare), lalu php artisan config:cache.'];
+    }
+
     private function laravel(): array
     {
         $production = app()->environment('production');
@@ -133,6 +155,10 @@ class ServerHealthService
                 'Server yang dipakai pelanggan sebaiknya APP_ENV=production.', 'Set APP_ENV=production di .env.'),
             $this->item('APP_DEBUG', config('app.debug') && $production ? 'fail' : (config('app.debug') ? 'warn' : 'ok'), config('app.debug') ? 'aktif' : 'mati',
                 'Debug aktif menampilkan detail error (termasuk konfigurasi) ke pengunjung.', 'Set APP_DEBUG=false di .env, lalu php artisan config:cache.'),
+            $this->item('Cookie login hanya HTTPS', config('session.secure') ? 'ok' : ($production && str_starts_with((string) config('app.url'), 'https://') ? 'warn' : 'ok'),
+                config('session.secure') ? 'aktif' : 'tidak aktif',
+                'Tanpa ini cookie login bisa terkirim lewat koneksi HTTP biasa (tidak terenkripsi).', 'Tambahkan SESSION_SECURE_COOKIE=true di .env, lalu php artisan config:cache (semua pengguna login ulang sekali).'),
+            $this->item('Pembayaran online Duitku', ...$this->duitkuMode()),
             $this->item('Database', ...$this->database()),
             $this->item('Folder storage bisa ditulis', is_writable(storage_path()) && is_writable(storage_path('logs')) ? 'ok' : 'fail',
                 is_writable(storage_path()) ? 'ya' : 'tidak',

@@ -104,12 +104,12 @@ class PortalPaymentService
     /** Tagihan masih bisa dibayar online dari portal. */
     public function payable(Billing $billing): bool
     {
-        return $this->online->enabled() && $this->online->payable($billing);
+        return $this->online->customerEnabled() && $this->online->payable($billing);
     }
 
     public function enabled(): bool
     {
-        return $this->online->enabled();
+        return $this->online->customerEnabled();
     }
 
     /** Status untuk tampilan pelanggan (pending yang lewat masa berlaku = kedaluwarsa). */

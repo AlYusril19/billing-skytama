@@ -18,6 +18,9 @@ interface PaymentGatewayClient
     /** Gateway aktif dan kredensial lengkap. */
     public function enabled(): bool;
 
+    /** Memakai lingkungan uji coba gateway (tidak ada uang sungguhan). */
+    public function sandbox(): bool;
+
     /**
      * Buat transaksi/invoice di gateway.
      *

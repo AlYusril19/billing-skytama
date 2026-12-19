@@ -29,6 +29,7 @@ class OnlinePaymentController extends Controller
             'counts' => $this->query->counts(),
             'enabled' => $this->online->enabled(),
             'sandbox' => (bool) config('services.duitku.sandbox'),
+            'testModeInProduction' => $this->online->testModeInProduction(),
             'feeBearer' => GatewayFeeService::feeBearer(),
         ]);
     }
