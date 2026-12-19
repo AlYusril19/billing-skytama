@@ -10,11 +10,19 @@ Port dev 8081, DB clone `by_claude_billing` (jangan sentuh DB `billing` asli).
 
 ## Commit & versi (bila owner minta commit)
 
-- Web ini sudah lama production: **jangan pakai kata "Beta"** di pesan commit atau nomor versi baru.
-- Format pesan commit rilis: `Billing_v0.x.y (ringkasan singkat)`, melanjutkan nomor terakhir
-  (commit terakhir yang masih ber-Beta: `Beta_Billing_v0.1.26` → berikutnya `Billing_v0.1.27`).
-- Riwayat "Beta_Billing_..." di git dan docs lama biarkan, jangan diubah.
-- Branch lokal `master` di-push ke `origin` branch `main`: `git push origin HEAD:main`.
+- Pakai **Semantic Versioning** (semver.org): `MAJOR.MINOR.PATCH`, tanpa "Beta", tanpa angka ke-4.
+  - **MAJOR** naik bila ada perubahan yang tidak kompatibel: respons/kontrak API berubah sehingga web lain wajib
+    ikut diubah, atau alur lama dihapus. MINOR dan PATCH kembali ke 0.
+  - **MINOR** naik untuk fitur atau menu baru yang kompatibel ke belakang. PATCH kembali ke 0.
+  - **PATCH** naik untuk perbaikan bug, keamanan, tampilan, atau dokumentasi tanpa fitur baru.
+- Pesan commit rilis: `vX.Y.Z: ringkasan singkat` (contoh `v1.12.0: ekspor laporan stok ke Excel`). Isi detail di
+  badan commit. Commit kecil yang bukan rilis (mis. hanya docs/aturan) boleh tanpa nomor versi.
+- Satu commit rilis = satu nomor versi, tidak dipakai ulang. Bila owner minta push, buat juga tag beranotasi
+  `git tag -a vX.Y.Z -m "ringkasan"` dan push tag-nya (`git push <remote> vX.Y.Z`).
+- Format lama ("Beta-...", "Version ...", "Version-1.9.10.x", "Billing_v0.1.x") adalah riwayat; jangan diubah.
+- Versi terakhir format lama: `Billing_v0.1.30` → rilis berikutnya `v1.0.0` (sudah production; menurut SemVer
+  versi 0.x hanya untuk tahap pengembangan), lalu lanjut sesuai aturan di atas.
+- Branch lokal `master` di-push ke `origin` branch `main`: `git push origin HEAD:main` (tag: `git push origin vX.Y.Z`).
 
 ## Ketergantungan ke Web Gudang
 
