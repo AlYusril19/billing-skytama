@@ -65,7 +65,7 @@ class ClientMonitoringService
         $connection->forceFill([
             'ppp_online' => $session !== null,
             'ppp_address' => $session['address'] ?? null,
-            'ppp_uptime' => $session['uptime'] ?? null,
+            'ppp_uptime' => \App\Support\RouterOsUptime::days($session['uptime'] ?? null),
         ]);
 
         if ($session !== null) {
@@ -220,7 +220,7 @@ class ClientMonitoringService
                     'checked_at' => $c->router?->last_checked_at,
                     'state' => $state,
                     'ppp_address' => $c->ppp_online ? $c->ppp_address : null,
-                    'ppp_uptime' => $c->ppp_online ? $c->ppp_uptime : null,
+                    'ppp_uptime' => $c->ppp_online ? \App\Support\RouterOsUptime::days($c->ppp_uptime) : null,
                     'last_seen_at' => $c->ppp_last_seen_at,
                     'down_since' => in_array($state, ['down', 'reconnecting'], true) ? $c->ppp_down_since : null,
                     'down_minutes' => in_array($state, ['down', 'reconnecting'], true) && $c->ppp_down_since

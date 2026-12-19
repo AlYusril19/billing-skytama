@@ -56,7 +56,7 @@
         <x-card>
             <p class="text-muted small mb-1">CPU / Uptime</p>
             <p class="h5 mb-0">{{ isset($router->health['cpu_load']) ? $router->health['cpu_load'].'%' : '-' }}</p>
-            <small class="text-muted">{{ $router->health['uptime'] ?? '' }}</small>
+            <small class="text-muted">{{ \App\Support\RouterOsUptime::days($router->health['uptime'] ?? null) }}</small>
         </x-card>
     </div>
     <div class="col-sm-6 col-xl-3">

@@ -114,7 +114,7 @@ class PppoeMappingService
             if ($sessionChecked) {
                 $connection->ppp_online = $session !== null;
                 $connection->ppp_address = $session['address'] ?? null;
-                $connection->ppp_uptime = $session['uptime'] ?? null;
+                $connection->ppp_uptime = \App\Support\RouterOsUptime::days($session['uptime'] ?? null);
                 if ($session !== null) {
                     $connection->ppp_last_seen_at = now();
                     $connection->ppp_down_since = null;

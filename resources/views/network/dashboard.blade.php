@@ -117,7 +117,7 @@
                                 <div class="d-flex flex-wrap justify-content-between gap-2 small">
                                     <span><i class="bx bx-wifi text-primary" aria-hidden="true"></i> <strong data-live-value="sessions-{{ $router->id }}">{{ $router->active_sessions ?? '-' }}</strong> sesi aktif</span>
                                     <span><i class="bx bx-user" aria-hidden="true"></i> {{ $router->connections_count }} layanan</span>
-                                    <span class="text-muted" title="Uptime router"><i class="bx bx-time-five" aria-hidden="true"></i> {{ $health['uptime'] ?? '-' }}</span>
+                                    <span class="text-muted" title="Uptime router"><i class="bx bx-time-five" aria-hidden="true"></i> {{ \App\Support\RouterOsUptime::days($health['uptime'] ?? null) ?? '-' }}</span>
                                 </div>
 
                                 <div class="d-flex justify-content-between align-items-center mt-3">

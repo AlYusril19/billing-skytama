@@ -480,7 +480,7 @@ class NetworkActionService
             $connection->forceFill([
                 'ppp_online' => $sessions !== [],
                 'ppp_address' => $sessions[0]['address'] ?? null,
-                'ppp_uptime' => $sessions[0]['uptime'] ?? null,
+                'ppp_uptime' => \App\Support\RouterOsUptime::days($sessions[0]['uptime'] ?? null),
                 'last_synced_at' => now(),
             ])->saveQuietly();
 

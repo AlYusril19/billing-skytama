@@ -67,7 +67,7 @@
                 <dt class="col-5">Profile asal</dt>
                 <dd class="col-7">{{ $connection?->original_profile ?? '-' }}</dd>
                 <dt class="col-5">IP / Uptime</dt>
-                <dd class="col-7">{{ $connection?->ppp_address ?? '-' }} {{ $connection?->ppp_uptime ? '· '.$connection->ppp_uptime : '' }}</dd>
+                <dd class="col-7">{{ $connection?->ppp_address ?? '-' }} {{ $connection?->ppp_uptime ? '· '.\App\Support\RouterOsUptime::days($connection->ppp_uptime) : '' }}</dd>
                 <dt class="col-5">Dipetakan</dt>
                 <dd class="col-7">{{ $connection?->mapped_at ? $connection->mapped_at->format('d/m/Y H:i').' · '.($connection->mapper?->name ?? '-') : '-' }}</dd>
             </dl>

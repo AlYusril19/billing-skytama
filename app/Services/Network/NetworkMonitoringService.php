@@ -50,7 +50,7 @@ class NetworkMonitoringService
                     'cpu_load' => $resource['cpu-load'] ?? null,
                     'free_memory' => $resource['free-memory'] ?? null,
                     'total_memory' => $resource['total-memory'] ?? null,
-                    'uptime' => $resource['uptime'] ?? null,
+                    'uptime' => \App\Support\RouterOsUptime::days($resource['uptime'] ?? null),
                     'board_name' => $resource['board-name'] ?? null,
                     'architecture' => $resource['architecture-name'] ?? null,
                 ], fn ($v) => $v !== null),

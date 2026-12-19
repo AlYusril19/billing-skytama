@@ -78,7 +78,7 @@
                     @else
                     <x-status-badge type="network" :status="$connection ? $connection->networkState() : 'unmapped'" />
                     @if($connection?->ppp_online && $connection->ppp_address)
-                        <small class="text-muted d-block">{{ $connection->ppp_address }} · {{ $connection->ppp_uptime }}</small>
+                        <small class="text-muted d-block">{{ $connection->ppp_address }} · {{ \App\Support\RouterOsUptime::days($connection->ppp_uptime) }}</small>
                     @endif
                     @if($connection?->onlineStatusStale())
                         <small class="text-warning d-block" title="Health check router belum berjalan lagi; pastikan scheduler aktif atau klik Cek sekarang di dashboard jaringan.">
