@@ -124,7 +124,7 @@ SH;
             return PHP_SAPI === 'cli' ? PHP_BINARY : PHP_BINDIR . '\\php.exe';
         }
         foreach ([PHP_BINDIR . '/php' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION, PHP_BINDIR . '/php', '/usr/bin/php'] as $calon) {
-            if (@is_executable($calon)) {
+            if (function_exists('is_executable') && @is_executable($calon)) {
                 return $calon;
             }
         }
@@ -142,7 +142,7 @@ SH;
             }
         }
         // dari CLI: pemilik folder storage (biasanya user web, mis. www-data)
-        if (function_exists('posix_getpwuid') && ($pemilik = @fileowner(storage_path()))) {
+        if (function_exists('posix_getpwuid') && function_exists('fileowner') && ($pemilik = @fileowner(storage_path()))) {
             $u = posix_getpwuid($pemilik)['name'] ?? null;
             if ($u && $u !== 'root') {
                 return $u;
@@ -154,7 +154,7 @@ SH;
 
     private static function distro(): ?string
     {
-        $isi = @file_get_contents('/etc/os-release');
+        $isi = function_exists('file_get_contents') ? @file_get_contents('/etc/os-release') : false;
         if ($isi && preg_match('/^PRETTY_NAME="?([^"\n]+)"?/m', $isi, $m)) {
             return $m[1];
         }

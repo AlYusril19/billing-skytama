@@ -42,12 +42,12 @@ class PanduanServer
             array_unique(array_merge(['cli', 'fpm', 'common'], array_values(self::EKSTENSI))));
 
         $ringkas = [
-            ['Sistem operasi', $cron['distro'] ?? PHP_OS_FAMILY . ' ' . php_uname('r')],
-            ['Nama host', gethostname() ?: '-'],
+            ['Sistem operasi', $cron['distro'] ?? trim(PHP_OS_FAMILY . ' ' . self::aman('php_uname', 'r'))],
+            ['Nama host', self::aman('gethostname') ?: 'tidak tersedia'],
             ['Web server', $web['nama']],
             ['PHP web', PHP_VERSION . ' (' . PHP_SAPI . ')'],
             ['PHP CLI untuk cron', $cron['php']],
-            ['php.ini yang dipakai web', php_ini_loaded_file() ?: 'tidak ada'],
+            ['php.ini yang dipakai web', self::aman('php_ini_loaded_file') ?: 'tidak terbaca'],
             ['User yang menjalankan web', $cron['user'] ?? 'tidak terdeteksi (umumnya www-data)'],
             ['Folder aplikasi', $folder],
             ['Document root seharusnya', public_path()],
@@ -67,7 +67,7 @@ class PanduanServer
             ['Folder tulis (cache)', base_path('bootstrap/cache'), 'Wajib bisa ditulis user ' . $user . '.'],
             ['File unggahan', storage_path('app/public'), 'Tampil lewat link ' . public_path('storage') . ' (php artisan storage:link).'],
             ['Paket composer', base_path('vendor'), 'Isi ulang dengan composer install, jangan diubah manual.'],
-            ['php.ini web', php_ini_loaded_file() ?: '/etc/php/' . $versi . '/fpm/php.ini', 'memory_limit, upload_max_filesize, post_max_size.'],
+            ['php.ini web', self::aman('php_ini_loaded_file') ?: '/etc/php/' . $versi . '/fpm/php.ini', 'memory_limit, upload_max_filesize, post_max_size.'],
             ['php.ini CLI (cron)', '/etc/php/' . $versi . '/cli/php.ini', 'Dipakai scheduler & artisan, terpisah dari php.ini web.'],
             ['Pool PHP-FPM', '/etc/php/' . $versi . '/fpm/pool.d/www.conf', 'User/grup PHP-FPM (user = ' . $user . ').'],
             ['Konfigurasi situs', $web['situs'], $web['ket']],
@@ -133,6 +133,22 @@ class PanduanServer
             'tugas' => $opsi['tugas'] ?? [],
             'antrean' => $opsi['antrean'] ?? null,
         ];
+    }
+
+    /**
+     * Panggil fungsi PHP yang di server produksi sering dimatikan lewat disable_functions (php_uname, gethostname,
+     * php_ini_loaded_file, ...). Fungsi mati / gagal = null, supaya halaman tidak error 500.
+     */
+    public static function aman(string $fungsi, ...$argumen)
+    {
+        if (! function_exists($fungsi)) {
+            return null;
+        }
+        try {
+            return @$fungsi(...$argumen) ?: null;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /** Nginx atau Apache dari SERVER_SOFTWARE (kosong saat CLI). */

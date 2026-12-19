@@ -22,7 +22,7 @@ class ServerHealthController extends Controller
             'groups' => $groups,
             'summary' => $health->summary($groups),
             'checkedAt' => now(),
-            'panduan' => self::panduan(),
+            'panduan' => self::panduanAman(),
             'scheduler' => $health->schedulerStatus(),
         ]);
     }
@@ -36,6 +36,21 @@ class ServerHealthController extends Controller
             'Content-Type' => 'text/x-shellscript; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="pasang-scheduler.sh"',
         ]);
+    }
+
+    /**
+     * Popup hanya pelengkap: bila gagal disusun (fungsi PHP dimatikan, izin folder, dll.) halaman tetap tampil
+     * tanpa tombol Panduan server; penyebabnya dicatat di laravel.log.
+     */
+    private static function panduanAman(): ?array
+    {
+        try {
+            return self::panduan();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     /** Isi popup Panduan server; bagian khusus billing ada di sini. */
