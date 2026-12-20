@@ -17,6 +17,7 @@ use Database\Seeders\ConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\Feature\Concerns\CreatesBillingData;
+use Tests\Feature\Concerns\FakesGudang;
 use Tests\TestCase;
 
 /**
@@ -25,7 +26,7 @@ use Tests\TestCase;
  */
 class PaymentAuthorizationTest extends TestCase
 {
-    use CreatesBillingData, RefreshDatabase;
+    use CreatesBillingData, FakesGudang, RefreshDatabase;
 
     private User $admin;
 
@@ -268,6 +269,8 @@ class PaymentAuthorizationTest extends TestCase
         $this->get(route('payments.report', ['payment_method' => 'transfer', 'per_page' => 10]))->assertOk()
             ->assertViewHas('payments', fn ($p) => str_contains($p->url(2), 'payment_method=transfer'));
 
+        // Gudang palsu: token "x" tidak pernah diterbitkan, jadi /api/auth/me menolak (401) tanpa jaringan.
+        $this->fakeGudang();
         $this->withHeaders(['Authorization' => 'Bearer x'])->getJson('/api/v1/payments?bank=BCA')->assertStatus(401);
         config(['services.billing_api.key' => 'k']);
         $this->withHeaders(['X-API-Key' => 'k'])->getJson('/api/v1/payments?bank=BCA')->assertOk()
