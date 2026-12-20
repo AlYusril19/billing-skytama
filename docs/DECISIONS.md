@@ -704,3 +704,15 @@ Detail: [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md).
 - Koneksi rusak (timeout/router reboot) ditutup otomatis oleh klien dan login ulang di putaran berikutnya. Perubahan host/port/SSL/user/password/timeout router memicu login ulang (dibandingkan dari data koneksi, bukan `updated_at` yang berubah setiap health check).
 - `NETWORK_PERSISTENT_MONITOR=false` mengembalikan jadwal lama (`network:health` & `network:sync` terpisah). Command lama tetap ada untuk dijalankan manual.
 - Tidak ada perubahan konfigurasi di router.
+
+## Saran pasangan PPPoE berdasarkan kemiripan nama (2026-12-20)
+
+**Masalah.** Saat migrasi, ratusan layanan harus dipetakan ke PPPoE secret satu per satu. Nama secret jarang sama persis dengan nama pelanggan (`budi.santoso-dlm`, `m.rizky`, `bu_siti_aminah`).
+
+**Keputusan.**
+
+- `PppoeMatchSuggester` memberi skor 0–100 per pasangan layanan ↔ secret: kode pelanggan/nomor layanan di nama secret = 100, nama sama setelah dinormalkan = 98, lalu yang tertinggi dari kata nama cocok (urutan bebas, salah 1 huruf, awalan, inisial berbobot 0,6), kemiripan ejaan (`similar_text`/Levenshtein × 0,95), dan nama termuat. Selain kode, skor dibatasi 97. Sapaan & kata umum (pak, bu, toko, rt, …) diabaikan.
+- Sumber secret = secret belum dipetakan pada sinkron terakhir (tidak login ke router saat membuka halaman). Kandidat disaring dengan indeks 3 huruf (maks. 40 per layanan); 2000 × 2000 sekitar 2 detik.
+- Satu secret hanya disarankan ke satu layanan (skor tertinggi dulu). Ambigu bila kandidat kedua selisih < 5.
+- **Tidak pernah memetakan otomatis.** Hanya ≥ 85 dan tidak ambigu yang dicentang bawaan; penyimpanan memakai `PppoeMappingService::map` biasa (cek secret ke router, audit, tolak secret yang sudah dipakai), maks. 100 per kirim.
+

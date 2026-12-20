@@ -5,11 +5,12 @@
 @section('content')
 
 @php($connection = $service->connection)
+@php($back = \App\Services\Network\NetworkQueryService::mappingReturnQuery(request()->query()))
 
 <x-page-header :title="'Pemetaan PPPoE '.$service->service_number"
                :subtitle="$service->customer->name.' · '.($service->package?->name ?? '-')">
     <x-slot:actions>
-        <x-button.cancel :href="route('network.mappings.index')">Kembali</x-button.cancel>
+        <x-button.cancel :href="route('network.mappings.index', $back)">Kembali</x-button.cancel>
     </x-slot:actions>
 </x-page-header>
 
@@ -25,6 +26,9 @@
         <form action="{{ route('network.mappings.update', $service) }}" method="POST" novalidate>
             @csrf
             @method('PUT')
+            @foreach($back as $key => $value)
+                <input type="hidden" name="back[{{ $key }}]" value="{{ $value }}">
+            @endforeach
 
             <x-card title="Router & Secret" subtitle="Secret dicek langsung ke router saat disimpan. Billing tidak membuat atau menghapus secret.">
                 @if($errors->any())
@@ -49,7 +53,13 @@
                 <x-form.textarea name="notes" label="Catatan">{{ $connection?->notes }}</x-form.textarea>
 
                 <x-slot:footer>
-                    <x-button.save>Simpan Pemetaan</x-button.save>
+                    <div class="d-flex flex-wrap gap-2">
+                        <x-button.save>Simpan Pemetaan</x-button.save>
+                        <button type="submit" name="next" value="1" class="btn btn-outline-primary"
+                                title="Simpan, lalu langsung buka layanan berikutnya pada filter daftar yang sama">
+                            <i class="bx bx-skip-next me-1" aria-hidden="true"></i>Simpan &amp; petakan berikutnya
+                        </button>
+                    </div>
                 </x-slot:footer>
             </x-card>
         </form>

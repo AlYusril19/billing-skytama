@@ -2,6 +2,9 @@
 
 namespace App\Services\System;
 
+use App\Console\Commands\NetworkMonitor;
+use App\Models\NetworkRouter;
+use App\Services\Network\ClientMonitoringService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -222,11 +225,76 @@ class ServerHealthService
                     : 'Jalankan worker: php artisan queue:work --queue=network,default (pakai supervisor/systemd).');
         }
 
+        array_push($items, ...$this->networkMonitor());
+
         if (Schema::hasTable('failed_jobs')) {
             $failed = DB::table('failed_jobs')->count();
             $items[] = $this->item('Job gagal', $failed > 0 ? 'warn' : 'ok', (string) $failed,
                 'Ada tugas latar belakang yang gagal (mis. tindakan jaringan).', 'Periksa: php artisan queue:failed, lalu queue:retry all bila penyebabnya sudah diperbaiki.');
         }
+
+        return $items;
+    }
+
+    /**
+     * Pemantau router (network:monitor, koneksi API tetap) dan router yang tertinggal dicek.
+     *
+     * @return list<array{label: string, status: string, value: string, impact: ?string, fix: ?string}>
+     */
+    private function networkMonitor(): array
+    {
+        if (! Schema::hasTable('network_routers')) {
+            return [];
+        }
+
+        $routers = NetworkRouter::query()->where('is_active', true)->get(['id', 'name', 'last_checked_at']);
+        if ($routers->isEmpty()) {
+            return [$this->item('Pemantau jaringan', 'ok', 'belum ada router aktif')];
+        }
+
+        $items = [];
+        $windows = PHP_OS_FAMILY === 'Windows';
+
+        if (config('services.routeros.persistent_monitor')) {
+            $beat = Cache::get(NetworkMonitor::HEARTBEAT_KEY);
+            $last = $beat ? Carbon::parse($beat) : null;
+            $ok = $last !== null && (int) $last->diffInMinutes(now(), true) <= 5;
+
+            $items[] = $this->item(
+                'Pemantau jaringan (network:monitor)',
+                $ok ? 'ok' : 'fail',
+                ($last ? 'terakhir '.$last->diffForHumans() : 'tidak terdeteksi dalam 10 menit terakhir').' · koneksi API tetap (±1 login/jam per router)',
+                'Status router & PPPoE, Monitoring Client, dan notifikasi router down / gangguan massal tidak diperbarui.',
+                'Pastikan Scheduler di atas hijau. Bila Scheduler hijau tetapi ini merah, proses lama mungkin macet: '
+                    .($windows
+                        ? 'akhiri proses php "artisan network:monitor" di Task Manager'
+                        : 'jalankan  pkill -f "artisan network:monitor"')
+                    .', lalu  php artisan schedule:clear-cache  agar scheduler memulainya lagi menit berikutnya. Uji sekali jalan:  php artisan network:monitor --iterations=1',
+            );
+        } else {
+            $items[] = $this->item(
+                'Pemantau jaringan',
+                'warn',
+                'mode lama: network:health (2 menit) & network:sync (15 menit) login setiap kali jalan',
+                'Log MikroTik terisi ±34 baris "logged in via api" per jam per router.',
+                'Set NETWORK_PERSISTENT_MONITOR=true di .env (lalu php artisan config:cache bila memakai cache config).',
+            );
+        }
+
+        $stale = $routers->filter(fn (NetworkRouter $r) => $r->last_checked_at === null
+            || $r->last_checked_at->lt(now()->subMinutes(ClientMonitoringService::STALE_MINUTES)));
+
+        $items[] = $this->item(
+            'Router terakhir dicek',
+            $stale->isEmpty() ? 'ok' : 'warn',
+            $stale->isEmpty()
+                ? 'semua '.$routers->count().' router aktif dicek dalam '.ClientMonitoringService::STALE_MINUTES.' menit terakhir'
+                : $stale->count().' dari '.$routers->count().' router belum dicek > '.ClientMonitoringService::STALE_MINUTES.' menit: '
+                    .$stale->take(5)->map(fn ($r) => $r->name.' ('.($r->last_checked_at?->diffForHumans() ?? 'belum pernah').')')->implode(', ')
+                    .($stale->count() > 5 ? ', …' : ''),
+            'Data router tersebut basi: status client bisa tidak sesuai kondisi sebenarnya.',
+            'Periksa pemantau jaringan di atas, atau klik Cek sekarang di Dashboard Jaringan untuk router tersebut.',
+        );
 
         return $items;
     }

@@ -103,6 +103,14 @@ class DedicatedMonitoringTest extends NetworkTestCase
             ->assertSee('103.10.20.30')->assertSee('Prioritas tinggi');
         $this->get(route('network.dedicated.edit', $service))->assertOk()->assertSee('Monitoring IP');
         $this->get(route('network.mappings.index'))->assertOk()->assertSee('Atur IP');
+
+        // Filter daftar Pemetaan PPPoE ikut dibawa: simpan tetap di halaman ini, Kembali ke daftar yang sama.
+        $filters = ['state' => 'monitored', 'page' => '3'];
+        $this->put(route('network.dedicated.update', $service), ['ip_address' => '103.10.20.30', 'monitor_method' => 'icmp', 'back' => $filters])
+            ->assertRedirect(route('network.dedicated.edit', ['service' => $service] + $filters));
+        $this->get(route('network.dedicated.edit', ['service' => $service] + $filters))->assertOk()
+            ->assertSee(e(route('network.mappings.index', $filters)), false)
+            ->assertSee('name="back[page]" value="3"', false);
     }
 
     public function test_down_after_grace_opens_high_priority_event_and_recovery_closes_it(): void

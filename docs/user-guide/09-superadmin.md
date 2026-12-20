@@ -88,7 +88,7 @@ Menu **Sistem → Kesehatan Server** (hanya superadmin) memeriksa server tempat 
 - **Ekstensi PHP** yang wajib (database, enkripsi, unggahan) dan yang dibutuhkan fitur tertentu (Excel, WhatsApp/Duitku, gambar), lengkap dengan perintah pasangnya untuk Debian dan XAMPP.
 - **php.ini**: batas memori, ukuran unggahan, waktu eksekusi, dan zona waktu.
 - **Laravel**: APP_KEY, mode production & debug, izin folder, link storage, cache.
-- **Tugas otomatis**: apakah scheduler (`schedule:run` tiap menit) benar-benar berjalan, job antrian yang menumpuk atau gagal.
+- **Tugas otomatis**: apakah scheduler (`schedule:run` tiap menit) benar-benar berjalan, job antrian yang menumpuk atau gagal, apakah **pemantau jaringan** (`network:monitor`, koneksi API tetap ke router) masih hidup dalam 5 menit terakhir, dan router aktif mana yang sudah lebih dari 15 menit tidak dicek. Bila scheduler hijau tetapi pemantau jaringan merah, ikuti saran di barisnya (hentikan proses yang macet lalu `php artisan schedule:clear-cache`).
 - **Integrasi**: WhatsApp, Telegram, Duitku sudah aktif atau masih mode uji. Token tidak pernah ditampilkan.
 
 Merah = fungsi utama tidak jalan, kuning = fitur tertentu tidak jalan atau kurang optimal. Setelah memasang paket atau mengubah php.ini, restart Apache/php-fpm lalu klik **Periksa ulang**.

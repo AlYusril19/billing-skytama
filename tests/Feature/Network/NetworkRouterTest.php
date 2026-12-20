@@ -80,6 +80,39 @@ class NetworkRouterTest extends NetworkTestCase
         $mapping->map($second, $router, 'ada'); // sudah dipakai layanan lain
     }
 
+    public function test_filter_daftar_pemetaan_tetap_setelah_memetakan(): void
+    {
+        $router = $this->makeRouter();
+        $this->fake->addSecret($router, 'filter-user');
+        $service = $this->makeService($this->makeCustomer(), $this->user);
+        $filters = ['state' => 'unmapped', 'router_id' => (string) $router->id, 'search' => 'Budi', 'page' => '2'];
+
+        // Tombol Petakan di daftar membawa filter & halaman, halaman Petakan menyimpannya.
+        $listed = ['search' => $service->service_number, 'state' => 'unmapped'];
+        $this->get(route('network.mappings.index', $listed))->assertOk()
+            ->assertSee(e(route('network.mappings.edit', ['service' => $service] + $listed)), false);
+        $this->get(route('network.mappings.edit', ['service' => $service] + $filters + ['evil' => 'x']))->assertOk()
+            ->assertSee('name="back[state]" value="unmapped"', false)
+            ->assertSee('name="back[page]" value="2"', false)
+            ->assertDontSee('back[evil]', false)
+            ->assertSee(e(route('network.mappings.index', $filters)), false);
+
+        // Setelah simpan kembali ke daftar yang sama.
+        $this->put(route('network.mappings.update', $service), [
+            'network_router_id' => $router->id,
+            'pppoe_username' => 'filter-user',
+            'back' => $filters + ['evil' => 'x', 'search_arr' => ['a']],
+        ])->assertRedirect(route('network.mappings.index', $filters))->assertSessionHas('success');
+
+        // Tanpa filter: tetap seperti dulu (cari layanan yang baru dipetakan).
+        $other = $this->makeService($this->makeCustomer(), $this->user);
+        $this->fake->addSecret($router, 'filter-user-2');
+        $this->put(route('network.mappings.update', $other), [
+            'network_router_id' => $router->id,
+            'pppoe_username' => 'filter-user-2',
+        ])->assertRedirect(route('network.mappings.index', ['search' => $other->service_number]));
+    }
+
     public function test_mapping_page_flow_and_unmap(): void
     {
         $router = $this->makeRouter();

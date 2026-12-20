@@ -7,6 +7,7 @@ use App\Models\NetworkAction;
 use App\Models\NetworkRouter;
 use App\Models\ServiceConnection;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
 
 /** Query untuk halaman & API jaringan (dashboard, pemetaan, tindakan). */
@@ -69,6 +70,27 @@ class NetworkQueryService
             ->withQueryString();
     }
 
+    /** Kunci query daftar Pemetaan PPPoE yang dibawa ke halaman Petakan/Atur IP lalu dipulihkan setelah simpan. */
+    public const MAPPING_RETURN_KEYS = ['search', 'state', 'router_id', 'status', 'per_page', 'page'];
+
+    /**
+     * Filter & halaman daftar pemetaan dari query/input, hanya kunci yang dikenal dan nilai skalar pendek,
+     * supaya setelah memetakan pengguna kembali ke daftar yang sama (filter tidak hilang).
+     *
+     * @return array<string, string>
+     */
+    public static function mappingReturnQuery(mixed $input): array
+    {
+        if (! is_array($input)) {
+            return [];
+        }
+
+        return collect($input)->only(self::MAPPING_RETURN_KEYS)
+            ->filter(fn ($value) => is_scalar($value) && $value !== '' && mb_strlen((string) $value) <= 100)
+            ->map(fn ($value) => (string) $value)
+            ->all();
+    }
+
     public static function mappingRules(): array
     {
         return [
@@ -82,6 +104,35 @@ class NetworkQueryService
 
     /** Daftar layanan beserta pemetaan & status jaringannya. */
     public function mappings(array $filters, int $perPage = 25): LengthAwarePaginator
+    {
+        return $this->mappingsQuery($filters)
+            ->orderBy('id')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * Layanan berikutnya untuk tombol "Simpan & petakan berikutnya": layanan PPPoE (bukan dedicated/mitra)
+     * pada filter daftar yang sama, setelah layanan ini menurut urutan daftar (lalu dari awal).
+     * Tanpa filter Jaringan, yang dicari layanan yang belum dipetakan.
+     */
+    public function nextToMap(array $filters, CustomerService $current): ?CustomerService
+    {
+        $filters['state'] = ($filters['state'] ?? null) ?: 'unmapped';
+        $query = fn () => $this->mappingsQuery($filters)->whereKeyNot($current->getKey());
+
+        foreach ([fn () => $query()->where('id', '>', $current->getKey()), $query] as $candidates) {
+            foreach ($candidates()->lazyById(100) as $service) {
+                if (! $service->isDedicated()) {
+                    return $service;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function mappingsQuery(array $filters): Builder
     {
         $mapped = fn ($q) => $q->whereNotNull('network_router_id')->whereNotNull('pppoe_username');
 
@@ -114,9 +165,6 @@ class NetworkQueryService
                     ->orWhereHas('customer', fn ($q) => $q->nameLike($search)->orWhere('customer_code', 'like', "%{$search}%"))
                     ->orWhereHas('connection', fn ($q) => $q->where('pppoe_username', 'like', "%{$search}%")
                         ->orWhere('ip_address', 'like', "%{$search}%")));
-            })
-            ->orderBy('id')
-            ->paginate($perPage)
-            ->withQueryString();
+            });
     }
 }

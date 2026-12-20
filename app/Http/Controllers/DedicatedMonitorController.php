@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CustomerService;
 use App\Services\Network\DedicatedMonitoringService;
 use App\Services\Network\IpProbe;
+use App\Services\Network\NetworkQueryService;
 use Illuminate\Http\Request;
 
 /**
@@ -33,9 +34,11 @@ class DedicatedMonitorController extends Controller
         abort_unless($service->isDedicated(), 404);
 
         $connection = $this->monitoring->configure($service, $request->validate(DedicatedMonitoringService::rules()));
+        // Filter daftar Pemetaan PPPoE asal tetap dibawa supaya tombol Kembali kembali ke daftar yang sama.
+        $edit = ['service' => $service] + NetworkQueryService::mappingReturnQuery($request->input('back'));
 
         if (! $connection->hasIpMonitor()) {
-            return redirect()->route('network.dedicated.edit', $service)->with('success', "Monitoring IP layanan {$service->service_number} dihentikan.");
+            return redirect()->route('network.dedicated.edit', $edit)->with('success', "Monitoring IP layanan {$service->service_number} dihentikan.");
         }
 
         $result = rescue(fn () => $this->monitoring->checkNow($service), null, report: false);
@@ -45,7 +48,7 @@ class DedicatedMonitorController extends Controller
             default => 'Cek pertama: IP belum merespons'.($result['error'] ? " ({$result['error']})" : '').'.',
         };
 
-        return redirect()->route('network.dedicated.edit', $service)
+        return redirect()->route('network.dedicated.edit', $edit)
             ->with('success', "Monitoring IP {$connection->ip_address} disimpan. {$status}");
     }
 }

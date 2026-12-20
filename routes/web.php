@@ -38,6 +38,7 @@ use App\Http\Controllers\Portal\AuthController as PortalAuthController;
 use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\DedicatedMonitorController;
 use App\Http\Controllers\PppoeMappingController;
+use App\Http\Controllers\PppoeMatchController;
 use App\Http\Controllers\RevenueShareController;
 use App\Http\Controllers\MitraController;
 use App\Http\Controllers\MitraPaymentConfirmationController;
@@ -535,6 +536,10 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         Route::middleware('perm:network.mapping')->group(function () {
             Route::post('routers/{router}/sync', [NetworkRouterController::class, 'sync'])
                 ->middleware('throttle:sensitive')->name('routers.sync');
+            // Saran pasangan layanan ↔ secret berdasarkan kemiripan nama (migrasi awal), dikonfirmasi admin.
+            Route::get('mapping-suggestions', [PppoeMatchController::class, 'index'])->name('mappings.suggestions');
+            Route::post('mapping-suggestions', [PppoeMatchController::class, 'store'])
+                ->middleware('throttle:sensitive')->name('mappings.suggestions.store');
             Route::get('mappings/{service}/edit', [PppoeMappingController::class, 'edit'])->name('mappings.edit');
             Route::put('mappings/{service}', [PppoeMappingController::class, 'update'])
                 ->middleware('throttle:action')->name('mappings.update');

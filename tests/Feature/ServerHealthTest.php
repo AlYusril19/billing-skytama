@@ -70,4 +70,40 @@ class ServerHealthTest extends TestCase
         $admin = User::factory()->withBillingRole(Permissions::ADMIN)->create();
         $this->actingAs($admin)->get(route('system.server-health.skrip-scheduler'))->assertForbidden();
     }
+
+    public function test_network_monitor_heartbeat_mode_and_stale_routers(): void
+    {
+        $items = fn () => collect(app(ServerHealthService::class)->groups())->pluck('items')->flatten(1)->keyBy('label');
+
+        // Tanpa router aktif: tidak ada yang perlu dipantau.
+        $this->assertSame('ok', $items()['Pemantau jaringan']['status']);
+
+        $router = \App\Models\NetworkRouter::create([
+            'name' => 'POP-Dlimas', 'host' => '10.10.0.1', 'port' => 8729, 'use_ssl' => true,
+            'username' => 'billing-api', 'password' => 'Rahasia-Router-1!', 'timeout' => 5, 'is_active' => true,
+        ]);
+
+        $all = $items();
+        $this->assertSame('fail', $all['Pemantau jaringan (network:monitor)']['status']);
+        $this->assertStringContainsString('schedule:clear-cache', $all['Pemantau jaringan (network:monitor)']['fix']);
+        $this->assertSame('warn', $all['Router terakhir dicek']['status']);
+        $this->assertStringContainsString('POP-Dlimas (belum pernah)', $all['Router terakhir dicek']['value']);
+
+        Cache::put(\App\Console\Commands\NetworkMonitor::HEARTBEAT_KEY, now()->subMinute()->toIso8601String(), now()->addMinutes(10));
+        $router->forceFill(['last_checked_at' => now()])->saveQuietly();
+        $all = $items();
+        $this->assertSame('ok', $all['Pemantau jaringan (network:monitor)']['status']);
+        $this->assertSame('ok', $all['Router terakhir dicek']['status']);
+        $this->assertStringNotContainsString('Rahasia-Router', json_encode(app(ServerHealthService::class)->groups()));
+
+        $this->travel(6)->minutes();
+        $this->assertSame('fail', $items()['Pemantau jaringan (network:monitor)']['status']);
+
+        // Mode lama: diberi peringatan karena log MikroTik penuh login.
+        config(['services.routeros.persistent_monitor' => false]);
+        $this->assertSame('warn', $items()['Pemantau jaringan']['status']);
+
+        $this->actingAs(User::factory()->create())->get(route('system.server-health'))->assertOk()
+            ->assertSee('Pemantau jaringan')->assertSee('Router terakhir dicek');
+    }
 }

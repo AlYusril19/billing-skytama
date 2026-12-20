@@ -63,6 +63,22 @@ Di **Jaringan → Pemetaan PPPoE**, hubungkan setiap layanan dengan **router dan
 
 Gunakan filter **Secret hilang** untuk menemukan layanan yang akun PPPoE-nya tidak ada lagi di router.
 
+Filter dan halaman daftar tidak hilang setelah memetakan. Contoh: pilih Jaringan **Belum dipetakan** dan Router tertentu, klik **Petakan**, lalu simpan. Anda kembali ke daftar dengan filter yang sama, dan layanan yang baru dipetakan sudah keluar dari daftar, jadi bisa langsung lanjut ke layanan berikutnya. Tombol **Kembali** dan halaman **Atur IP** (dedicated/mitra) juga membawa filter itu.
+
+Tombol **Simpan & petakan berikutnya** di halaman Petakan menyimpan, lalu langsung membuka layanan berikutnya pada filter yang sama (tanpa filter Jaringan: layanan berikutnya yang belum dipetakan). Bila sudah habis, Anda kembali ke daftar.
+
+### Saran pasangan otomatis (migrasi awal)
+
+Untuk memetakan banyak pelanggan sekaligus, buka **Pemetaan PPPoE → Saran pasangan otomatis**. Billing mencocokkan layanan yang belum dipetakan dengan secret yang belum dipakai (dari sinkron terakhir tiap router) berdasarkan **kemiripan nama**, jadi nama secret tidak perlu sama persis. Contoh yang tetap ketemu: `budi.santoso-dlm`, `budisantoso2`, `santoso_budi`, `bu_siti_aminah`, `m.rizky` (untuk Muhammad Rizki). Nama, alias, dan nama usaha pelanggan ikut dicocokkan, begitu juga kode pelanggan / nomor layanan bila tertulis di nama secret.
+
+- Kolom **Kemiripan** menunjukkan skor 0–100% dan alasannya (kode cocok, nama sama, kata nama cocok, ejaan mirip, nama termuat).
+- Pasangan ≥ 85% yang tidak **ambigu** sudah dicentang. Yang lain periksa dulu. *Ambigu* berarti ada secret lain dengan skor hampir sama; pilih yang benar dari daftar secret di baris itu.
+- Hanya nama depan yang sama (mis. secret `budi` untuk Budi Santoso) tidak dianggap yakin, jadi tidak dicentang otomatis.
+- Klik **Petakan yang dicentang** (maksimal 100 sekali simpan). Setiap secret tetap dicek ke router seperti pemetaan biasa; yang gagal (secret sudah tidak ada, dipakai layanan lain) dilaporkan dan dilewati.
+- Tidak ada yang dipetakan tanpa dicentang admin. Catatan pemetaan menandai bahwa pasangan berasal dari saran.
+
+Bila sebuah secret tidak muncul, jalankan **Sinkron** router dulu atau turunkan **Kemiripan minimal**.
+
 ## Suspend & restore: bagaimana prosesnya
 
 1. Admin memilih pelanggan di **Review Suspend** (atau **Review Restore**).

@@ -941,8 +941,39 @@ Body router: `name`, `host` (IP/hostname tanpa http), `port`, `use_ssl`, `userna
 | GET | `/network/mappings?state=&router_id=&status=&search=` | `network.view` |
 | PUT | `/services/{id}/network-mapping` | `network.mapping` — body `network_router_id`, `pppoe_username`, `notes`; secret dicek langsung ke router (422 bila tidak ada / sudah dipakai) |
 | DELETE | `/services/{id}/network-mapping` | `network.mapping` (secret di router tidak diubah) |
+| GET | `/network/mapping-suggestions?router_id=&min_score=` | `network.mapping` — saran pasangan layanan ↔ secret berdasarkan kemiripan nama |
+| POST | `/network/mapping-suggestions` | `network.mapping` — petakan pasangan yang dikonfirmasi admin |
 
 `state`: `mapped`, `unmapped`, `missing`, `online`, `offline`, `isolated`.
+
+**Saran pasangan (migrasi awal).** `GET /network/mapping-suggestions` membandingkan layanan yang belum dipetakan
+(aktif / suspend / pending, bukan dedicated/mitra) dengan secret yang belum dipakai pada sinkron terakhir tiap router.
+Router tidak dihubungi. Nama secret tidak harus sama persis; skornya 0–100. `min_score` 40–100, bawaan 55.
+
+```json
+{
+  "data": [{
+    "service": {"id": 12, "service_number": "SVC000012", "status": "active", "package": "Paket 20 Mbps",
+                "customer": {"id": 9, "customer_code": "CUS000009", "name": "Budi Santoso", "alias": null}},
+    "router": {"id": 1, "name": "POP-Dlimas"},
+    "secret": {"name": "budi.santoso-dlm", "profile": "20M", "disabled": false},
+    "score": 92, "reason": "kata nama cocok", "ambiguous": false, "preselected": true,
+    "alternatives": [{"router_id": 1, "name": "budi", "score": 75}]
+  }],
+  "meta": {"services_count": 340, "secrets_count": 352, "synced_at": {"1": "2026-12-20T09:15:00+07:00"},
+           "min_score": 55, "high_score": 85, "max_per_submit": 100}
+}
+```
+
+- `reason`: `kode cocok`, `nama sama`, `kata nama cocok`, `ejaan mirip`, `nama termuat`.
+- `ambiguous` true bila ada secret lain dengan skor selisih < 5; tampilkan `alternatives` agar admin memilih.
+- `preselected` = `score ≥ high_score` dan tidak ambigu. Ini hanya saran centang; jangan memetakan tanpa konfirmasi.
+- Satu secret hanya disarankan ke satu layanan.
+
+`POST /network/mapping-suggestions` body `{"pairs": [{"service_id": 12, "router_id": 1, "pppoe_username": "budi.santoso-dlm", "score": 92}]}`
+(1–100 pasangan, `service_id` tidak boleh ganda). Tiap pasangan lewat pemetaan biasa (secret dicek ke router, audit).
+Yang gagal dilewati. Respons `200`:
+`{"data": {"mapped_count": 1, "mapped_service_ids": [12], "failed": [{"service_id": 13, "pppoe_username": "x", "message": "..."}]}}`.
 
 ### Tindakan suspend / restore
 

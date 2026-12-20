@@ -8,12 +8,13 @@
     $states = \App\Services\Network\ClientMonitoringService::STATES;
     $state = $connection ? $connection->ipMonitorState() : 'not_monitored';
     $time = fn ($at) => $at?->timezone('Asia/Jakarta')->format('d/m/Y H:i') ?? '-';
+    $back = \App\Services\Network\NetworkQueryService::mappingReturnQuery(request()->query());
 @endphp
 
 <x-page-header :title="'Monitoring IP '.$service->service_number"
                :subtitle="$service->customer->name.' · '.($service->package?->name ?? '-').($service->bandwidthLabel() ? ' · '.$service->bandwidthLabel() : '')">
     <x-slot:actions>
-        <x-button.cancel :href="route('network.mappings.index', ['search' => $service->service_number])">Kembali</x-button.cancel>
+        <x-button.cancel :href="route('network.mappings.index', $back ?: ['search' => $service->service_number])">Kembali</x-button.cancel>
     </x-slot:actions>
 </x-page-header>
 
@@ -22,6 +23,9 @@
         <form action="{{ route('network.dedicated.update', $service) }}" method="POST" novalidate>
             @csrf
             @method('PUT')
+            @foreach($back as $key => $value)
+                <input type="hidden" name="back[{{ $key }}]" value="{{ $value }}">
+            @endforeach
 
             <x-card title="IP Client" subtitle="Layanan {{ $service->isMitra() ? 'mitra' : 'dedicated' }} tidak memakai PPPoE. Server billing mengecek IP ini tiap menit; gangguannya tampil di Monitoring dengan prioritas tinggi.">
                 @if($errors->any())

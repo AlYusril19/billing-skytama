@@ -258,6 +258,10 @@ Route::prefix('v1')
 
                 Route::get('mappings', [NetworkRouterController::class, 'mappings'])
                     ->middleware('perm:network.view')->name('mappings.index');
+                Route::get('mapping-suggestions', [NetworkRouterController::class, 'mappingSuggestions'])
+                    ->middleware('perm:network.mapping')->name('mapping-suggestions.index');
+                Route::post('mapping-suggestions', [NetworkRouterController::class, 'applyMappingSuggestions'])
+                    ->middleware(['perm:network.mapping', 'throttle:sensitive'])->name('mapping-suggestions.store');
 
                 Route::get('actions', [NetworkActionController::class, 'index'])
                     ->middleware('perm:network.view')->name('actions.index');

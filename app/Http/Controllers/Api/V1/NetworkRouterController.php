@@ -10,6 +10,7 @@ use App\Http\Resources\NetworkRouterResource;
 use App\Models\CustomerService;
 use App\Models\NetworkRouter;
 use App\Services\Network\NetworkQueryService;
+use App\Services\Network\PppoeMatchSuggester;
 use App\Services\Network\NetworkSyncService;
 use App\Services\Network\PppoeMappingService;
 use App\Services\Network\RouterManagementService;
@@ -108,6 +109,64 @@ class NetworkRouterController extends Controller
         $filters = $request->validate(NetworkQueryService::mappingRules());
 
         return NetworkMappingResource::collection($this->query->mappings($filters, (int) ($filters['per_page'] ?? 25)));
+    }
+
+    /** GET /network/mapping-suggestions: saran pasangan layanan ↔ secret berdasarkan kemiripan nama. */
+    public function mappingSuggestions(Request $request, PppoeMatchSuggester $suggester)
+    {
+        $filters = $request->validate([
+            'router_id' => ['nullable', 'integer'],
+            'min_score' => ['nullable', 'integer', 'min:40', 'max:100'],
+        ]);
+        $minScore = (int) ($filters['min_score'] ?? PppoeMatchSuggester::MIN_SCORE);
+        $result = $suggester->suggest($filters['router_id'] ?? null, $minScore);
+
+        return response()->json([
+            'data' => array_map(fn (array $row) => [
+                'service' => [
+                    'id' => $row['service']->id,
+                    'service_number' => $row['service']->service_number,
+                    'status' => $row['service']->status,
+                    'package' => $row['service']->package?->name,
+                    'customer' => $row['service']->customer->only(['id', 'customer_code', 'name', 'alias']),
+                ],
+                'router' => $row['router']->only(['id', 'name']),
+                'secret' => $row['secret'],
+                'score' => $row['score'],
+                'reason' => $row['reason'],
+                'ambiguous' => $row['ambiguous'],
+                'preselected' => $row['score'] >= PppoeMatchSuggester::HIGH_SCORE && ! $row['ambiguous'],
+                'alternatives' => $row['alternatives'],
+            ], $result['suggestions']),
+            'meta' => [
+                'services_count' => $result['services_count'],
+                'secrets_count' => $result['secrets_count'],
+                'synced_at' => array_map(fn ($at) => $at ? \Illuminate\Support\Carbon::parse($at)->toIso8601String() : null, $result['synced_at']),
+                'min_score' => $minScore,
+                'high_score' => PppoeMatchSuggester::HIGH_SCORE,
+                'max_per_submit' => PppoeMatchSuggester::MAX_PER_SUBMIT,
+            ],
+        ]);
+    }
+
+    /** POST /network/mapping-suggestions: petakan pasangan yang sudah dikonfirmasi admin. */
+    public function applyMappingSuggestions(Request $request, PppoeMatchSuggester $suggester)
+    {
+        $data = $request->validate([
+            'pairs' => ['required', 'array', 'min:1', 'max:'.PppoeMatchSuggester::MAX_PER_SUBMIT],
+            'pairs.*.service_id' => ['required', 'integer', 'distinct'],
+            'pairs.*.router_id' => ['required', 'integer'],
+            'pairs.*.pppoe_username' => ['required', 'string', 'max:100'],
+            'pairs.*.score' => ['nullable', 'integer', 'min:0', 'max:100'],
+        ]);
+
+        $result = $suggester->apply($data['pairs']);
+
+        return response()->json(['data' => [
+            'mapped_count' => count($result['mapped']),
+            'mapped_service_ids' => $result['mapped'],
+            'failed' => $result['failed'],
+        ]]);
     }
 
     /** PUT /services/{service}/network-mapping */

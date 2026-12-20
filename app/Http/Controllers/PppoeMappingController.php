@@ -62,7 +62,19 @@ class PppoeMappingController extends Controller
             return back()->withErrors($e->errors())->withInput();
         }
 
-        return redirect()->route('network.mappings.index', ['search' => $service->service_number])
+        // Kembali ke daftar dengan filter & halaman yang sama agar bisa langsung memetakan layanan berikutnya.
+        $back = NetworkQueryService::mappingReturnQuery($request->input('back'));
+        $done = "Layanan {$service->service_number} dipetakan ke secret {$connection->pppoe_username}.";
+
+        if ($request->boolean('next')) {
+            $next = $this->query->nextToMap($back, $service);
+
+            return $next
+                ? redirect()->route('network.mappings.edit', ['service' => $next] + $back)->with('success', $done.' Lanjut ke layanan berikutnya.')
+                : redirect()->route('network.mappings.index', $back)->with('success', $done.' Tidak ada lagi layanan pada filter ini yang perlu dipetakan.');
+        }
+
+        return redirect()->route('network.mappings.index', $back ?: ['search' => $service->service_number])
             ->with('success', "Layanan {$service->service_number} dipetakan ke secret {$connection->pppoe_username}.");
     }
 

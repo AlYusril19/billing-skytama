@@ -18,6 +18,19 @@ class NetworkMonitorCommandTest extends NetworkTestCase
         Sleep::fake(syncWithCarbon: true);
     }
 
+    public function test_tidak_ada_putaran_terbuang_walau_jadwal_berpecahan_detik(): void
+    {
+        $router = $this->makeRouter();
+        // Mulai di pecahan detik akhir: dulu tidur dibulatkan ke bawah lalu bangun sebelum jadwal.
+        $this->travelTo(now()->startOfSecond()->addMilliseconds(900));
+        // Membaca router makan waktu sehingga detik berganti sebelum pemantau tidur.
+        $this->fake->beforeRun = fn () => $this->travel(700)->milliseconds();
+
+        $this->artisan('network:monitor', ['--iterations' => 6, '--sync' => 3600])->assertSuccessful();
+
+        $this->assertSame(6, collect($this->fake->calls)->where('router', $router->id)->where('command', '/system/identity/print')->count());
+    }
+
     public function test_one_login_per_router_for_many_health_checks_and_syncs(): void
     {
         $a = $this->makeRouter();

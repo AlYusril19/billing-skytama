@@ -441,6 +441,7 @@ saat suspend/restore, tes koneksi, sinkron manual, atau tombol **Cek sekarang**.
 `NETWORK_PERSISTENT_MONITOR=false` (lalu `php artisan config:cache` bila memakai cache config).
 Setelah deploy kode baru, proses lama tetap berjalan sampai ±60 menit. Untuk langsung memakai kode baru, hentikan
 prosesnya (`pkill -f "artisan network:monitor"` di Debian); scheduler memulai proses baru pada menit berikutnya.
+Statusnya terlihat di **Sistem → Kesehatan Server** (baris *Pemantau jaringan* dan *Router terakhir dicek*).
 
 **Production (Debian)** — jalankan worker sebagai service systemd lalu set `NETWORK_SCHEDULER_WORKER=false`:
 

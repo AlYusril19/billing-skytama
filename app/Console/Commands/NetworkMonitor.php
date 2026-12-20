@@ -84,8 +84,9 @@ class NetworkMonitor extends Command
                     break;
                 }
 
-                $wake = min($nextHealth->getTimestamp(), $nextSync->getTimestamp(), $deadline->getTimestamp());
-                Sleep::for(max(1, $wake - now()->getTimestamp()))->seconds();
+                // Bulatkan ke atas (milidetik) supaya tidak bangun sepersekian detik sebelum jadwal lalu putaran terbuang.
+                $wake = min($nextHealth, $nextSync, $deadline);
+                Sleep::for(max(1, (int) ceil(now()->diffInMilliseconds($wake, false) / 1000)))->seconds();
             }
         } finally {
             $client->keepAlive(false);

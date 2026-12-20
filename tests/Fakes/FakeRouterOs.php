@@ -33,6 +33,9 @@ class FakeRouterOs implements RouterOsClient
     /** Jumlah login API (koneksi baru) per router id, untuk menguji koneksi tetap. */
     public array $logins = [];
 
+    /** Dipanggil di awal setiap perintah (mis. memajukan waktu untuk meniru router yang lambat). */
+    public ?\Closure $beforeRun = null;
+
     /** @var array<int, true> router yang koneksinya sedang terbuka */
     private array $open = [];
 
@@ -97,6 +100,10 @@ class FakeRouterOs implements RouterOsClient
 
     public function run(NetworkRouter $router, string $command, array $attributes = [], array $queries = []): array
     {
+        if ($this->beforeRun) {
+            ($this->beforeRun)($router, $command);
+        }
+
         if (isset($this->down[$router->id])) {
             unset($this->open[$router->id]);
 

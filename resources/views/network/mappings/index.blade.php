@@ -4,8 +4,18 @@
 
 @section('content')
 
+@php($back = \App\Services\Network\NetworkQueryService::mappingReturnQuery(request()->query()))
+
 <x-page-header title="Pemetaan PPPoE"
-               subtitle="Hubungkan setiap layanan ke router & PPPoE secret-nya. Status Billing dan status jaringan ditampilkan terpisah." />
+               subtitle="Hubungkan setiap layanan ke router & PPPoE secret-nya. Status Billing dan status jaringan ditampilkan terpisah.">
+    @can('network.mapping')
+        <x-slot:actions>
+            <a href="{{ route('network.mappings.suggestions') }}" class="btn btn-sm btn-primary">
+                <i class="bx bx-git-compare me-1" aria-hidden="true"></i>Saran pasangan otomatis
+            </a>
+        </x-slot:actions>
+    @endcan
+</x-page-header>
 
 <x-filter :action="route('network.mappings.index')">
     <x-form.search label="Cari" placeholder="Nama, kode, no. layanan, username" col="col-md-4" />
@@ -91,11 +101,11 @@
                 <td class="text-end text-nowrap">
                     @can('network.mapping')
                         @if($service->isDedicated())
-                        <a href="{{ route('network.dedicated.edit', $service) }}" class="btn btn-sm btn-outline-primary">
+                        <a href="{{ route('network.dedicated.edit', ['service' => $service] + $back) }}" class="btn btn-sm btn-outline-primary">
                             Atur IP<span class="visually-hidden"> {{ $service->service_number }}</span>
                         </a>
                         @else
-                        <a href="{{ route('network.mappings.edit', $service) }}" class="btn btn-sm btn-outline-primary">
+                        <a href="{{ route('network.mappings.edit', ['service' => $service] + $back) }}" class="btn btn-sm btn-outline-primary">
                             {{ $connection?->isMapped() ? 'Ubah' : 'Petakan' }}<span class="visually-hidden"> {{ $service->service_number }}</span>
                         </a>
                         @endif
