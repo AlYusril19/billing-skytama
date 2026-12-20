@@ -30,6 +30,14 @@ class FakeRouterOs implements RouterOsClient
 
     public int $disconnects = 0;
 
+    /** Jumlah login API (koneksi baru) per router id, untuk menguji koneksi tetap. */
+    public array $logins = [];
+
+    /** @var array<int, true> router yang koneksinya sedang terbuka */
+    private array $open = [];
+
+    private bool $keepAlive = false;
+
     private int $sequence = 0;
 
     public function router(NetworkRouter $router, array $profiles = ['default', 'expired', '10M', '20M']): self
@@ -90,7 +98,14 @@ class FakeRouterOs implements RouterOsClient
     public function run(NetworkRouter $router, string $command, array $attributes = [], array $queries = []): array
     {
         if (isset($this->down[$router->id])) {
+            unset($this->open[$router->id]);
+
             throw new RouterOsConnectionException($this->down[$router->id]);
+        }
+
+        if (! isset($this->open[$router->id])) {
+            $this->open[$router->id] = true;
+            $this->logins[$router->id] = ($this->logins[$router->id] ?? 0) + 1;
         }
 
         $this->calls[] = ['router' => $router->id, 'command' => $command, 'attributes' => $attributes, 'queries' => $queries];
@@ -150,6 +165,16 @@ class FakeRouterOs implements RouterOsClient
 
     public function disconnect(): void
     {
+        if ($this->keepAlive) {
+            return;
+        }
+
         $this->disconnects++;
+        $this->open = [];
+    }
+
+    public function keepAlive(bool $keep = true): void
+    {
+        $this->keepAlive = $keep;
     }
 }

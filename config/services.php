@@ -118,6 +118,9 @@ return [
         // Percobaan maksimum bila router tidak dapat dihubungi.
         'max_attempts' => (int) env('NETWORK_MAX_ATTEMPTS', 3),
         // Router dianggap mati & admin diberi tahu setelah tidak terlihat selama (menit).
+        // true = network:monitor (koneksi API tetap, ±1 login/jam per router) menggantikan
+        // network:health & network:sync terjadwal yang login setiap kali jalan.
+        'persistent_monitor' => (bool) env('NETWORK_PERSISTENT_MONITOR', true),
         'offline_alert_minutes' => (int) env('NETWORK_OFFLINE_ALERT_MINUTES', 10),
         // Monitoring client: PPPoE terputus lebih lama dari ini (menit) baru dihitung "down".
         'client_down_grace_minutes' => (int) env('NETWORK_CLIENT_DOWN_GRACE_MINUTES', 5),

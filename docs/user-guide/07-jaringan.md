@@ -81,3 +81,5 @@ Untuk pelanggan dedicated, **Ubah Paket** meminta harga pokok kesepakatan baru d
 ## Menambah router baru
 
 Menu **Jaringan → Router MikroTik → Tambah Router** (butuh hak kelola router). Isi alamat, port API, user, dan password. Password disimpan terenkripsi. Isi juga **profil isolir**. Setelah disimpan, klik **Tes Koneksi** di halaman router sebelum dipakai.
+
+Billing memakai satu koneksi API yang tetap terbuka untuk memantau router, jadi di log MikroTik hanya muncul sekitar satu baris *logged in via api* per jam, ditambah saat suspend/restore, Tes Koneksi, atau Cek sekarang.

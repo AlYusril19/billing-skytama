@@ -68,7 +68,7 @@
     <div class="col-xl-8">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h2 class="h5 mb-0">Router</h2>
-            <small class="text-muted">Data router dibaca oleh jadwal <code>network:health</code> tiap 5 menit, atau saat <strong>Cek sekarang</strong>.</small>
+            <small class="text-muted">Data router dibaca pemantau jaringan tiap 2 menit (satu koneksi API tetap), atau saat <strong>Cek sekarang</strong>.</small>
         </div>
         <div data-live-region="routers">
             <div class="row g-3">

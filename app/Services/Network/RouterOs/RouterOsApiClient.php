@@ -9,7 +9,8 @@ use App\Models\NetworkRouter;
  *
  * - tcp://host:8728 atau ssl://host:8729 (API-SSL, disarankan / lewat VPN)
  * - login RouterOS >= 6.43 (=name= =password=) dan fallback challenge MD5 lama
- * - satu koneksi per router dipakai ulang selama instance hidup; disconnect() menutupnya
+ * - satu koneksi per router dipakai ulang selama instance hidup; disconnect() menutupnya,
+ *   kecuali keepAlive aktif (pemantau network:monitor: login sekali, dipakai terus)
  *
  * Password router tidak pernah dimasukkan ke pesan error maupun log.
  */
@@ -17,6 +18,8 @@ class RouterOsApiClient implements RouterOsClient
 {
     /** @var array<int, resource> */
     private array $sockets = [];
+
+    private bool $keepAlive = false;
 
     public function __construct(private bool $verifyTls = false) {}
 
@@ -43,8 +46,17 @@ class RouterOsApiClient implements RouterOsClient
         }
     }
 
+    public function keepAlive(bool $keep = true): void
+    {
+        $this->keepAlive = $keep;
+    }
+
     public function disconnect(): void
     {
+        if ($this->keepAlive) {
+            return;
+        }
+
         foreach ($this->sockets as $socket) {
             if (is_resource($socket)) {
                 @fclose($socket);
@@ -56,6 +68,7 @@ class RouterOsApiClient implements RouterOsClient
 
     public function __destruct()
     {
+        $this->keepAlive = false;
         $this->disconnect();
     }
 

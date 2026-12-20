@@ -429,8 +429,18 @@ kecuali `NETWORK_REQUIRE_MAPPING=true`.
 ### 5. Worker antrian & jadwal
 
 Tindakan jaringan dijalankan oleh antrian `network` (`QUEUE_CONNECTION=database`).
-Jadwal (butuh `schedule:run` setiap menit): `network:health` tiap 2 menit (juga monitoring client), `network:sync` tiap
-15 menit (hanya baca), `network:process-actions` tiap menit (retry/pemulihan), pangkas log sync > 90 hari.
+Jadwal (butuh `schedule:run` setiap menit): `network:monitor` (health tiap 2 menit + monitoring client, sync secret
+tiap 15 menit, hanya baca), `network:process-actions` tiap menit (retry/pemulihan), pangkas log sync > 90 hari.
+
+`network:monitor` adalah satu proses yang berjalan ±60 menit dengan **koneksi API tetap** ke setiap router, lalu
+dimulai ulang oleh scheduler pada menit berikutnya (`withoutOverlapping`, latar belakang). Akibatnya router hanya
+mencatat ±1 login API per jam (*user … logged in via api*), bukan ±34 login per jam seperti saat `network:health`
+dan `network:sync` dijalankan terpisah. Koneksi yang putus (router reboot / timeout) otomatis login ulang pada
+putaran berikutnya; mengubah host/port/user/password router juga memicu login ulang. Login tambahan hanya terjadi
+saat suspend/restore, tes koneksi, sinkron manual, atau tombol **Cek sekarang**. Kembali ke cara lama:
+`NETWORK_PERSISTENT_MONITOR=false` (lalu `php artisan config:cache` bila memakai cache config).
+Setelah deploy kode baru, proses lama tetap berjalan sampai ±60 menit. Untuk langsung memakai kode baru, hentikan
+prosesnya (`pkill -f "artisan network:monitor"` di Debian); scheduler memulai proses baru pada menit berikutnya.
 
 **Production (Debian)** — jalankan worker sebagai service systemd lalu set `NETWORK_SCHEDULER_WORKER=false`:
 
@@ -472,6 +482,7 @@ NETWORK_QUEUE=network
 NETWORK_SCHEDULER_WORKER=true      # false bila worker systemd sudah berjalan
 NETWORK_MAX_ATTEMPTS=3             # percobaan bila router tidak dapat dihubungi
 NETWORK_OFFLINE_ALERT_MINUTES=10   # notifikasi web + Telegram bila router mati selama ini
+NETWORK_PERSISTENT_MONITOR=true    # koneksi API tetap (±1 login/jam per router); false = health/sync login tiap jalan
 NETWORK_CLIENT_DOWN_GRACE_MINUTES=5 # PPPoE terputus selama ini baru dihitung down
 NETWORK_OUTAGE_MIN_CLIENTS=3       # dugaan gangguan massal per desa/router: minimal N client down
 NETWORK_OUTAGE_MIN_PERCENT=30      # ... dan minimal sekian persen client terpantau

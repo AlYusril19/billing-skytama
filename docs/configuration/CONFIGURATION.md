@@ -81,6 +81,7 @@ Callback Duitku dikirim ke `{APP_URL}/api/payments/duitku/callback` dan harus bi
 | `NETWORK_QUEUE` | `network` | Nama antrian job tindakan jaringan. |
 | `NETWORK_SCHEDULER_WORKER` | `true` | Scheduler ikut menjalankan worker antrian tiap menit. Matikan bila worker dijalankan oleh systemd/supervisor. |
 | `NETWORK_MAX_ATTEMPTS` | 3 | Jumlah percobaan bila router tidak bisa dihubungi. |
+| `NETWORK_PERSISTENT_MONITOR` | `true` | `network:monitor` memakai satu koneksi API tetap per router (±1 login per jam di log MikroTik). `false` = `network:health` & `network:sync` terjadwal, login setiap kali jalan. |
 | `NETWORK_OFFLINE_ALERT_MINUTES` | 10 | Router dianggap mati setelah sekian menit tidak terlihat (notifikasi web + Telegram). |
 | `NETWORK_CLIENT_DOWN_GRACE_MINUTES` | 5 | PPPoE pelanggan terputus selama ini baru dihitung down di Monitoring Client. |
 | `NETWORK_OUTAGE_MIN_CLIENTS` | 3 | Dugaan gangguan massal per desa / router: minimal jumlah client down. |

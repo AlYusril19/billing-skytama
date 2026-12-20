@@ -226,7 +226,7 @@ Untuk periode M:
 - Layanan yang sudah dipetakan PPPoE diproses lewat `NetworkActionService::request()`, lalu job `ExecuteNetworkAction` di antrian `network`, lalu RouterOS API. Status Billing baru berubah **setelah profil di router terverifikasi**.
 - Layanan tanpa pemetaan: status diubah langsung di Billing. Ini ditolak bila `NETWORK_REQUIRE_MAPPING=true`.
 - Cara isolir diatur per router di kolom `network_routers.isolation_profile`: bila diisi, secret dipindah ke profil itu (router produksi memakai `expired`); bila kosong, secret di-*disable*.
-- Retry: `network:process-actions` jalan setiap menit. Kesehatan dan sinkronisasi router: `network:health` (2 menit, termasuk monitoring client) dan `network:sync` (15 menit).
+- Retry: `network:process-actions` jalan setiap menit. Kesehatan dan sinkronisasi router: `network:monitor` dengan koneksi API tetap (health 2 menit termasuk monitoring client, sync 15 menit; ±1 login API per jam per router).
 - Dedicated / mitra tidak memakai PPPoE: monitoring lewat `DedicatedMonitoringService` + `IpProbe` (`network:ping-dedicated` tiap menit, ping ICMP dari server atau TCP connect ke port). Down setelah gagal ≥ `DEDICATED_DOWN_GRACE_MINUTES` (3) → `network_monitor_events` kind `client`, `details.priority = high`. Tanpa notifikasi per pelanggan; teknisi membaca `priority: high` dari API monitoring.
 
 ---

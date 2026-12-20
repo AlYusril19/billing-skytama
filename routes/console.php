@@ -80,14 +80,20 @@ Schedule::command('payments:reconcile-online')
 
 /*
 | Phase 11 — MikroTik / PPPoE.
-| - network:health          : status router + online PPPoE + monitoring client (tiap 2 menit)
-| - network:sync            : sinkronisasi secret hanya-baca (tiap 15 menit)
+| - network:monitor         : (bawaan, NETWORK_PERSISTENT_MONITOR=true) satu proses ±60 menit dengan
+|                             koneksi API tetap: health tiap 2 menit + sync tiap 15 menit, sehingga
+|                             router hanya mencatat ±1 login API per jam. Dimulai ulang tiap berhenti.
+| - network:health / sync   : dipakai bila NETWORK_PERSISTENT_MONITOR=false (login setiap kali jalan)
 | - network:process-actions : retry tindakan yang menunggu / macet (tiap menit)
 | - Worker antrian "network": production Debian sebaiknya systemd/supervisor
 |   (NETWORK_SCHEDULER_WORKER=false); XAMPP memakai worker dari scheduler.
 */
-Schedule::command('network:health')->everyTwoMinutes()->withoutOverlapping(5);
-Schedule::command('network:sync')->everyFifteenMinutes()->withoutOverlapping(20);
+if (config('services.routeros.persistent_monitor')) {
+    Schedule::command('network:monitor')->everyMinute()->withoutOverlapping(70)->runInBackground();
+} else {
+    Schedule::command('network:health')->everyTwoMinutes()->withoutOverlapping(5);
+    Schedule::command('network:sync')->everyFifteenMinutes()->withoutOverlapping(20);
+}
 Schedule::command('network:process-actions')->everyMinute()->withoutOverlapping(5);
 // Layanan dedicated (tanpa PPPoE): ping ICMP / TCP connect ke IP client dari server, tiap menit.
 Schedule::command('network:ping-dedicated')->everyMinute()->withoutOverlapping(5);

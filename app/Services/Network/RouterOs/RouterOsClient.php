@@ -23,6 +23,13 @@ interface RouterOsClient
      */
     public function run(NetworkRouter $router, string $command, array $attributes = [], array $queries = []): array;
 
-    /** Tutup semua koneksi yang masih terbuka. */
+    /** Tutup semua koneksi yang masih terbuka (diabaikan selama keepAlive aktif). */
     public function disconnect(): void;
+
+    /**
+     * true = koneksi (dan login) dipertahankan antar perintah: disconnect() tidak menutup apa pun.
+     * Dipakai network:monitor agar router tidak mencatat login API setiap 2 menit.
+     * Koneksi yang rusak tetap ditutup otomatis dan login ulang di perintah berikutnya.
+     */
+    public function keepAlive(bool $keep = true): void;
 }

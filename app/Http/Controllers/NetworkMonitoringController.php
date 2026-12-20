@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 /**
  * Monitoring client PPPoE & router: siapa yang down, per router dan per desa.
  * Route: perm network.view atau network.monitoring.view. Hanya membaca database
- * (data diperbarui oleh network:health tiap 2 menit / tombol Cek sekarang).
+ * (data diperbarui oleh network:monitor tiap 2 menit / tombol Cek sekarang).
  */
 class NetworkMonitoringController extends Controller
 {

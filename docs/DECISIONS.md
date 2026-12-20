@@ -692,3 +692,15 @@ Detail: [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md).
 - Overdue tetap satu aturan (`due_date < hari ini`), jadi jatuh tempo 15 = telat mulai 16. Pengingat, umur piutang, rating, dan Review Suspend ikut bergeser karena semuanya membaca `due_date`.
 - Tagihan prorata yang layanannya mulai setelah tanggal tagihan: jatuh tempo = hari pertama layanan + N (tenggang yang sama).
 - Saat nilai diubah lewat Konfigurasi, `shiftUnpaidDueDates()` menggeser `due_date` semua tagihan unpaid sebesar selisihnya (kecuali tagihan akhir pemakaian & saldo awal), dicatat di audit `billing.due_dates_shifted`. Alasan: pengguna ingin aturan baru langsung berlaku untuk tagihan bulan berjalan; selisih (bukan hitung ulang) menjaga penyesuaian prorata/manual dan bisa dikembalikan.
+
+## Koneksi API tetap untuk pemantauan router (2026-12-20)
+
+**Masalah.** Setiap `network:health` (tiap 2 menit) dan `network:sync` (tiap 15 menit) membuka koneksi baru dan login ke router. MikroTik mencatat setiap login API (topik `account`), sehingga log router penuh ±34 baris *logged in via api* per jam per router. Billing tidak bisa meminta router berhenti mencatat login, dan mematikan topik `account` di router ikut menyembunyikan login Winbox/SSH.
+
+**Keputusan.**
+
+- Command baru `network:monitor`: satu proses ±60 menit yang menjalankan health tiap 2 menit dan sync tiap 15 menit memakai **satu koneksi per router yang tidak ditutup** (`RouterOsClient::keepAlive()`; selama aktif `disconnect()` diabaikan). Hasilnya ±1 login per jam per router. Perilaku health/sync, notifikasi, dan monitoring client tidak berubah; tetap hanya membaca router.
+- Dijadwalkan `everyMinute()->withoutOverlapping(70)->runInBackground()`: selama proses hidup tidak ada proses kedua; setelah berhenti (batas 60 menit) proses baru dimulai menit berikutnya. Mulai ulang berkala sekaligus membatasi risiko proses panjang (memori, koneksi DB, kode lama setelah deploy).
+- Koneksi rusak (timeout/router reboot) ditutup otomatis oleh klien dan login ulang di putaran berikutnya. Perubahan host/port/SSL/user/password/timeout router memicu login ulang (dibandingkan dari data koneksi, bukan `updated_at` yang berubah setiap health check).
+- `NETWORK_PERSISTENT_MONITOR=false` mengembalikan jadwal lama (`network:health` & `network:sync` terpisah). Command lama tetap ada untuk dijalankan manual.
+- Tidak ada perubahan konfigurasi di router.

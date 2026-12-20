@@ -36,7 +36,7 @@ class NetworkRouterController extends Controller
     }
 
     /**
-     * Cek kesehatan satu router sekarang (tanpa menunggu jadwal network:health 5 menit).
+     * Cek kesehatan satu router sekarang (tanpa menunggu pemantau network:monitor).
      * Hanya membaca dari router; tidak mengubah PPPoE secret pelanggan.
      */
     public function poll(Request $request, NetworkRouter $router, NetworkMonitoringService $monitoring)
