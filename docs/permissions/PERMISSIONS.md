@@ -3,7 +3,7 @@
 > **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-22 09:48 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
-Total **78 permission** dalam 23 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`, `kasir-magang`.
+Total **79 permission** dalam 23 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`, `kasir-magang`.
 
 Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk role sistem (`Permissions::DEFAULTS`). Superadmin juga lolos semua pengecekan lewat `Gate::before` (user dengan role Gudang `superadmin` atau role Billing `superadmin`).
 
@@ -60,7 +60,8 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `payments.online` | Buat link & pantau pembayaran online (Duitku) | ✓ | ✓ D | ✓ D |  |  |  | 9 route |
 | `collection.approve-payment` | Sahkan / tolak setoran petugas kolektif menjadi pembayaran | ✓ | ✓ D | ✓ D |  |  |  | 12 route |
 | `payments.verify` | Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank) | ✓ | ✓ D |  |  |  |  | 3 route |
-| `payments.manage` | Ubah info pembayaran (bank asal, referensi, catatan) — nominal tidak bisa diubah | ✓ | ✓ D |  |  |  |  | 3 route |
+| `payments.manage` | Ubah info pembayaran (bank asal, referensi, catatan) & ajukan pembatalan pembayaran salah input | ✓ | ✓ D |  |  |  |  | 6 route |
+| `payments.cancel-approve` | Setujui / tolak pembatalan pembayaran salah input (untuk superadmin / owner) | ✓ |  |  |  |  |  | 5 route |
 | `payments.reconcile` | Rekonsiliasi bank (rekap per bank & verifikasi massal) | ✓ | ✓ D |  |  |  |  | 1 route |
 | `bank-accounts.manage` | Kelola rekening perusahaan (rekening tujuan transfer) | ✓ | ✓ D |  |  |  |  | 10 route |
 
@@ -212,13 +213,14 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `collection.target-manage` | `collection.report` |
 | `payments.verify` | `payments.view` |
 | `payments.manage` | `payments.view` |
+| `payments.cancel-approve` | `payments.view` |
 | `payments.reconcile` | `payments.view`, `payments.verify` |
 | `bank-accounts.manage` | `payments.view` |
 | `collection.approve-payment` | `payments.view` |
 
 ## Larangan kombinasi
 
-Permission **petugas kolektif** (`collection.tasks`, `collection.visit`, `collection.receive-payment`) tidak boleh berada dalam satu role, atau gabungan role satu user, bersama permission **pembayaran langsung / pengesahan** (`payments.create`, `collection.approve-payment`, `payments.verify`, `payments.manage`, `payments.reconcile`, `cashier.operate`). Divalidasi di `AccessControlService` dan `CollectorService::ineligibleReason()`.
+Permission **petugas kolektif** (`collection.tasks`, `collection.visit`, `collection.receive-payment`) tidak boleh berada dalam satu role, atau gabungan role satu user, bersama permission **pembayaran langsung / pengesahan** (`payments.create`, `collection.approve-payment`, `payments.verify`, `payments.manage`, `payments.cancel-approve`, `payments.reconcile`, `cashier.operate`). Divalidasi di `AccessControlService` dan `CollectorService::ineligibleReason()`.
 
 ## Paket permission (`Permissions::PACKAGES`)
 

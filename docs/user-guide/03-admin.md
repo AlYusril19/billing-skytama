@@ -46,6 +46,17 @@ Klik ikon printer di **Daftar Billing**, atau **Cetak Invoice** di detail tagiha
 
 Invoice memakai desain baru: status (Lunas / Belum Lunas / Lewat Jatuh Tempo / Dibatalkan), Tanggal Invoice, Periode, Jatuh Tempo, **Tanggal Bayar**, rincian, riwayat pembayaran, rekening tujuan, dan stempel LUNAS. Desain yang sama dipakai di portal pelanggan dan portal mitra. Rinciannya ada di panduan [Kasir](02-kasir.md#mencetak-invoice).
 
+## 2b. Membatalkan pembayaran yang salah input
+
+Untuk pembayaran yang **salah dicatat** (salah tagihan, salah nominal, tercatat dobel). Pembayaran tidak bisa dihapus langsung; harus disetujui **superadmin / owner**.
+
+1. Buka detail tagihan. Di riwayat pembayaran, klik ikon **⨯ merah** (*Batalkan pembayaran*) pada baris yang salah.
+2. Tulis alasannya, lalu klik **Ajukan pembatalan**. Baris pembayaran diberi label *Pembatalan diajukan*.
+3. Superadmin / owner menerima tugas persetujuan di lonceng, lalu memutuskan di **Penagihan → Pembatalan Pembayaran**: **Setujui** atau **Tolak** (wajib alasan).
+4. Setelah disetujui, pembayaran hilang dari tagihan dan semua laporan, tagihan kembali **belum lunas** bila sisa bayarnya kurang, dan kwitansinya tidak berlaku lagi. Salinan data pembayaran dan alasannya tetap tersimpan di riwayat pembatalan dan Riwayat Aktivitas.
+
+Hanya **input manual** dari form pembayaran admin (tunai, transfer, QRIS, lainnya) yang bisa dibatalkan. Tidak bisa: pembayaran dari saldo deposit, Duitku, Kasir Loket, setoran petugas kolektif, konfirmasi transfer mitra, pembayaran yang kelebihannya sudah menjadi saldo deposit, dan tagihan mitra yang revenue share-nya sudah dicairkan. Setelah dibatalkan, catat ulang pembayaran yang benar seperti biasa.
+
 ## 3. Review Suspend: bersikap tegas tapi manusiawi
 
 Pelanggan muncul di **Review Suspend** setelah melewati jatuh tempo lebih dari batas hari di Konfigurasi (bawaan 15 hari). Jatuh tempo bisa diberi jarak dari tanggal tagih di Konfigurasi (*Jatuh tempo (hari setelah tanggal tagihan)*), mis. tagihan tanggal 5 jatuh tempo tanggal 15. Untuk tiap pelanggan Anda punya dua pilihan:

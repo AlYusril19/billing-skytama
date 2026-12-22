@@ -86,6 +86,7 @@
         ['label' => 'Penagihan', 'icon' => 'bx-receipt', 'children' => [
           ['label' => 'Periode & Generate', 'can' => 'billing-periods.view|billing-periods.manage', 'route' => 'billing-periods.index', 'active' => 'billing-periods.*'],
           ['label' => 'Daftar Billing', 'can' => 'billings.view', 'route' => 'billings.index', 'active' => ['billings.index', 'billings.show', 'billings.invoice', 'billings.payments.*']],
+          ['label' => 'Pembatalan Pembayaran', 'badge' => 'payment_cancellations', 'can' => 'payments.manage|payments.cancel-approve', 'route' => 'payment-cancellations.index', 'active' => ['payment-cancellations.*', 'payments.cancel']],
           ['label' => 'Pembayaran Online', 'badge' => 'online_pending', 'can' => 'payments.online', 'route' => 'online-payments.index', 'active' => 'online-payments.*'],
           ['label' => 'Deposit Pelanggan', 'can' => 'deposits.view', 'route' => 'deposits.index', 'active' => ['deposits.*', 'customers.deposits']],
           ['label' => 'Refund Pelanggan', 'can' => 'deposits.view', 'route' => 'refunds.index', 'active' => ['refunds.*']],

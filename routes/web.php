@@ -27,6 +27,7 @@ use App\Http\Controllers\OnlinePaymentController;
 use App\Http\Controllers\OpeningBalanceController;
 use App\Http\Controllers\PayController;
 use App\Http\Controllers\PaymentAdminController;
+use App\Http\Controllers\PaymentCancellationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentMatrixController;
 use App\Http\Controllers\PaymentReceiptController;
@@ -374,6 +375,17 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
     Route::post('payments/{payment}/unverify', [PaymentAdminController::class, 'unverify'])->middleware(['perm:payments.verify', 'throttle:action'])->name('payments.unverify');
     Route::post('payments/verify-bulk', [PaymentAdminController::class, 'bulkVerify'])->middleware(['perm:payments.reconcile', 'throttle:action'])->name('payments.verify-bulk');
     Route::get('payments/{payment}/edit', [PaymentAdminController::class, 'edit'])->middleware('perm:payments.manage')->name('payments.edit');
+    // Pembatalan pembayaran salah input (hanya input manual): ajukan (payments.manage), setujui superadmin / owner.
+    Route::get('pembatalan-pembayaran', [PaymentCancellationController::class, 'index'])
+        ->middleware('perm:payments.manage,payments.cancel-approve')->name('payment-cancellations.index');
+    Route::middleware(['perm:payments.manage,payments.cancel-approve'])->group(function () {
+        Route::get('payments/{payment}/batalkan', [PaymentCancellationController::class, 'create'])->name('payments.cancel');
+        Route::post('payments/{payment}/batalkan', [PaymentCancellationController::class, 'store'])->middleware('throttle:action')->name('payments.cancel.store');
+    });
+    Route::middleware(['perm:payments.cancel-approve', 'throttle:action'])->group(function () {
+        Route::post('pembatalan-pembayaran/{cancellation}/setujui', [PaymentCancellationController::class, 'approve'])->name('payment-cancellations.approve');
+        Route::post('pembatalan-pembayaran/{cancellation}/tolak', [PaymentCancellationController::class, 'reject'])->name('payment-cancellations.reject');
+    });
     Route::put('payments/{payment}', [PaymentAdminController::class, 'update'])->middleware(['perm:payments.manage', 'throttle:action'])->name('payments.update');
 
     // Rekening perusahaan (rekening tujuan transfer) — dipilih saat catat pembayaran transfer.

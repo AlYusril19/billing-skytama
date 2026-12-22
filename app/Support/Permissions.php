@@ -74,7 +74,8 @@ final class Permissions
             'payments.online' => 'Buat link & pantau pembayaran online (Duitku)',
             'collection.approve-payment' => 'Sahkan / tolak setoran petugas kolektif menjadi pembayaran',
             'payments.verify' => 'Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank)',
-            'payments.manage' => 'Ubah info pembayaran (bank asal, referensi, catatan) — nominal tidak bisa diubah',
+            'payments.manage' => 'Ubah info pembayaran (bank asal, referensi, catatan) & ajukan pembatalan pembayaran salah input',
+            'payments.cancel-approve' => 'Setujui / tolak pembatalan pembayaran salah input (untuk superadmin / owner)',
             'payments.reconcile' => 'Rekonsiliasi bank (rekap per bank & verifikasi massal)',
             'bank-accounts.manage' => 'Kelola rekening perusahaan (rekening tujuan transfer)',
         ]],
@@ -198,10 +199,10 @@ final class Permissions
         self::CASHIER => [
             'cashier.operate',
         ],
-        // Hanya tugas sendiri: tidak mendapat akses customer, billing, atau modul lain.
         self::CASHIER_INTERN => [
             'cashier.operate',
         ],
+        // Hanya tugas sendiri: tidak mendapat akses customer, billing, atau modul lain.
         self::COLLECTOR => [
             'collection.tasks', 'collection.visit', 'collection.receive-payment',
         ],
@@ -235,6 +236,7 @@ final class Permissions
         'collection.target-manage' => ['collection.report'],
         'payments.verify' => ['payments.view'],
         'payments.manage' => ['payments.view'],
+        'payments.cancel-approve' => ['payments.view'],
         'payments.reconcile' => ['payments.view', 'payments.verify'],
         'bank-accounts.manage' => ['payments.view'],
         'collection.approve-payment' => ['payments.view'],
@@ -247,7 +249,7 @@ final class Permissions
      */
     public const FIELD_COLLECTOR = ['collection.tasks', 'collection.visit', 'collection.receive-payment'];
 
-    public const PAYMENT_AUTHORITY = ['payments.create', 'collection.approve-payment', 'payments.verify', 'payments.manage', 'payments.reconcile', 'cashier.operate'];
+    public const PAYMENT_AUTHORITY = ['payments.create', 'collection.approve-payment', 'payments.verify', 'payments.manage', 'payments.cancel-approve', 'payments.reconcile', 'cashier.operate'];
 
     /**
      * Paket permission siap pakai di form role. Bisa digabung, lalu disesuaikan manual

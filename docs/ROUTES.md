@@ -415,6 +415,8 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/mitras/{service}/invoices/{billing}/take-down` | mitras.invoices.takedown | mitras.manage | action | Mitra@requestTakedown |
 | PUT | `/network/dedicated/{service}` | network.dedicated.update | network.mapping | action | DedicatedMonitor@update |
 | GET | `/network/dedicated/{service}/edit` | network.dedicated.edit | network.mapping |  | DedicatedMonitor@edit |
+| GET | `/network/mapping-suggestions` | network.mappings.suggestions | network.mapping |  | PppoeMatch@index |
+| POST | `/network/mapping-suggestions` | network.mappings.suggestions.store | network.mapping | sensitive | PppoeMatch@store |
 | GET | `/network/monitoring` | network.monitoring.index | network.view / network.monitoring.view |  | NetworkMonitoring@index |
 | GET | `/opening-balances` | opening-balances.index | billing.opening-balance |  | OpeningBalance@index |
 | POST | `/opening-balances` | opening-balances.store | billing.opening-balance | sensitive | OpeningBalance@store |
@@ -426,7 +428,12 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/panduan/cari` | guide.search | _login + role Billing_ | guide | UserGuide@search |
 | GET | `/panduan/indeks` | guide.search-index | _login + role Billing_ | guide | UserGuide@searchIndex |
 | GET | `/panduan/{guide}` | guide.show | _login + role Billing_ |  | UserGuide@show |
+| GET | `/payments/{payment}/batalkan` | payments.cancel | payments.manage / payments.cancel-approve |  | PaymentCancellation@create |
+| POST | `/payments/{payment}/batalkan` | payments.cancel.store | payments.manage / payments.cancel-approve | action | PaymentCancellation@store |
 | GET | `/payments/{payment}/kwitansi` | payments.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@show |
+| GET | `/pembatalan-pembayaran` | payment-cancellations.index | payments.manage / payments.cancel-approve |  | PaymentCancellation@index |
+| POST | `/pembatalan-pembayaran/{cancellation}/setujui` | payment-cancellations.approve | payments.cancel-approve | action | PaymentCancellation@approve |
+| POST | `/pembatalan-pembayaran/{cancellation}/tolak` | payment-cancellations.reject | payments.cancel-approve | action | PaymentCancellation@reject |
 | GET | `/pesan` | chat.index | _login + role Billing_ |  | Chat@index |
 | GET | `/pesan/cari-pengguna` | chat.users | _login + role Billing_ | 120,1 | Chat@users |
 | POST | `/pesan/mulai/{user}` | chat.start | _login + role Billing_ | action | Chat@start |
@@ -659,6 +666,8 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/api/v1/network/actions/{action}/cancel` | api.v1.network.actions.cancel | network.actions.approve | api | NetworkAction@cancel |
 | POST | `/api/v1/network/actions/{action}/retry` | api.v1.network.actions.retry | network.actions.approve | api | NetworkAction@retry |
 | GET | `/api/v1/network/dashboard` | api.v1.network.dashboard | network.view | api | NetworkRouter@dashboard |
+| GET | `/api/v1/network/mapping-suggestions` | api.v1.network.mapping-suggestions.index | network.mapping | api | NetworkRouter@mappingSuggestions |
+| POST | `/api/v1/network/mapping-suggestions` | api.v1.network.mapping-suggestions.store | network.mapping | api, sensitive | NetworkRouter@applyMappingSuggestions |
 | GET | `/api/v1/network/mappings` | api.v1.network.mappings.index | network.view | api | NetworkRouter@mappings |
 | GET | `/api/v1/network/restore-candidates` | api.v1.network.restore-candidates | network.actions.request | api | NetworkAction@restoreCandidates |
 | POST | `/api/v1/network/restore-review` | api.v1.network.restore-review | network.actions.request | api | NetworkAction@processRestore |

@@ -275,6 +275,9 @@
                                             <small class="d-block text-muted">ke rek. {{ $payment->destinationLabel() }}</small>
                                         @endif
                                         <small class="d-block text-muted">oleh {{ $payment->creator?->name ?? 'Sistem' }}</small>
+                                        @if($pendingCancellations->has($payment->id))
+                                            <span class="badge bg-label-danger d-block mt-1" title="{{ $pendingCancellations[$payment->id]->reason }}">Pembatalan diajukan</span>
+                                        @endif
                                     </td>
                                     <td>
                                         @if($payment->depositAllocation?->deposit && auth()->user()->can('deposits.view'))
@@ -309,6 +312,9 @@
                                                     <a href="{{ route('payments.edit', $payment) }}" class="btn btn-sm btn-icon btn-outline-warning" title="Ubah info pembayaran" aria-label="Ubah info pembayaran"><i class="bx bx-edit" aria-hidden="true"></i></a>
                                                 @endunless
                                             @endcan
+                                            @if($canCancelPayments && array_key_exists((string) $payment->payment_method, \App\Models\Payment::METHODS) && $payment->cashier_receipt_id === null)
+                                                <a href="{{ route('payments.cancel', $payment) }}" class="btn btn-sm btn-icon btn-outline-danger" title="Batalkan pembayaran (salah input)" aria-label="Batalkan pembayaran salah input"><i class="bx bx-x-circle" aria-hidden="true"></i></a>
+                                            @endif
                                         </span>
                                     </td>
                                 </tr>

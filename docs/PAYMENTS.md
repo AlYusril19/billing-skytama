@@ -156,6 +156,15 @@ APK `mobile/kolektif` masuk **mode kasir** untuk akun dengan izin `cashier.opera
 - **Teks penutup** (≤6 baris) & catatan kwitansi sementara kolektif.
 - Pratinjau langsung = byte ESC/POS yang sama dengan APK (`public/assets/js/kolektif/escpos.js` → `render()`); APK menerima desain lewat `receipt_design` di snapshot kolektif & `GET /api/v1/mobile/profile`. Perubahan dicatat di audit `configuration.receipt_design_updated`.
 
+## 5b. Pembatalan pembayaran salah input (2026-12-22)
+
+`App\Services\Payment\PaymentCancellationService`, tabel `payment_cancellations`, menu **Penagihan → Pembatalan Pembayaran** (`/pembatalan-pembayaran`).
+
+- **Hanya input manual**: metode `cash` / `transfer` / `qris` / `other` dari form pembayaran admin. Ditolak (`blockReason()`): saldo deposit, Duitku, Kasir Loket (`cashier_receipt_id`, punya kwitansi kas sendiri), setoran kolektif (`collection_receipts.payment_id`), konfirmasi transfer mitra, pembayaran yang kelebihannya menjadi deposit (`customer_deposits.payment_id`), dan tagihan yang revenue share mitranya sudah dicairkan.
+- **Alur**: admin (`payments.manage`) mengajukan dari detail tagihan (`GET/POST /payments/{id}/batalkan`) dengan alasan → tugas approval Notification Center `payment_cancellation` untuk pemegang `payments.cancel-approve` (superadmin / owner, tidak diberikan ke admin) → setujui / tolak (tolak wajib alasan). Penyetuju yang mengajukan sendiri langsung dijalankan.
+- **Saat disetujui** (dicek ulang dalam transaksi): baris `payments` **dihapus**, isinya disimpan di `payment_snapshot`. Tagihan `paid` yang total bayarnya jadi kurang kembali `unpaid` (`paid_at` null) lewat Eloquent, sehingga revenue share mitra yang belum dicairkan ikut batal. Karena barisnya dihapus, semua total, laporan, target, dan kas otomatis benar tanpa filter tambahan.
+- Belum ada endpoint API; pembatalan hanya lewat web.
+
 ## 6. Audit trail
 
 | Event | Isi |
@@ -164,6 +173,7 @@ APK `mobile/kolektif` masuk **mode kasir** untuk akun dengan izin `cashier.opera
 | `payment.verified` / `payment.unverified` | Pemverifikasi, waktu, catatan / alasan |
 | `payment.updated` | Nilai lama → baru untuk info yang berubah. `verification_reset` bila verifikasi dibatalkan karena perubahan. |
 | `payment.reconciled` | Rekonsiliasi massal: daftar ID, jumlah yang diverifikasi, catatan |
+| `payment.cancellation_requested` / `payment.cancelled` / `payment.cancellation_rejected` | Pembatalan pembayaran salah input: ID pembayaran, nominal, alasan, status tagihan sebelum → sesudah, catatan penyetuju |
 | `role.created` / `role.updated` | Permission ditambah / dikurangi |
 
 Riwayat tidak dihapus. Mengubah info pembayaran yang sudah diverifikasi **membatalkan verifikasinya**, sehingga harus dicek ulang.

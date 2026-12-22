@@ -19,6 +19,8 @@ Butuh peran lain, misalnya **Finance** atau **Teknisi**? Buat di **Role & Permis
 
 **Owner yang ikut menyetujui take down invoice mitra:** buat / ubah role owner dan centang **Setujui / tolak take down invoice mitra** (grup Mitra Reseller, `mitras.invoices.takedown`). Hak ini tidak diberikan ke admin; superadmin selalu punya. Pemegang hak ini menerima permintaan take down sebagai **approval di lonceng / Pusat Notifikasi** (lihat panduan [Notifikasi](12-notifikasi.md#lonceng)).
 
+**Owner yang ikut menyetujui pembatalan pembayaran salah input:** centang **Setujui / tolak pembatalan pembayaran salah input** (grup Pembayaran & Pengesahan, `payments.cancel-approve`) di role owner. Hak ini juga tidak diberikan ke admin. Permintaan masuk sebagai approval di lonceng dan di menu **Penagihan → Pembatalan Pembayaran**. Lihat [panduan admin](03-admin.md#2b-membatalkan-pembayaran-yang-salah-input).
+
 **Menu kiri mengikuti role.** Setelah role diberikan, menu user langsung menyesuaikan:
 
 - **kasir** dan **kolektif** melihat *Menu Kerja* di paling atas (lihat panduan [Mulai di sini](01-mulai.md#menu-kiri-disusun-per-tugas));

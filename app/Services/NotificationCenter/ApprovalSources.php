@@ -6,6 +6,7 @@ use App\Services\NotificationCenter\Sources\ApprovalSource;
 use App\Services\NotificationCenter\Sources\CollectionReceiptSource;
 use App\Services\NotificationCenter\Sources\CompensationSource;
 use App\Services\NotificationCenter\Sources\MitraTakedownSource;
+use App\Services\NotificationCenter\Sources\PaymentCancellationSource;
 use App\Services\NotificationCenter\Sources\NetworkActionSource;
 use App\Services\NotificationCenter\Sources\PortalActivationSource;
 use App\Services\NotificationCenter\Sources\PortalChangeSource;
@@ -26,6 +27,7 @@ class ApprovalSources
         PortalChangeSource::class,
         PortalActivationSource::class,
         MitraTakedownSource::class,
+        PaymentCancellationSource::class,
     ];
 
     /** @var array<string, ApprovalSource>|null */
