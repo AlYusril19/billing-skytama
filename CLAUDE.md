@@ -11,10 +11,12 @@ Port dev 8081, DB clone `by_claude_billing` (jangan sentuh DB `billing` asli).
 ## Commit & versi (bila owner minta commit)
 
 - Pakai **Semantic Versioning** (semver.org): `MAJOR.MINOR.PATCH`, tanpa "Beta", tanpa angka ke-4.
-  - **MAJOR** naik bila ada perubahan yang tidak kompatibel: respons/kontrak API berubah sehingga web lain wajib
-    ikut diubah, atau alur lama dihapus. MINOR dan PATCH kembali ke 0.
+  - **MAJOR** naik bila ada perubahan besar yang merombak arsitektur atau tidak kompatibel dengan versi lama:
+    perombakan total tampilan, respons/kontrak API berubah sehingga web lain wajib ikut diubah, atau alur lama
+    dihapus. MINOR dan PATCH kembali ke 0.
   - **MINOR** naik untuk fitur atau menu baru yang kompatibel ke belakang. PATCH kembali ke 0.
-  - **PATCH** naik untuk perbaikan bug, keamanan, tampilan, atau dokumentasi tanpa fitur baru.
+  - **PATCH** naik untuk perbaikan bug, peningkatan performa, tambalan keamanan, perbaikan kecil tampilan, atau
+    dokumentasi, tanpa fitur baru.
 - Pesan commit rilis: `vX.Y.Z: ringkasan singkat` (contoh `v1.12.0: ekspor laporan stok ke Excel`). Isi detail di
   badan commit. Commit kecil yang bukan rilis (mis. hanya docs/aturan) boleh tanpa nomor versi.
 - Satu commit rilis = satu nomor versi, tidak dipakai ulang. Bila owner minta push, buat juga tag beranotasi
