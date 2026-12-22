@@ -204,6 +204,9 @@ public class KolektifNativePlugin extends Plugin {
             r.put("longitude", l.getLongitude());
             r.put("accuracy", Math.round(l.getAccuracy()));
             r.put("time", MobileSync.iso(l.getTime()));
+            // Lokasi palsu (aplikasi "fake GPS" / mock location): server kasir menolaknya.
+            boolean mocked = Build.VERSION.SDK_INT >= 31 ? l.isMock() : l.isFromMockProvider();
+            r.put("mocked", mocked);
             call.resolve(r);
         }).start();
     }

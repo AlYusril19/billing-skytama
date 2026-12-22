@@ -443,6 +443,7 @@ Route::prefix('v1')
                     Route::get('customers/{customer}', [ApiCashierController::class, 'customer'])->name('customer');
                     Route::post('payments', [ApiCashierController::class, 'pay'])->middleware('throttle:action')->name('pay');
                     Route::get('payments/{uuid}', [ApiCashierController::class, 'byUuid'])->name('payments.uuid');
+                    Route::post('location', [ApiCashierController::class, 'location'])->middleware('throttle:120,1')->name('location');
                 });
                 Route::get('receipts/{receipt}', [ApiCashierController::class, 'receipt'])->middleware('perm:cashier.operate,cashier.report')->name('receipt');
                 Route::get('report', [ApiCashierController::class, 'report'])->middleware('perm:cashier.operate,cashier.report')->name('report');

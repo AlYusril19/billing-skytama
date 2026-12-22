@@ -1,6 +1,6 @@
 {
   "name": "skytama-kolektif",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "private": true,
   "description": "APK petugas penagihan kolektif Skytama Billing (Capacitor, offline-first).",
   "scripts": {

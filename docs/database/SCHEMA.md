@@ -8,7 +8,7 @@ Total **81 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-inde
 ## Daftar isi
 
 - **Pelanggan & layanan**: [customers](#customers), [code_sequences](#code_sequences), [customer_files](#customer_files), [customer_ratings](#customer_ratings), [customer_services](#customer_services), [service_catalogs](#service_catalogs), [service_packages](#service_packages), [service_package_changes](#service_package_changes), [service_connections](#service_connections)
-- **Penagihan**: [billing_periods](#billing_periods), [billings](#billings), [collection_targets](#collection_targets), [compensation_applications](#compensation_applications), [customer_compensations](#customer_compensations), [receipt_prints](#receipt_prints), [receipt_reprint_requests](#receipt_reprint_requests), [cashier_receipts](#cashier_receipts), [opening_balance_batches](#opening_balance_batches)
+- **Penagihan**: [billing_periods](#billing_periods), [billings](#billings), [collection_targets](#collection_targets), [compensation_applications](#compensation_applications), [customer_compensations](#customer_compensations), [receipt_prints](#receipt_prints), [receipt_reprint_requests](#receipt_reprint_requests), [cashier_offices](#cashier_offices), [cashier_receipts](#cashier_receipts), [opening_balance_batches](#opening_balance_batches)
 - **Pembayaran & saldo**: [payments](#payments), [company_bank_accounts](#company_bank_accounts), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
 - **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states), [collection_duty_sessions](#collection_duty_sessions), [collection_locations](#collection_locations)
 - **Portal pelanggan**: [customer_accounts](#customer_accounts), [customer_account_tokens](#customer_account_tokens), [customer_change_requests](#customer_change_requests)
@@ -513,6 +513,23 @@ Model: `App\Models\ReceiptReprintRequest`
 **Foreign key:** `decided_by` → `users.id` (on delete set null); `requested_by` → `users.id` (on delete restrict)
 
 **Index:** `receipt_reprint_requests_decided_by_foreign` (decided_by); `receipt_reprint_requests_printable_type_printable_id_index` (printable_type,printable_id); `receipt_reprint_requests_requested_by_foreign` (requested_by); `receipt_reprint_requests_status_created_at_index` (status,created_at)
+
+### cashier_offices
+
+Kantor kasir (geofence): titik latitude/longitude + radius_m. Begitu ada yang aktif, pembayaran kasir (APK & web) wajib dari dalam radius salah satu kantor; superadmin bebas. Lokasi transaksi dicatat di audit_logs.
+
+Model: `App\Models\CashierOffice`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `name` | varchar(100) |  |  |  |
+| `latitude` | decimal(10,7) |  |  |  |
+| `longitude` | decimal(10,7) |  |  |  |
+| `radius_m` | int(10) unsigned |  |  |  |
+| `is_active` | tinyint(1) |  | `1` |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
 
 ### cashier_receipts
 

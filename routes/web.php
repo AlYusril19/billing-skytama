@@ -192,6 +192,7 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         Route::get('/', [CashierController::class, 'index'])->name('index');
         Route::get('pelanggan', [CashierController::class, 'customers'])->middleware('throttle:120,1')->name('customers');
         Route::post('bayar', [CashierController::class, 'store'])->middleware('throttle:action')->name('store');
+        Route::post('cek-lokasi', [CashierController::class, 'location'])->middleware('throttle:120,1')->name('location');
     });
     Route::get('kasir/laporan', [CashierController::class, 'report'])->middleware('perm:cashier.operate,cashier.report')->name('cashier.report');
     Route::get('kasir/kwitansi/{receipt}', [CashierController::class, 'receipt'])
@@ -608,6 +609,11 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
             // APK Skytama Kolektif: versi minimum yang boleh mengakses server & file APK terbaru.
             Route::get('aplikasi-kolektif', [\App\Http\Controllers\KolektifAppController::class, 'edit'])->name('kolektif-app');
             Route::put('aplikasi-kolektif', [\App\Http\Controllers\KolektifAppController::class, 'update'])->middleware('throttle:action')->name('kolektif-app.update');
+            // Kantor kasir: kasir hanya bisa melayani pembayaran tunai di dalam radius kantor aktif.
+            Route::get('kantor-kasir', [\App\Http\Controllers\CashierOfficeController::class, 'index'])->name('cashier-offices');
+            Route::post('kantor-kasir', [\App\Http\Controllers\CashierOfficeController::class, 'store'])->middleware('throttle:action')->name('cashier-offices.store');
+            Route::put('kantor-kasir/{office}', [\App\Http\Controllers\CashierOfficeController::class, 'update'])->middleware('throttle:action')->name('cashier-offices.update');
+            Route::delete('kantor-kasir/{office}', [\App\Http\Controllers\CashierOfficeController::class, 'destroy'])->middleware('throttle:action')->name('cashier-offices.destroy');
         });
 
     // ── Hak akses & audit (Phase 10) ──────────────────────────────────────

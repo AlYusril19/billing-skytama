@@ -61,6 +61,10 @@ Menu **Sistem → Aplikasi Kolektif (APK)** mengatur aplikasi Android petugas la
 
 Web, App Offline di browser, dan klien API lain tidak terpengaruh versi minimum.
 
+## 2c. Kantor Kasir (kunci lokasi kasir)
+
+Menu **Sistem → Kantor Kasir** menentukan di mana kasir boleh melayani pembayaran tunai (APK mode kasir dan loket web). Isi nama kantor, titik di peta, dan radius (10–5.000 m, saran 30–100 m). Kasir di luar radius, dengan akurasi GPS lebih dari ±100 m, atau memakai lokasi palsu tidak bisa menyimpan pembayaran. Superadmin dikecualikan. Nonaktifkan semua kantor untuk mematikan kunci ini. Rincian ada di [Panduan Kasir Loket](11-loket-kasir.md#untuk-admin).
+
 ## 3. Riwayat aktivitas & login
 
 **Hak Akses & Audit → Riwayat Aktivitas** mencatat siapa mengubah apa dan kapan, lengkap dengan nilai sebelum dan sesudahnya. Catatan ini **tidak bisa diubah atau dihapus** oleh siapa pun lewat aplikasi.

@@ -118,6 +118,10 @@ Role bawaan:
   - `POST /api/v1/payments/{id}/verify`: `verified=false` untuk membatalkan, dengan catatan wajib.
   - `PUT /api/v1/payments/{id}`: ubah info.
 
+### Kunci lokasi kasir (Kantor Kasir)
+
+Tabel `cashier_offices` (nama, titik, `radius_m`, aktif) diatur di **Konfigurasi → Kantor Kasir** (`configurations.manage`). Begitu ada kantor aktif, `CashierGeofenceService` mewajibkan lokasi pada `POST /api/v1/cashier/payments` dan `POST kasir/bayar` (field `latitude`, `longitude`, `accuracy`, `mocked`): jarak ke kantor terdekat ≤ radius, akurasi ≤ 100 m, bukan lokasi palsu. Ditolak → **422** `errors.location` + audit `cashier.location_rejected` (tidak ada pembayaran yang tersimpan). Lolos → audit `cashier.location_verified` pada kwitansi (kanal `apk`/`web`, kantor, jarak, koordinat). Superadmin dikecualikan. Profil APK memuat `cashier_location_required`. Tabel kwitansi dan pembayaran tidak diubah.
+
 ### Loket kasir dari APK (mode kasir)
 
 APK `mobile/kolektif` masuk **mode kasir** untuk akun dengan izin `cashier.operate` yang bukan petugas kolektif aktif (kasir, admin, superadmin, operator, …). Mode ini **wajib online** karena pembayaran langsung sah, dan memakai `CashierService` yang sama dengan loket web.
@@ -129,6 +133,7 @@ APK `mobile/kolektif` masuk **mode kasir** untuk akun dengan izin `cashier.opera
 | `GET /api/v1/cashier/customers/{id}` | Tagihan belum lunas, jatuh tempo terlama dulu |
 | `POST /api/v1/cashier/payments` | `client_uuid` (wajib, idempotency), `customer_id`, `billing_ids[]`, `cash_received`, `to_deposit`, `notes`. **201** baru, **200** kiriman ulang (`duplicate: true`, kwitansi pertama). |
 | `GET /api/v1/cashier/payments/{uuid}` | Cek status transaksi yang belum pasti (sinyal putus saat bayar): **200** + data kwitansi bila `client_uuid` itu sudah tersimpan milik kasir ini, **404** bila belum (aman dikirim ulang dengan UUID yang sama). Tidak mengubah data. |
+| `POST /api/v1/cashier/location` | Cek lokasi kasir sebelum melayani: `latitude`, `longitude`, `accuracy` (m), `mocked` (bool). Balasan `{required, allowed, reason (no_location/mocked/low_accuracy/outside), message, office{id,name,radius_m}, distance_m, accuracy_m}`. |
 | `GET /api/v1/cashier/receipts/{id}` | Data kwitansi (kasir pemilik atau `cashier.report`) |
 | `GET /api/v1/cashier/report?date=&cashier_id=` | Kas hari ini (kasir sendiri) / bebas tanggal & kasir untuk `cashier.report` |
 | `POST /api/v1/receipts/print` | Izin cetak kwitansi `kasir` / `kolektif` lewat `ReceiptPrintGuard` (maks. 3x cetak ulang di hari transaksi). `local_prints` = cetak offline APK kolektif sebelumnya. |

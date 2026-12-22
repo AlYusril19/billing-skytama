@@ -13,6 +13,7 @@ use App\Services\Receipts\UnpaidBillingsSummary;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use App\Services\Cashier\CashierGeofenceService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -23,7 +24,7 @@ class CashierController extends Controller
 {
     use HandlesReceiptPrinting;
 
-    public function __construct(private CashierService $cashier) {}
+    public function __construct(private CashierService $cashier, private CashierGeofenceService $geofence) {}
 
     public function index(Request $request): View
     {
@@ -35,7 +36,16 @@ class CashierController extends Controller
             'customer' => $customer,
             'bills' => $customer ? $this->cashier->unpaidBillings($customer) : collect(),
             'today' => $this->cashier->report(today(), $request->user()->id)['summary'],
+            'geofence' => $this->geofence->appliesTo($request->user()),
         ]);
+    }
+
+    /** Cek lokasi browser kasir (JSON) untuk status di halaman loket; penegakan tetap di store(). */
+    public function location(Request $request): JsonResponse
+    {
+        $loc = $request->validate(CashierGeofenceService::rules());
+
+        return response()->json(['data' => $this->geofence->evaluate($request->user(), $loc)]);
     }
 
     /** Pencarian pelanggan untuk Select2 (JSON). */
@@ -56,10 +66,12 @@ class CashierController extends Controller
             'cash_received' => ['required', 'numeric', 'min:1', 'max:999999999'],
             'to_deposit' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:255'],
-        ], [
+        ] + CashierGeofenceService::rules(), [
             'cash_received.required' => 'Isi uang yang diterima dari pelanggan.',
             'cash_received.min' => 'Isi uang yang diterima dari pelanggan.',
         ]);
+
+        $location = $this->geofence->assertAllowed($request->user(), $data, 'web');
 
         $receipt = $this->cashier->pay(
             Customer::findOrFail($data['customer_id']),
@@ -69,6 +81,7 @@ class CashierController extends Controller
             $request->user(),
             $data['notes'] ?? null,
         );
+        $this->geofence->recordPayment($receipt, $location, $data, 'web');
 
         return redirect()->route('cashier.receipt', [$receipt, 'cetak' => 1]);
     }

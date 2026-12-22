@@ -44,6 +44,7 @@ $modules = [
         'customer_compensations' => 'Pengajuan kompensasi gangguan (draft/approved/cancelled).',
         'receipt_prints' => 'Log setiap kali kwitansi (kasir KWK, pembayaran KWP, kolektif) dibuka dalam mode cetak: original / reprint, dasar izin (first, own_limit, admin, approved).',
         'receipt_reprint_requests' => 'Permintaan cetak ulang kwitansi di luar batas (lebih dari 3x / lewat hari transaksi): pending → approved/rejected oleh admin (receipts.reprint), approved → used setelah dicetak.',
+        'cashier_offices' => 'Kantor kasir (geofence): titik latitude/longitude + radius_m. Begitu ada yang aktif, pembayaran kasir (APK & web) wajib dari dalam radius salah satu kantor; superadmin bebas. Lokasi transaksi dicatat di audit_logs.',
         'cashier_receipts' => 'Kwitansi loket kasir (KWK-yymmdd-nnnn): satu transaksi tunai di kantor; uang diterima, kembalian, titipan deposit, snapshot rincian tagihan (items). Baris payments menunjuk lewat cashier_receipt_id.',
         'opening_balance_batches' => 'Batch impor saldo awal (migrasi piutang dari pembukuan lama): total, total kontrol, ID tagihan/deposit di items, status posted/reverted.',
     ],
@@ -250,7 +251,7 @@ file_put_contents($root.'/docs/database/SCHEMA.md', implode("\n", $out));
 
 // ── ERD (Mermaid) per kelompok, dari foreign key aktual ──
 $erdGroups = [
-    'Inti: pelanggan, layanan, tagihan, pembayaran' => ['customers', 'customer_services', 'service_packages', 'service_catalogs', 'service_package_changes', 'billing_periods', 'billings', 'payments', 'online_payments', 'customer_deposits', 'deposit_allocations', 'deposit_refunds', 'service_refunds', 'customer_compensations', 'compensation_applications', 'collection_targets', 'opening_balance_batches', 'cashier_receipts', 'receipt_prints', 'receipt_reprint_requests', 'revenue_shares', 'mitra_bandwidth_changes', 'mitra_invoice_takedowns', 'mitra_payment_confirmations'],
+    'Inti: pelanggan, layanan, tagihan, pembayaran' => ['customers', 'customer_services', 'service_packages', 'service_catalogs', 'service_package_changes', 'billing_periods', 'billings', 'payments', 'online_payments', 'customer_deposits', 'deposit_allocations', 'deposit_refunds', 'service_refunds', 'customer_compensations', 'compensation_applications', 'collection_targets', 'opening_balance_batches', 'cashier_offices', 'cashier_receipts', 'receipt_prints', 'receipt_reprint_requests', 'revenue_shares', 'mitra_bandwidth_changes', 'mitra_invoice_takedowns', 'mitra_payment_confirmations'],
     'Penagihan kolektif' => ['users', 'collection_collectors', 'collection_teams', 'collection_village_pics', 'collection_assignments', 'collection_assignment_billings', 'collection_visits', 'collection_receipts', 'collection_collector_targets', 'collection_sync_items', 'collection_sync_states', 'collection_duty_sessions', 'collection_locations', 'billings', 'customers', 'payments', 'billing_periods'],
     'Jaringan MikroTik' => ['customer_services', 'service_connections', 'network_routers', 'network_actions', 'network_action_logs', 'network_sync_logs', 'network_monitor_events'],
     'Portal pelanggan' => ['customers', 'customer_accounts', 'customer_account_tokens', 'customer_change_requests', 'online_payments'],

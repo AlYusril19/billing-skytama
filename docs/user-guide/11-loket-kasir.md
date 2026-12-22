@@ -10,6 +10,16 @@ Menu Anda sengaja dibuat sederhana. Semuanya ada **paling atas** di menu kiri, d
 
 Setelah masuk, Anda langsung dibawa ke layar kasir.
 
+## Wajib di area kantor
+
+Bila admin sudah mengatur **Kantor Kasir**, pembayaran hanya bisa disimpan saat Anda berada di dalam radius kantor.
+
+- Saat layar kasir dibuka, browser atau aplikasi meminta izin **lokasi**. Pilih **Izinkan**.
+- Kotak hijau *Di area kantor* berarti Anda boleh melayani. Kotak merah berarti Anda di luar area, GPS kurang akurat, atau izin lokasi ditolak. Tombol simpan terkunci; tekan **Cek ulang** setelah memperbaikinya.
+- Di dalam ruangan GPS bisa meleset. Bila ditolak karena sinyal lemah, mendekatlah ke jendela atau pintu lalu **Cek ulang**.
+- Aplikasi pengubah lokasi (*fake GPS*) terdeteksi dan ditolak.
+- Lokasi Anda hanya dibaca saat membuka layar kasir dan saat menyimpan pembayaran, lalu dicatat bersama transaksinya di Riwayat Aktivitas.
+
 ## Melayani pelanggan
 
 1. **Cari pelanggan.** Ketik minimal 2 huruf: nama, **nama alias** (nama yang biasa dipakai di lapangan), kode, No. HP, atau desa. Di daftar hasil terlihat jumlah tagihan yang belum lunas. Tekan **Enter** atau klik untuk memilih.
@@ -52,6 +62,7 @@ Sebelum pulang, **hitung uang di laci** dan cocokkan dengan angka *Uang tunai ma
 
 ## Untuk admin
 
+- **Kantor Kasir** (menu **Sistem → Kantor Kasir**): tambah kantor, tentukan titiknya (klik peta, geser penanda, atau *Pakai lokasi saya sekarang*) dan **radius** dalam meter (saran 30–100 m). Selama belum ada kantor aktif, kasir bebas lokasi. Begitu ada satu kantor aktif, kasir di APK maupun web wajib berada di radius salah satu kantor. **Superadmin** tidak dibatasi. Penolakan dan lokasi tiap transaksi tercatat di **Riwayat Aktivitas** (*Lokasi kasir saat transaksi* / *Pembayaran kasir ditolak*).
 - Peran **kasir** hanya bisa membuka layar kasir dan laporan kasnya sendiri hari ini. Kasir tidak bisa melihat daftar pelanggan, tagihan, atau laporan lain.
 - Admin (hak *Lihat laporan kas semua kasir*) bisa membuka **Laporan Kas** untuk **semua kasir dan tanggal mana pun**, lengkap dengan ringkasan per kasir.
 - Pembayaran kasir tercatat sebagai pembayaran **Tunai** biasa di Laporan Pembayaran, dengan referensi nomor kwitansi KWK. Pembayaran ini **tidak** dihitung sebagai hasil petugas kolektif.

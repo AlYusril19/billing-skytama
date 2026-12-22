@@ -162,6 +162,7 @@
           ['label' => 'Konfigurasi', 'can' => 'configurations.manage', 'route' => 'configurations.index', 'active' => 'configurations.index'],
           ['label' => 'Desain Struk 58mm', 'can' => 'configurations.manage', 'route' => 'configurations.receipt', 'active' => 'configurations.receipt*'],
           ['label' => 'Aplikasi Kolektif (APK)', 'can' => 'configurations.manage', 'route' => 'configurations.kolektif-app', 'active' => 'configurations.kolektif-app*'],
+          ['label' => 'Kantor Kasir', 'can' => 'configurations.manage', 'route' => 'configurations.cashier-offices', 'active' => 'configurations.cashier-offices*'],
           ['label' => 'Notifikasi', 'can' => 'notifications.view', 'route' => 'notifications.index', 'active' => 'notifications.*'],
           ['label' => 'Kesehatan Server', 'superadmin' => true, 'route' => 'system.server-health', 'active' => 'system.server-health'],
           ['label' => 'Koneksi API', 'superadmin' => true, 'route' => 'system.integrations.index', 'active' => 'system.integrations.*'],

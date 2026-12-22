@@ -11,6 +11,7 @@ use App\Services\Cashier\CashierService;
 use App\Services\Receipts\UnpaidBillingsSummary;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
+use App\Services\Cashier\CashierGeofenceService;
 use Illuminate\Http\Request;
 
 /**
@@ -20,7 +21,18 @@ use Illuminate\Http\Request;
  */
 class CashierController extends Controller
 {
-    public function __construct(private CashierService $cashier) {}
+    public function __construct(private CashierService $cashier, private CashierGeofenceService $geofence) {}
+
+    /**
+     * Cek lokasi kasir sebelum melayani (APK menampilkan layar "di luar area kantor" bila ditolak).
+     * Penegakan sebenarnya tetap di pay().
+     */
+    public function location(Request $request): JsonResponse
+    {
+        $loc = $request->validate(CashierGeofenceService::rules());
+
+        return response()->json(['data' => $this->geofence->evaluate($this->user($request), $loc)]);
+    }
 
     public function customers(Request $request): JsonResponse
     {
@@ -60,21 +72,27 @@ class CashierController extends Controller
             'cash_received' => ['required', 'numeric', 'min:1', 'max:999999999'],
             'to_deposit' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:255'],
-        ], [
+        ] + CashierGeofenceService::rules(), [
             'cash_received.required' => 'Isi uang yang diterima dari pelanggan.',
             'cash_received.min' => 'Isi uang yang diterima dari pelanggan.',
         ]);
+
+        $user = $this->user($request);
+        $location = $this->geofence->assertAllowed($user, $data, 'apk');
 
         $receipt = $this->cashier->pay(
             Customer::findOrFail($data['customer_id']),
             $data['billing_ids'] ?? [],
             (float) $data['cash_received'],
             (bool) ($data['to_deposit'] ?? false),
-            $this->user($request),
+            $user,
             $data['notes'] ?? null,
             $data['client_uuid'],
         );
         $duplicate = (bool) $receipt->getAttribute('duplicate');
+        if (! $duplicate) {
+            $this->geofence->recordPayment($receipt, $location, $data, 'apk');
+        }
 
         return response()->json([
             'message' => $duplicate ? 'Transaksi ini sudah tersimpan sebelumnya.' : 'Pembayaran tersimpan.',

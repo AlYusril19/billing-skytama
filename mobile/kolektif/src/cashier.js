@@ -21,6 +21,8 @@
 
     var A, profile, main, net;
     var state = { online: true, customer: null, bills: [], selected: {}, pending: null, busy: false, lastReceipt: null };
+    // Kunci lokasi kantor (profil: cashier_location_required). allowed=null = belum dicek.
+    var geo = { required: false, allowed: null, checking: false, result: null };
 
     // ───────────── util ─────────────
     function h(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -70,6 +72,53 @@
     }
     async function probe() {
         try { await call('GET', '/api/v1/mobile/profile', null, 10000); } catch (e) { /* tetap offline */ }
+    }
+
+    // ───────────── kunci lokasi kantor ─────────────
+    /** Baca GPS sekali. null bila izin/GPS tidak ada. */
+    async function readLocation() {
+        if (!A.getLocation) return null;
+        var l = await A.getLocation(15000);
+        if (!l || !l.available) return null;
+        return { latitude: l.latitude, longitude: l.longitude, accuracy: l.accuracy, mocked: !!l.mocked };
+    }
+    function geoLock(show, title, text, kind) {
+        var lock = document.getElementById('kc-geo');
+        if (!lock) return;
+        lock.hidden = !show;
+        if (!show) return;
+        lock.querySelector('.bx').className = 'bx ' + (kind === 'checking' ? 'bx-loader-alt bx-spin' : 'bx-map-pin');
+        document.getElementById('kc-geo-title').textContent = title;
+        document.getElementById('kc-geo-text').textContent = text;
+        document.getElementById('kc-geo-retry').hidden = kind === 'checking';
+    }
+    /** Cek ke server apakah HP ada di area kantor; kunci layar bila tidak. */
+    async function geoCheck(silent) {
+        if (!geo.required || geo.checking) return geo.allowed !== false;
+        geo.checking = true;
+        if (!silent || geo.allowed !== true) geoLock(true, 'Memeriksa lokasi…', 'Kasir hanya bisa melayani di area kantor.', 'checking');
+        try {
+            var loc = await readLocation();
+            if (!loc) {
+                geo.allowed = false;
+                geoLock(true, 'Lokasi tidak terbaca', 'Nyalakan Lokasi/GPS dan izinkan Skytama Kolektif membaca lokasi (Pengaturan → Aplikasi → Skytama Kolektif → Izin → Lokasi), lalu Cek ulang.');
+                return false;
+            }
+            var r = await call('POST', '/api/v1/cashier/location', loc, 15000);
+            var d = (r.data && r.data.data) || {};
+            if (r.status !== 200) { if (geo.allowed !== true) geoLock(true, 'Gagal memeriksa lokasi', A.firstError(r.data)); return geo.allowed === true; }
+            geo.result = d;
+            geo.allowed = !!d.allowed;
+            if (d.allowed) geoLock(false);
+            else geoLock(true, d.reason === 'low_accuracy' ? 'Sinyal GPS lemah' : 'Di luar area kantor', d.message || 'Lokasi ditolak.');
+            return geo.allowed;
+        } catch (e) {
+            // Offline: layar "wajib online" yang tampil; cek lagi saat tersambung.
+            if (geo.allowed !== true) geoLock(false);
+            return false;
+        } finally {
+            geo.checking = false;
+        }
     }
 
     // ───────────── transaksi belum pasti (bertahan walau app ditutup) ─────────────
@@ -307,6 +356,7 @@
         if (!state.online) return toast('Kasir wajib online.', 'danger');
         if (state.pending) return send();
         if (await loadPending()) { toast('Selesaikan dulu pembayaran yang belum pasti.', 'warning'); location.hash = '#/pending'; return; }
+        if (geo.required && !(await geoCheck(true))) return;
         var total = selectedTotal();
         var cash = Number(document.getElementById('kc-cash').value) || 0;
         var deposit = document.getElementById('kc-deposit').checked;
@@ -331,9 +381,19 @@
     async function send() {
         state.busy = true;
         if (document.getElementById('kc-pay')) refresh();
-        var r;
+        var r, loc = null;
+        if (geo.required) {
+            loc = await readLocation();
+            if (!loc) {
+                state.busy = false;
+                if (document.getElementById('kc-pay')) refresh();
+                geo.allowed = false;
+                geoLock(true, 'Lokasi tidak terbaca', 'Nyalakan Lokasi/GPS lalu Cek ulang. Transaksi belum dikirim — tekan "Kirim ulang" setelahnya.');
+                return;
+            }
+        }
         try {
-            r = await call('POST', '/api/v1/cashier/payments', Object.assign({ client_uuid: state.pending.uuid }, state.pending.body), 30000);
+            r = await call('POST', '/api/v1/cashier/payments', Object.assign({ client_uuid: state.pending.uuid }, state.pending.body, loc || {}), 30000);
         } catch (e) {
             state.busy = false;
             if (document.getElementById('kc-pay')) refresh();
@@ -353,8 +413,12 @@
             if (document.getElementById('kc-pay')) refresh();
             return toast('Server sibuk — status belum pasti. Tekan "Kirim ulang" (aman, tidak dobel).', 'danger');
         }
-        // Ditolak server (data berubah / tidak valid): tidak tersimpan → transaksi baru perlu UUID baru.
+        // Ditolak server (data berubah / tidak valid / di luar kantor): tidak tersimpan → transaksi baru perlu UUID baru.
         await clearPending();
+        if (r.status === 422 && r.data && r.data.errors && r.data.errors.location) {
+            geo.allowed = false;
+            geoLock(true, 'Di luar area kantor', r.data.errors.location[0] + ' Pembayaran TIDAK tersimpan.');
+        }
         if (document.getElementById('kc-pay')) refresh();
         toast(A.firstError(r.data), 'danger');
         if (!document.getElementById('kc-pay')) location.hash = '#/';
@@ -466,6 +530,9 @@
         else if (hash === '#/keluar') renderLogout();
         else if (hash === '#/pending') renderPending();
         else renderHome();
+        // Di luar kantor: layar transaksi tetap terkunci (kas, kwitansi, printer & keluar tetap bisa dibuka).
+        var gl = document.getElementById('kc-geo');
+        if (gl && geo.required && geo.allowed === false) gl.hidden = /^#\/(kas|r\/|printer|keluar)/.test(hash);
         window.scrollTo(0, 0);
     }
 
@@ -493,6 +560,23 @@
         lock.innerHTML = '<div><i class="bx bx-wifi-off"></i><h2 class="h5 mt-2">Kasir wajib online</h2><p class="small mb-3">Pembayaran langsung sah, jadi harus tersambung ke server. Periksa internet.</p><button class="btn btn-light" id="kc-retry">Coba sambung lagi</button></div>';
         document.body.appendChild(lock);
         document.getElementById('kc-retry').addEventListener('click', probe);
+
+        // Layar kunci lokasi: kasir hanya boleh melayani di area kantor (diatur admin di web).
+        geo.required = !!profile.cashier_location_required;
+        var gl = document.createElement('div');
+        gl.id = 'kc-geo'; gl.className = 'ka-offline-lock ka-geo-lock'; gl.hidden = true;
+        gl.innerHTML = '<div><i class="bx bx-map-pin"></i><h2 class="h5 mt-2" id="kc-geo-title"></h2><p class="small mb-3" id="kc-geo-text"></p>'
+            + '<button class="btn btn-light" id="kc-geo-retry"><i class="bx bx-refresh me-1"></i>Cek ulang</button>'
+            + '<div class="mt-3 small"><a class="text-white me-3" href="#/kas">Kas hari ini</a><a class="text-white" href="#/keluar">Keluar akun</a></div></div>';
+        document.body.appendChild(gl);
+        document.getElementById('kc-geo-retry').addEventListener('click', function () { geoCheck(false); });
+        gl.addEventListener('click', function (e) { if (e.target.closest('a[href]')) gl.hidden = true; });
+        if (geo.required) {
+            geoCheck(false);
+            // Cek ulang saat app dibuka lagi & berkala (pindah tempat = terkunci lagi).
+            document.addEventListener('visibilitychange', function () { if (!document.hidden) geoCheck(true); });
+            setInterval(function () { if (!document.hidden && state.online) geoCheck(true); }, 180000);
+        }
 
         window.addEventListener('online', probe);
         window.addEventListener('offline', function () { setOnline(false); });

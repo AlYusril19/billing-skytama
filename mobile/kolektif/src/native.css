@@ -113,3 +113,6 @@ body.ka-gated .ka-bottom-nav { display: none; }
 .ka-offline-lock[hidden] { display: none; }
 .ka-offline-lock .bx { font-size: 3rem; }
 .ka-offline-lock h2 { color: #fff; }
+
+/* Kunci lokasi kantor (mode kasir) — di bawah layar "wajib online". */
+.ka-geo-lock { z-index: 89; }

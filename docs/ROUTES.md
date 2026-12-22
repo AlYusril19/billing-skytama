@@ -143,6 +143,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/billings/{billing}/payments/create` | billings.payments.create | payments.create |  | Payment@create |
 | GET | `/kasir` | cashier.index | cashier.operate |  | Cashier@index |
 | POST | `/kasir/bayar` | cashier.store | cashier.operate | action | Cashier@store |
+| POST | `/kasir/cek-lokasi` | cashier.location | cashier.operate | 120,1 | Cashier@location |
 | GET | `/kasir/kwitansi/{receipt}` | cashier.receipt | cashier.operate / cashier.report / payments.view / billings.view |  | Cashier@receipt |
 | GET | `/kasir/laporan` | cashier.report | cashier.operate / cashier.report |  | Cashier@report |
 | GET | `/kasir/pelanggan` | cashier.customers | cashier.operate | 120,1 | Cashier@customers |
@@ -377,6 +378,10 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/billings/{billing}/kwitansi` | billings.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@latest |
 | GET | `/configurations/aplikasi-kolektif` | configurations.kolektif-app | configurations.manage |  | KolektifApp@edit |
 | PUT | `/configurations/aplikasi-kolektif` | configurations.kolektif-app.update | configurations.manage | action | KolektifApp@update |
+| GET | `/configurations/kantor-kasir` | configurations.cashier-offices | configurations.manage |  | CashierOffice@index |
+| POST | `/configurations/kantor-kasir` | configurations.cashier-offices.store | configurations.manage | action | CashierOffice@store |
+| PUT | `/configurations/kantor-kasir/{office}` | configurations.cashier-offices.update | configurations.manage | action | CashierOffice@update |
+| DELETE | `/configurations/kantor-kasir/{office}` | configurations.cashier-offices.destroy | configurations.manage | action | CashierOffice@destroy |
 | GET | `/customers/alias` | customers.alias | customers.update |  | CustomerAlias@create |
 | POST | `/customers/alias` | customers.alias.store | customers.update | sensitive | CustomerAlias@store |
 | POST | `/customers/alias/preview` | customers.alias.preview | customers.update | action | CustomerAlias@preview |
@@ -598,6 +603,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/api/v1/billings/{billing}/payments` | api.v1.billings.payments.store | payments.create | api | Payment@store |
 | GET | `/api/v1/cashier/customers` | api.v1.cashier.customers | cashier.operate | api, 120,1 | Cashier@customers |
 | GET | `/api/v1/cashier/customers/{customer}` | api.v1.cashier.customer | cashier.operate | api | Cashier@customer |
+| POST | `/api/v1/cashier/location` | api.v1.cashier.location | cashier.operate | api, 120,1 | Cashier@location |
 | POST | `/api/v1/cashier/payments` | api.v1.cashier.pay | cashier.operate | api, action | Cashier@pay |
 | GET | `/api/v1/cashier/payments/{uuid}` | api.v1.cashier.payments.uuid | cashier.operate | api | Cashier@byUuid |
 | GET | `/api/v1/cashier/receipts/{receipt}` | api.v1.cashier.receipt | cashier.operate / cashier.report | api | Cashier@receipt |
