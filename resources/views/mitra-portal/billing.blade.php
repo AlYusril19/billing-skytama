@@ -81,7 +81,8 @@
                     @forelse($confirmations as $c)
                         <tr>
                             <td>{{ $c->transfer_date->format('d/m/Y') }}
-                                <a href="{{ route('mitra-portal.confirmations.proof', $c) }}" target="_blank" rel="noopener" class="d-block small">Lihat bukti</a></td>
+                                <a href="{{ route('mitra-portal.confirmations.proof', $c) }}" class="d-block small" data-proof-viewer
+                                   data-proof-type="{{ $c->proofIsImage() ? 'image' : 'pdf' }}" data-proof-title="Bukti transfer {{ $c->transfer_date->format('d/m/Y') }} · Rp {{ number_format((float) $c->amount, 0, ',', '.') }}">Lihat bukti</a></td>
                             <td class="text-end">@rupiah($c->amount)</td>
                             <td class="small">{{ $c->senderLabel() }}</td>
                             <td class="small">{{ $c->destinationLabel() ?? '-' }}</td>
@@ -194,5 +195,7 @@ document.querySelectorAll('[data-other-toggle]').forEach(function (select) {
     sync();
 });
 </script>
+
+<x-proof-viewer />
 
 @endsection

@@ -152,7 +152,11 @@ class MitraPortalTest extends FinanceTestCase
         $this->assertSame('cancelled', $first->fresh()->status);
         $this->post(route('mitra-portal.confirmations.store', $this->invoice), $this->confirmation())->assertSessionHasNoErrors();
         $confirmation = MitraPaymentConfirmation::where('status', 'pending')->sole();
-        $this->get(route('mitra-portal.confirmations.proof', $confirmation))->assertOk();
+        // Bukti dibuka di popup (bukan tab baru) dan dikirim inline agar bisa tampil di popup.
+        $proofHeader = $this->get(route('mitra-portal.confirmations.proof', $confirmation))->assertOk()->headers->get('content-disposition');
+        $this->assertStringStartsWith('inline', (string) $proofHeader);
+        $this->get(route('mitra-portal.billings.show', $this->invoice))
+            ->assertSee('data-proof-viewer', false)->assertSee('id="proofViewerModal"', false)->assertDontSee('target="_blank" rel="noopener" class="d-block small">Lihat bukti', false);
         $this->get(route('mitra-portal.index'))->assertSee('Bukti sedang dicek');
 
         // Admin diberi tahu (approval).
@@ -164,6 +168,7 @@ class MitraPortalTest extends FinanceTestCase
             ->assertSee('Mandiri · 9876543210 a.n. CV Mitra Portal')->assertSee('BCA · 1234567890');
         $this->get(route('mitras.index'))->assertOk()->assertSee('Konfirmasi pembayaran mitra menunggu dicek');
         $this->get(route('mitras.confirmations.proof', $confirmation))->assertOk();
+        $this->get(route('mitras.show', $this->mitra))->assertSee('data-proof-viewer', false)->assertSee('id="proofViewerModal"', false);
         $this->post(route('mitras.confirmations.reject', $confirmation), [])->assertSessionHasErrors('decision_note');
         $this->post(route('mitras.confirmations.approve', $confirmation))->assertSessionHas('success');
 

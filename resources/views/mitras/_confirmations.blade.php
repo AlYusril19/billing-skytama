@@ -28,7 +28,8 @@
                 <td class="small">{{ $c->senderLabel() }}@if($c->reference_number)<small class="d-block text-muted">ref {{ $c->reference_number }}</small>@endif
                     @if($c->notes)<small class="d-block text-muted">{{ $c->notes }}</small>@endif</td>
                 <td class="small">{{ $c->destinationLabel() ?? '-' }}</td>
-                <td><a href="{{ route('mitras.confirmations.proof', $c) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+                <td><a href="{{ route('mitras.confirmations.proof', $c) }}" class="btn btn-sm btn-outline-secondary" data-proof-viewer
+                       data-proof-type="{{ $c->proofIsImage() ? 'image' : 'pdf' }}" data-proof-title="Bukti transfer {{ $c->billing?->invoice_number }} · Rp {{ number_format((float) $c->amount, 0, ',', '.') }}">
                     <i class="bx {{ $c->proofIsImage() ? 'bx-image' : 'bx-file' }} me-1" aria-hidden="true"></i>Lihat</a></td>
                 <td style="min-width: 220px">
                     <span class="badge bg-label-{{ $c->statusColor() }}">{{ $c->statusLabel() }}</span>
@@ -57,3 +58,4 @@
         @endforeach
     </tbody>
 </x-table>
+<x-proof-viewer />
