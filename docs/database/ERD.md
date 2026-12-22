@@ -19,6 +19,8 @@ erDiagram
     CUSTOMER_SERVICES ||--|{ BILLINGS : "customer_service_id"
     BILLINGS ||--|{ PAYMENTS : "billing_id"
     CASHIER_RECEIPTS ||--o{ PAYMENTS : "cashier_receipt_id"
+    BILLINGS ||--o{ PAYMENT_CANCELLATIONS : "billing_id"
+    CUSTOMERS ||--o{ PAYMENT_CANCELLATIONS : "customer_id"
     BILLINGS ||--o{ ONLINE_PAYMENTS : "billing_id"
     CUSTOMERS ||--o{ ONLINE_PAYMENTS : "customer_id"
     CUSTOMER_SERVICES ||--o{ ONLINE_PAYMENTS : "customer_service_id"
