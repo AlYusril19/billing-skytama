@@ -21,6 +21,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsureGudangSessionValid
 {
+    public const MOBILE_ONLY_MESSAGE = 'Akun magang tidak bisa membuka web Billing. Gunakan aplikasi Skytama Kolektif di HP, di area kantor.';
+
     public function __construct(
         private ApiAuthService $authService,
         private AuditLogger $audit,
@@ -36,6 +38,11 @@ class EnsureGudangSessionValid
 
         if (! $user->isActive()) {
             return $this->forceLogout($request, AccountInactiveException::MESSAGE);
+        }
+
+        // Akun magang: web tidak bisa dibuka sama sekali; berlaku juga untuk sesi yang sudah berjalan.
+        if ($user->isMobileOnly()) {
+            return $this->forceLogout($request, self::MOBILE_ONLY_MESSAGE);
         }
 
         $token = (string) $request->session()->get('api_token', '');

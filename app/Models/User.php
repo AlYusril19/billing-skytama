@@ -73,6 +73,15 @@ class User extends Authenticatable
         return $query->whereRaw('LOWER(TRIM(status)) = ?', [self::STATUS_ACTIVE]);
     }
 
+    /**
+     * Akun magang: hanya boleh memakai APK (web ditolak, wajib di area kantor). Tetap berlaku
+     * walau punya role lain, agar pembatasan tidak hilang karena role tambahan.
+     */
+    public function isMobileOnly(): bool
+    {
+        return ! $this->isSuperAdmin() && $this->hasRole(\App\Support\Permissions::CASHIER_INTERN);
+    }
+
     public function isSuperAdmin(): bool
     {
         return strtolower((string) $this->role) === \App\Support\Permissions::SUPERADMIN

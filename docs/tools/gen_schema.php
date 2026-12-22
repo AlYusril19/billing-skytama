@@ -44,7 +44,7 @@ $modules = [
         'customer_compensations' => 'Pengajuan kompensasi gangguan (draft/approved/cancelled).',
         'receipt_prints' => 'Log setiap kali kwitansi (kasir KWK, pembayaran KWP, kolektif) dibuka dalam mode cetak: original / reprint, dasar izin (first, own_limit, admin, approved).',
         'receipt_reprint_requests' => 'Permintaan cetak ulang kwitansi di luar batas (lebih dari 3x / lewat hari transaksi): pending → approved/rejected oleh admin (receipts.reprint), approved → used setelah dicetak.',
-        'cashier_offices' => 'Kantor kasir (geofence): titik latitude/longitude + radius_m. Begitu ada yang aktif, pembayaran kasir (APK & web) wajib dari dalam radius salah satu kantor; superadmin bebas. Lokasi transaksi dicatat di audit_logs.',
+        'cashier_offices' => 'Kantor kasir (geofence): titik latitude/longitude + radius_m. Akun role kasir-magang hanya bisa menyimpan pembayaran lewat APK dari dalam radius kantor aktif; kasir lain bebas. Lokasi transaksi dicatat di audit_logs.',
         'cashier_receipts' => 'Kwitansi loket kasir (KWK-yymmdd-nnnn): satu transaksi tunai di kantor; uang diterima, kembalian, titipan deposit, snapshot rincian tagihan (items). Baris payments menunjuk lewat cashier_receipt_id.',
         'opening_balance_batches' => 'Batch impor saldo awal (migrasi piutang dari pembukuan lama): total, total kontrol, ID tagihan/deposit di items, status posted/reverted.',
     ],

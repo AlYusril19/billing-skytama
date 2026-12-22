@@ -116,3 +116,13 @@ body.ka-gated .ka-bottom-nav { display: none; }
 
 /* Kunci lokasi kantor (mode kasir) — di bawah layar "wajib online". */
 .ka-geo-lock { z-index: 89; }
+
+/* Layar izin (lokasi, GPS, notifikasi, Bluetooth). */
+.ka-perm-list { display: flex; flex-direction: column; gap: .5rem; }
+.ka-perm { display: flex; align-items: center; gap: .75rem; padding: .75rem; border: 1px solid #e4e6e8; border-radius: .75rem; background: #fff; text-align: left; }
+.ka-perm > .bx { font-size: 1.6rem; color: #696cff; flex-shrink: 0; }
+.ka-perm.ok { background: #f2fbef; border-color: #c9eebd; }
+.ka-perm.ok > .bx { color: #56ca00; }
+.ka-perm .btn { flex-shrink: 0; }
+.ka-geo-lock .btn-warning { max-width: 18rem; margin-left: auto; margin-right: auto; }
+.ka-offline-lock .btn .bx { font-size: 1.15rem; vertical-align: -3px; }

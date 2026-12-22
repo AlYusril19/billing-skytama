@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Kunci lokasi kasir: pembayaran tunai (APK mode kasir & loket web) hanya boleh disimpan dari
- * dalam radius kantor aktif. Berlaku begitu ada minimal satu kantor aktif; superadmin bebas.
+ * Kunci lokasi kasir magang (role `kasir-magang`): pembayaran tunai hanya lewat APK dari dalam radius
+ * kantor aktif. Akun kasir lain bebas lokasi. Web tidak dicek di sini karena akun magang tidak bisa
+ * membukanya (EnsureGudangSessionValid). Belum ada kantor aktif = magang tidak bisa melayani.
  *
  * Aturan: jarak ke titik kantor ≤ radius kantor, akurasi GPS ≤ MAX_ACCURACY meter, dan lokasi
  * bukan lokasi palsu (mock location, dilaporkan APK). Lokasi tiap transaksi masuk log audit.
@@ -42,7 +43,7 @@ class CashierGeofenceService
 
     public function appliesTo(User $user): bool
     {
-        return ! $user->isSuperAdmin() && $this->activeOffices()->isNotEmpty();
+        return $user->isMobileOnly();
     }
 
     /** Aturan validasi field lokasi (semua opsional; wajib-tidaknya diputuskan evaluate()). */
@@ -72,6 +73,9 @@ class CashierGeofenceService
         $acc = isset($loc['accuracy']) && $loc['accuracy'] !== '' ? (int) round((float) $loc['accuracy']) : null;
         $base = ['required' => true, 'allowed' => false, 'office' => null, 'distance_m' => null, 'accuracy_m' => $acc];
 
+        if ($this->activeOffices()->isEmpty()) {
+            return $base + ['reason' => 'no_office', 'message' => 'Kantor Kasir belum diatur. Minta admin menambahkannya di web (Sistem → Kantor Kasir).'];
+        }
         if ($lat === null || $lng === null || $lat === '' || $lng === '') {
             return $base + ['reason' => 'no_location', 'message' => 'Lokasi belum terbaca. Nyalakan GPS/lokasi dan izinkan aplikasi membaca lokasi, lalu coba lagi.'];
         }

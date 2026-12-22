@@ -143,7 +143,6 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/billings/{billing}/payments/create` | billings.payments.create | payments.create |  | Payment@create |
 | GET | `/kasir` | cashier.index | cashier.operate |  | Cashier@index |
 | POST | `/kasir/bayar` | cashier.store | cashier.operate | action | Cashier@store |
-| POST | `/kasir/cek-lokasi` | cashier.location | cashier.operate | 120,1 | Cashier@location |
 | GET | `/kasir/kwitansi/{receipt}` | cashier.receipt | cashier.operate / cashier.report / payments.view / billings.view |  | Cashier@receipt |
 | GET | `/kasir/laporan` | cashier.report | cashier.operate / cashier.report |  | Cashier@report |
 | GET | `/kasir/pelanggan` | cashier.customers | cashier.operate | 120,1 | Cashier@customers |

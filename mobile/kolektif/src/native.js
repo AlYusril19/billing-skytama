@@ -423,6 +423,9 @@
         },
         // ── lokasi & bertugas (APK) ──
         /** Geotag sekali ambil. Tidak pernah melempar: {available:false} bila GPS/izin tidak ada. */
+        permissionStatus: permissionStatus,
+        requestPermission: askPermission,
+        openSettings: openSettings,
         getLocation: async function (timeoutMs) {
             try { return await Native.getLocation({ timeoutMs: timeoutMs || 10000 }); }
             catch (e) { return { available: false, reason: 'error' }; }
@@ -493,6 +496,99 @@
         showGate(brand(session.user ? session.user.name : '') + '<div class="alert alert-danger">' + h(message || 'Akun ini tidak punya akses aplikasi.') + '</div>'
             + '<button class="btn btn-outline-danger w-100" id="g-out">Keluar</button>');
         document.getElementById('g-out').addEventListener('click', function () { window.KolektifAdapter.logout(); });
+    }
+
+    // ───────────── izin HP (lokasi, GPS, notifikasi, Bluetooth) ─────────────
+    async function permissionStatus() {
+        try { return await Native.permissionStatus(); } catch (e) { return null; }
+    }
+    function openSettings(target) {
+        return Native.openSettings({ target: target || 'app' }).catch(function () { /* */ });
+    }
+    /**
+     * Minta izin. Bila Android tidak lagi menampilkan dialog (pernah ditolak / "Jangan tanya lagi"),
+     * buka Pengaturan aplikasi agar petugas bisa mengizinkan sendiri.
+     */
+    async function askPermission(alias) {
+        var st = null;
+        try { st = await Native.requestPermission({ alias: alias }); } catch (e) { /* */ }
+        if (!st || st[alias] !== 'granted') {
+            await openSettings(alias === 'notifications' ? 'notifications' : 'app');
+            return { opened: true, status: st };
+        }
+        return { opened: false, status: st };
+    }
+    function permissionItems(profile, st) {
+        var needLoc = profile.mode === 'cashier' ? !!profile.cashier_location_required : true;
+        var locRequired = profile.mode === 'cashier' && !!profile.cashier_location_required;
+        var items = [];
+        if (needLoc) {
+            items.push({ key: 'location', icon: 'bx-map-pin', title: 'Izin lokasi', ok: st.location === 'granted', required: locRequired,
+                desc: locRequired ? 'Wajib: kasir hanya bisa melayani di area kantor.' : 'Bukti lokasi kunjungan & setoran, serta lokasi saat bertugas.',
+                btn: 'Izinkan', hint: 'Pilih "Izinkan" / "Saat aplikasi digunakan". Bila yang terbuka Pengaturan: Izin → Lokasi → Izinkan.' });
+            items.push({ key: 'gps', icon: 'bx-current-location', title: 'Lokasi / GPS HP', ok: !!st.locationEnabled, required: locRequired,
+                desc: 'Lokasi HP harus menyala agar posisi terbaca.', btn: 'Nyalakan', hint: 'Nyalakan "Gunakan lokasi", lalu kembali ke aplikasi.' });
+        }
+        items.push({ key: 'notifications', icon: 'bx-bell', title: 'Notifikasi', ok: st.notifications === 'granted', required: false,
+            desc: 'Pemberitahuan dari kantor (persetujuan, pengumuman).', btn: 'Izinkan', hint: 'Aktifkan "Tampilkan notifikasi".' });
+        items.push({ key: 'bluetooth', icon: 'bx-bluetooth', title: 'Bluetooth (printer)', ok: st.bluetooth === 'granted', required: false,
+            desc: 'Untuk mencetak kwitansi ke printer thermal 58mm.', btn: 'Izinkan', hint: 'Izin → Perangkat sekitar → Izinkan.' });
+        return items;
+    }
+    /** Layar izin: tampil saat izin wajib belum lengkap, atau sekali di awal untuk izin yang disarankan. */
+    async function screenPermissions(profile) {
+        var st = await permissionStatus();
+        if (!st) return;
+        var items = permissionItems(profile, st);
+        var missingRequired = items.some(function (i) { return i.required && !i.ok; });
+        var missingAny = items.some(function (i) { return !i.ok; });
+        if (!missingRequired && (!missingAny || (await sget('perm_intro')) === '1')) return;
+
+        return new Promise(function (resolve) {
+            var note = '';
+            async function render() {
+                st = (await permissionStatus()) || st;
+                items = permissionItems(profile, st);
+                missingRequired = items.some(function (i) { return i.required && !i.ok; });
+                showGate(brand('Izin yang dibutuhkan')
+                    + '<p class="small text-muted text-center mb-3">Ketuk tombol di tiap baris. Izin hanya dipakai untuk pekerjaan penagihan.</p>'
+                    + '<div class="ka-perm-list">' + items.map(function (i) {
+                        return '<div class="ka-perm' + (i.ok ? ' ok' : '') + '"><i class="bx ' + i.icon + '"></i><div class="flex-grow-1">'
+                            + '<div class="fw-semibold">' + h(i.title) + (i.required ? ' <span class="badge bg-label-danger">Wajib</span>' : '') + '</div>'
+                            + '<div class="small text-muted">' + h(i.desc) + '</div></div>'
+                            + (i.ok ? '<span class="text-success fw-semibold small"><i class="bx bx-check-circle"></i> Aktif</span>'
+                                    : '<button type="button" class="btn btn-sm btn-primary" data-perm="' + i.key + '">' + h(i.btn) + '</button>')
+                            + '</div>';
+                    }).join('') + '</div>'
+                    + '<div class="small text-warning mt-2" id="g-perm-note"' + (note ? '' : ' hidden') + '>' + h(note) + '</div>'
+                    + '<button class="btn btn-primary btn-lg w-100 mt-3" id="g-perm-go"' + (missingRequired ? ' disabled' : '') + '>'
+                    + (missingRequired ? 'Lengkapi izin wajib dulu' : 'Lanjut') + '</button>'
+                    + (missingRequired ? '<button class="btn btn-link w-100 mt-1" id="g-perm-out">Keluar akun</button>' : ''));
+                gate.querySelectorAll('[data-perm]').forEach(function (b) {
+                    b.addEventListener('click', async function () {
+                        var key = b.dataset.perm, item = items.filter(function (i) { return i.key === key; })[0];
+                        b.disabled = true;
+                        if (key === 'gps') { note = item.hint; await openSettings('location'); }
+                        else {
+                            var r = await askPermission(key);
+                            note = r.opened ? item.hint : '';
+                        }
+                        render();
+                    });
+                });
+                document.getElementById('g-perm-go').addEventListener('click', async function () {
+                    await sset('perm_intro', '1');
+                    document.removeEventListener('visibilitychange', onBack);
+                    resolve();
+                });
+                var out = document.getElementById('g-perm-out');
+                if (out) out.addEventListener('click', function () { window.KolektifAdapter.logout(); });
+            }
+            // Kembali dari Pengaturan HP → baca ulang status.
+            function onBack() { if (document.visibilityState === 'visible') setTimeout(render, 400); }
+            document.addEventListener('visibilitychange', onBack);
+            render();
+        });
     }
 
     // ───────────── notifikasi dari server ─────────────
@@ -581,6 +677,7 @@
             + (newUrl ? '<div class="alert alert-info d-flex align-items-center gap-2 mt-3 mb-0 py-2"><i class="bx bx-gift fs-4"></i><div class="flex-grow-1 small"><strong>Versi ' + h(appInfo.latest_version) + ' tersedia</strong>' + (appInfo.release_notes ? '<div>' + h(appInfo.release_notes) + '</div>' : '') + '</div>'
                 + '<button type="button" class="btn btn-sm btn-primary" id="ka-acc-update">Unduh</button></div>' : '')
             + '<div class="small text-muted my-3"><i class="bx bx-bulb me-1"></i>HP Xiaomi/Redmi/POCO: aktifkan <strong>Autostart</strong> dan baterai <strong>Tanpa batasan</strong> untuk app ini agar notifikasi & lokasi bertugas tetap jalan.</div>'
+            + '<button type="button" class="btn btn-outline-secondary w-100 mb-2" id="ka-acc-perm"><i class="bx bx-shield-quarter me-1"></i>Izin aplikasi (lokasi, notifikasi, Bluetooth)</button>'
             + '<button type="button" class="btn btn-outline-primary w-100 mb-2" id="ka-acc-lock"><i class="bx bx-lock-alt me-1"></i>Kunci app sekarang</button>'
             + '<button type="button" class="btn btn-outline-danger w-100 mb-2" id="ka-acc-out"><i class="bx bx-log-out me-1"></i>Keluar dari akun</button>'
             + '<button type="button" class="btn btn-link w-100" id="ka-acc-close">Tutup</button>'
@@ -590,6 +687,7 @@
         document.getElementById('ka-acc-close').addEventListener('click', closeAccount);
         if (newUrl) document.getElementById('ka-acc-update').addEventListener('click', function () { openDownload(newUrl); });
         document.getElementById('ka-acc-lock').addEventListener('click', function () { closeAccount(); lockNow(); });
+        document.getElementById('ka-acc-perm').addEventListener('click', function () { closeAccount(); openSettings('app'); });
         document.getElementById('ka-acc-out').addEventListener('click', function () { closeAccount(); location.hash = '#/keluar'; });
     }
 
@@ -640,6 +738,7 @@
         var profile = await resolveMode();
         if (updateInfo) return; // versi ini ditolak server: layar "Perbarui aplikasi" tetap tampil
         if (!profile || !profile.mode) return screenNoAccess(profile && profile.message);
+        await screenPermissions(profile);
         hideGate();
         started = true;
         currentMode = profile.mode;

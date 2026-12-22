@@ -516,7 +516,7 @@ Model: `App\Models\ReceiptReprintRequest`
 
 ### cashier_offices
 
-Kantor kasir (geofence): titik latitude/longitude + radius_m. Begitu ada yang aktif, pembayaran kasir (APK & web) wajib dari dalam radius salah satu kantor; superadmin bebas. Lokasi transaksi dicatat di audit_logs.
+Kantor kasir (geofence): titik latitude/longitude + radius_m. Akun role kasir-magang hanya bisa menyimpan pembayaran lewat APK dari dalam radius kantor aktif; kasir lain bebas. Lokasi transaksi dicatat di audit_logs.
 
 Model: `App\Models\CashierOffice`
 

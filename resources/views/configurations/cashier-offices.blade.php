@@ -12,16 +12,16 @@
 
 @section('content')
 
-<x-page-header title="Kantor Kasir" subtitle="Kasir (APK mode kasir dan loket web) hanya bisa menyimpan pembayaran tunai bila berada di dalam radius salah satu kantor aktif. Superadmin tidak dibatasi.">
+<x-page-header title="Kantor Kasir" subtitle="Tempat kasir magang boleh melayani pembayaran tunai lewat aplikasi di HP. Kasir dan staf lain tidak dibatasi lokasi.">
     <x-slot:actions>
         <a href="{{ route('configurations.index') }}" class="btn btn-outline-secondary">Konfigurasi</a>
     </x-slot:actions>
 </x-page-header>
 
 @if($offices->where('is_active', true)->isEmpty())
-    <div class="alert alert-warning"><i class="bx bx-info-circle me-1"></i>Belum ada kantor aktif, jadi kunci lokasi kasir <strong>belum berlaku</strong>. Tambahkan minimal satu kantor agar kasir wajib berada di kantor.</div>
+    <div class="alert alert-warning"><i class="bx bx-info-circle me-1"></i>Belum ada kantor aktif, jadi akun <strong>kasir-magang</strong> belum bisa melayani pembayaran. Tambahkan minimal satu kantor.</div>
 @else
-    <div class="alert alert-info"><i class="bx bx-map-pin me-1"></i>Kunci lokasi kasir <strong>aktif</strong>. Kasir di luar radius, dengan GPS kurang akurat (lebih dari ±{{ $maxAccuracy }} m), atau memakai lokasi palsu tidak bisa menyimpan pembayaran. Lokasi tiap transaksi tercatat di Log Audit.</div>
+    <div class="alert alert-info"><i class="bx bx-map-pin me-1"></i>Akun dengan role <strong>kasir-magang</strong> tidak bisa membuka web, dan di aplikasi hanya bisa menyimpan pembayaran dari dalam radius kantor aktif (akurasi GPS maksimal ±{{ $maxAccuracy }} m, tanpa lokasi palsu). Lokasi tiap transaksinya tercatat di Riwayat Aktivitas.</div>
 @endif
 
 <div class="row g-4">

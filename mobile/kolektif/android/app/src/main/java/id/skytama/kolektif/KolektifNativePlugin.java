@@ -336,6 +336,88 @@ public class KolektifNativePlugin extends Plugin {
         }
     }
 
+    // ───────────── izin & pengaturan HP ─────────────
+
+    private String stateOf(String alias) {
+        if ("bluetooth".equals(alias) && Build.VERSION.SDK_INT < 31) return "granted";      // izin runtime sejak Android 12
+        if ("notifications".equals(alias) && Build.VERSION.SDK_INT < 33) return "granted";  // izin runtime sejak Android 13
+        PermissionState st = getPermissionState(alias);
+        return st == null ? "prompt" : st.toString();
+    }
+
+    private JSObject permissionSnapshot() {
+        JSObject r = new JSObject();
+        r.put("location", stateOf("location"));
+        r.put("notifications", stateOf("notifications"));
+        r.put("bluetooth", stateOf("bluetooth"));
+        boolean gps = false;
+        try {
+            android.location.LocationManager lm = (android.location.LocationManager) getContext().getSystemService(Context.LOCATION_SERVICE);
+            if (lm != null) {
+                gps = Build.VERSION.SDK_INT >= 28 ? lm.isLocationEnabled()
+                    : (lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER));
+            }
+        } catch (Exception ignored) { }
+        r.put("locationEnabled", gps);
+        BluetoothAdapter a = adapter();
+        r.put("bluetoothEnabled", a != null && a.isEnabled());
+        return r;
+    }
+
+    /** Status izin (location / notifications / bluetooth: granted | denied | prompt | prompt-with-rationale) + GPS & Bluetooth nyala. */
+    @PluginMethod
+    public void permissionStatus(PluginCall call) { call.resolve(permissionSnapshot()); }
+
+    /** Minta satu izin (alias: location | notifications | bluetooth). Selalu resolve dengan status terbaru. */
+    @PluginMethod
+    public void requestPermission(PluginCall call) {
+        String alias = call.getString("alias", "");
+        if (!("location".equals(alias) || "notifications".equals(alias) || "bluetooth".equals(alias))) { call.reject("Izin tidak dikenal."); return; }
+        if ("granted".equals(stateOf(alias))) { call.resolve(permissionSnapshot()); return; }
+        requestPermissionForAlias(alias, call, "requestPermissionDone");
+    }
+
+    @PermissionCallback
+    private void requestPermissionDone(PluginCall call) {
+        if ("notifications".equals(call.getString("alias")) && "granted".equals(stateOf("notifications"))) {
+            MobileSync.ensureChannels(getContext());
+            NotificationPollWorker.schedule(getContext());
+        }
+        call.resolve(permissionSnapshot());
+    }
+
+    /** Buka pengaturan HP: app (izin aplikasi) | location (GPS) | notifications | bluetooth. */
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        String target = call.getString("target", "app");
+        String pkg = getContext().getPackageName();
+        Intent i;
+        switch (target) {
+            case "location": i = new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS); break;
+            case "bluetooth": i = new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS); break;
+            case "notifications":
+                if (Build.VERSION.SDK_INT >= 26) {
+                    i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pkg);
+                    break;
+                }
+                // fallthrough
+            default:
+                i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null));
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent f = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null));
+                f.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(f);
+            } catch (Exception ignored) { call.reject("Pengaturan tidak bisa dibuka."); return; }
+        }
+        call.resolve();
+    }
+
     @PluginMethod
     public void disableNotifications(PluginCall call) {
         NotificationPollWorker.cancel(getContext());

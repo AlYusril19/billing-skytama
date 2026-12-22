@@ -10,15 +10,15 @@ Menu Anda sengaja dibuat sederhana. Semuanya ada **paling atas** di menu kiri, d
 
 Setelah masuk, Anda langsung dibawa ke layar kasir.
 
-## Wajib di area kantor
+## Akun magang
 
-Bila admin sudah mengatur **Kantor Kasir**, pembayaran hanya bisa disimpan saat Anda berada di dalam radius kantor.
+Akun dengan role **kasir-magang** hanya bisa dipakai di **aplikasi Skytama Kolektif di HP**, saat berada di area kantor. Web Billing tidak bisa dibuka dengan akun ini.
 
-- Saat layar kasir dibuka, browser atau aplikasi meminta izin **lokasi**. Pilih **Izinkan**.
-- Kotak hijau *Di area kantor* berarti Anda boleh melayani. Kotak merah berarti Anda di luar area, GPS kurang akurat, atau izin lokasi ditolak. Tombol simpan terkunci; tekan **Cek ulang** setelah memperbaikinya.
-- Di dalam ruangan GPS bisa meleset. Bila ditolak karena sinyal lemah, mendekatlah ke jendela atau pintu lalu **Cek ulang**.
-- Aplikasi pengubah lokasi (*fake GPS*) terdeteksi dan ditolak.
-- Lokasi Anda hanya dibaca saat membuka layar kasir dan saat menyimpan pembayaran, lalu dicatat bersama transaksinya di Riwayat Aktivitas.
+- Izinkan akses **lokasi** dan nyalakan GPS saat aplikasi memintanya.
+- Muncul layar *Di luar area kantor*? Pembayaran tidak bisa disimpan. Kembali ke kantor, atau mendekat ke jendela bila sinyal GPS lemah, lalu tekan **Cek ulang**.
+- Aplikasi pengubah lokasi (*fake GPS*) ditolak. Lokasi dicatat bersama setiap transaksi.
+
+Kasir dan staf lain tidak dibatasi lokasi, baik di web maupun di aplikasi.
 
 ## Melayani pelanggan
 
@@ -62,7 +62,8 @@ Sebelum pulang, **hitung uang di laci** dan cocokkan dengan angka *Uang tunai ma
 
 ## Untuk admin
 
-- **Kantor Kasir** (menu **Sistem → Kantor Kasir**): tambah kantor, tentukan titiknya (klik peta, geser penanda, atau *Pakai lokasi saya sekarang*) dan **radius** dalam meter (saran 30–100 m). Selama belum ada kantor aktif, kasir bebas lokasi. Begitu ada satu kantor aktif, kasir di APK maupun web wajib berada di radius salah satu kantor. **Superadmin** tidak dibatasi. Penolakan dan lokasi tiap transaksi tercatat di **Riwayat Aktivitas** (*Lokasi kasir saat transaksi* / *Pembayaran kasir ditolak*).
+- **Anak magang**: beri role **kasir-magang** (bukan *kasir*) di Hak Akses. Akunnya otomatis tidak bisa membuka web, dan di aplikasi hanya bisa melayani di area kantor. Pembatasan tetap berlaku walau akun itu juga diberi role lain. Lepas role-nya di hari terakhir magang.
+- **Kantor Kasir** (menu **Sistem → Kantor Kasir**): tentukan titik kantor dan **radius** dalam meter (saran 30–100 m). Selama belum ada kantor aktif, akun magang belum bisa melayani. Penolakan dan lokasi tiap transaksi magang tercatat di **Riwayat Aktivitas**.
 - Peran **kasir** hanya bisa membuka layar kasir dan laporan kasnya sendiri hari ini. Kasir tidak bisa melihat daftar pelanggan, tagihan, atau laporan lain.
 - Admin (hak *Lihat laporan kas semua kasir*) bisa membuka **Laporan Kas** untuk **semua kasir dan tanggal mana pun**, lengkap dengan ringkasan per kasir.
 - Pembayaran kasir tercatat sebagai pembayaran **Tunai** biasa di Laporan Pembayaran, dengan referensi nomor kwitansi KWK. Pembayaran ini **tidak** dihitung sebagai hasil petugas kolektif.

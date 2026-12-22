@@ -31,8 +31,11 @@ final class Permissions
     /** Kasir loket kantor: hanya menerima pembayaran tunai & melihat laporan kas sendiri hari itu. */
     public const CASHIER = 'kasir';
 
+    /** Kasir magang: hanya lewat APK di area kantor; web ditolak (lihat User::isMobileOnly). */
+    public const CASHIER_INTERN = 'kasir-magang';
+
     /** Role bawaan yang tidak boleh dihapus / diganti nama. */
-    public const SYSTEM_ROLES = [self::SUPERADMIN, self::ADMIN, self::OPERATOR, self::COLLECTOR, self::CASHIER];
+    public const SYSTEM_ROLES = [self::SUPERADMIN, self::ADMIN, self::OPERATOR, self::COLLECTOR, self::CASHIER, self::CASHIER_INTERN];
 
     /** @var array<string, array{label: string, permissions: array<string, string>}> */
     public const GROUPS = [
@@ -196,6 +199,9 @@ final class Permissions
             'cashier.operate',
         ],
         // Hanya tugas sendiri: tidak mendapat akses customer, billing, atau modul lain.
+        self::CASHIER_INTERN => [
+            'cashier.operate',
+        ],
         self::COLLECTOR => [
             'collection.tasks', 'collection.visit', 'collection.receive-payment',
         ],

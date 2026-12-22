@@ -82,10 +82,19 @@
         if (!l || !l.available) return null;
         return { latitude: l.latitude, longitude: l.longitude, accuracy: l.accuracy, mocked: !!l.mocked };
     }
+    /** Tombol perbaikan di layar kunci lokasi: izinkan lokasi / nyalakan GPS (null = sembunyikan). */
+    function geoFix(kind) {
+        var b = document.getElementById('kc-geo-fix');
+        if (!b) return;
+        b.hidden = !kind;
+        b.dataset.fix = kind || '';
+        b.innerHTML = kind === 'gps' ? '<i class="bx bx-current-location me-1"></i>Nyalakan lokasi HP' : '<i class="bx bx-map-pin me-1"></i>Izinkan akses lokasi';
+    }
     function geoLock(show, title, text, kind) {
         var lock = document.getElementById('kc-geo');
         if (!lock) return;
         lock.hidden = !show;
+        if (!show || kind === 'checking') geoFix(null);
         if (!show) return;
         lock.querySelector('.bx').className = 'bx ' + (kind === 'checking' ? 'bx-loader-alt bx-spin' : 'bx-map-pin');
         document.getElementById('kc-geo-title').textContent = title;
@@ -101,7 +110,16 @@
             var loc = await readLocation();
             if (!loc) {
                 geo.allowed = false;
-                geoLock(true, 'Lokasi tidak terbaca', 'Nyalakan Lokasi/GPS dan izinkan Skytama Kolektif membaca lokasi (Pengaturan → Aplikasi → Skytama Kolektif → Izin → Lokasi), lalu Cek ulang.');
+                var ps = A.permissionStatus ? await A.permissionStatus() : null;
+                if (ps && ps.location !== 'granted') {
+                    geoLock(true, 'Izin lokasi belum diberikan', 'Ketuk "Izinkan akses lokasi". Bila yang terbuka Pengaturan: Izin → Lokasi → Izinkan, lalu kembali ke aplikasi.');
+                    geoFix('permission');
+                } else if (ps && !ps.locationEnabled) {
+                    geoLock(true, 'Lokasi HP mati', 'Ketuk "Nyalakan lokasi HP", aktifkan "Gunakan lokasi", lalu kembali ke aplikasi.');
+                    geoFix('gps');
+                } else {
+                    geoLock(true, 'Lokasi belum terbaca', 'Sinyal GPS belum didapat. Dekati jendela/pintu sebentar, lalu Cek ulang.');
+                }
                 return false;
             }
             var r = await call('POST', '/api/v1/cashier/location', loc, 15000);
@@ -566,10 +584,19 @@
         var gl = document.createElement('div');
         gl.id = 'kc-geo'; gl.className = 'ka-offline-lock ka-geo-lock'; gl.hidden = true;
         gl.innerHTML = '<div><i class="bx bx-map-pin"></i><h2 class="h5 mt-2" id="kc-geo-title"></h2><p class="small mb-3" id="kc-geo-text"></p>'
+            + '<button class="btn btn-warning d-block w-100 mb-2" id="kc-geo-fix" hidden></button>'
             + '<button class="btn btn-light" id="kc-geo-retry"><i class="bx bx-refresh me-1"></i>Cek ulang</button>'
             + '<div class="mt-3 small"><a class="text-white me-3" href="#/kas">Kas hari ini</a><a class="text-white" href="#/keluar">Keluar akun</a></div></div>';
         document.body.appendChild(gl);
         document.getElementById('kc-geo-retry').addEventListener('click', function () { geoCheck(false); });
+        document.getElementById('kc-geo-fix').addEventListener('click', async function () {
+            var kind = this.dataset.fix;
+            if (kind === 'gps') { if (A.openSettings) await A.openSettings('location'); return; } // dicek ulang saat kembali ke app
+            if (A.requestPermission) {
+                var r = await A.requestPermission('location');
+                if (!r.opened) geoCheck(false); // diizinkan lewat dialog → langsung cek
+            }
+        });
         gl.addEventListener('click', function (e) { if (e.target.closest('a[href]')) gl.hidden = true; });
         if (geo.required) {
             geoCheck(false);

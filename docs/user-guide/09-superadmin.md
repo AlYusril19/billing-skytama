@@ -61,9 +61,11 @@ Menu **Sistem → Aplikasi Kolektif (APK)** mengatur aplikasi Android petugas la
 
 Web, App Offline di browser, dan klien API lain tidak terpengaruh versi minimum.
 
-## 2c. Kantor Kasir (kunci lokasi kasir)
+## 2c. Kasir magang & Kantor Kasir
 
-Menu **Sistem → Kantor Kasir** menentukan di mana kasir boleh melayani pembayaran tunai (APK mode kasir dan loket web). Isi nama kantor, titik di peta, dan radius (10–5.000 m, saran 30–100 m). Kasir di luar radius, dengan akurasi GPS lebih dari ±100 m, atau memakai lokasi palsu tidak bisa menyimpan pembayaran. Superadmin dikecualikan. Nonaktifkan semua kantor untuk mematikan kunci ini. Rincian ada di [Panduan Kasir Loket](11-loket-kasir.md#untuk-admin).
+Beri anak magang role **kasir-magang**. Akun itu tidak bisa membuka web sama sekali, dan di aplikasi Android hanya bisa menyimpan pembayaran dari dalam radius kantor aktif (akurasi GPS maksimal ±100 m, tanpa lokasi palsu). Kasir dan staf lain tidak dibatasi.
+
+Titik dan radius kantor diatur di **Sistem → Kantor Kasir** (10–5.000 m, saran 30–100 m). Tanpa kantor aktif, akun magang belum bisa melayani. Rincian ada di [Panduan Kasir Loket](11-loket-kasir.md#untuk-admin).
 
 ## 3. Riwayat aktivitas & login
 

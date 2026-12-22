@@ -46,7 +46,7 @@ class MobileController extends Controller
             'company' => array_intersect_key(app(PublicCatalogService::class)->company(), array_flip(['name', 'address', 'phone', 'whatsapp'])),
             'receipt_design' => app(\App\Services\Receipts\ReceiptDesignService::class)->forDevice(),
             'app' => app(\App\Services\Mobile\KolektifAppService::class)->forDevice(),
-            // Mode kasir: wajib berada di radius kantor aktif (superadmin bebas). Cek: POST cashier/location.
+            // Mode kasir: akun magang wajib berada di radius kantor aktif (kasir lain bebas). Cek: POST cashier/location.
             'cashier_location_required' => $mode === 'cashier' && app(\App\Services\Cashier\CashierGeofenceService::class)->appliesTo($user),
             'server_time' => now()->toIso8601String(),
         ]]);

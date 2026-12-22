@@ -14,15 +14,6 @@
     </x-slot:actions>
 </x-page-header>
 
-@if($geofence)
-    <div class="alert alert-secondary d-flex align-items-start gap-2" id="geo-status" role="status" aria-live="polite">
-        <i class="bx bx-loader-alt bx-spin mt-1" aria-hidden="true" id="geo-icon"></i>
-        <div class="flex-grow-1"><strong id="geo-title">Memeriksa lokasi…</strong><div class="small" id="geo-text">Kasir hanya bisa melayani di area kantor. Izinkan browser membaca lokasi.</div></div>
-        <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="geo-retry">Cek ulang</button>
-    </div>
-@endif
-@error('location')<div class="alert alert-danger"><i class="bx bx-map-pin me-1"></i>{{ $message }}</div>@enderror
-
 <div class="row g-3 mb-3">
     <div class="col-6 col-md-3"><x-stat label="Transaksi saya hari ini" :value="$today['count']" icon="bx-receipt" /></div>
     <div class="col-6 col-md-3"><x-stat label="Uang tunai di laci" :value="$today['cash_kept']" money icon="bx-wallet" color="success" /></div>
@@ -93,9 +84,6 @@
         <form id="cashier-form" action="{{ route('cashier.store') }}" method="POST" novalidate>
             @csrf
             <input type="hidden" name="customer_id" value="{{ $customer->id }}">
-            <input type="hidden" name="latitude" id="geo-lat">
-            <input type="hidden" name="longitude" id="geo-lng">
-            <input type="hidden" name="accuracy" id="geo-acc">
             <x-card title="3. Pembayaran tunai">
                 <div class="d-flex justify-content-between align-items-baseline mb-3">
                     <span class="text-muted">Total tagihan dipilih</span>
@@ -179,47 +167,6 @@ document.addEventListener('DOMContentLoaded', function () {
         @unless($customer) jQuery(search).select2('open'); @endunless
     }
 
-    // Kunci lokasi kasir: baca lokasi browser, cek ke server, kunci tombol simpan bila di luar kantor.
-    const geo = { required: @json($geofence), allowed: !@json($geofence) };
-    const submitBtn = document.getElementById('cashier-submit');
-    function geoShow(kind, title, text) {
-        const box = document.getElementById('geo-status');
-        if (!box) return;
-        box.className = 'alert d-flex align-items-start gap-2 alert-' + kind;
-        document.getElementById('geo-icon').className = 'bx mt-1 ' + ({ success: 'bx-check-circle', danger: 'bx-error-circle', warning: 'bx-error', secondary: 'bx-loader-alt bx-spin' }[kind]);
-        document.getElementById('geo-title').textContent = title;
-        document.getElementById('geo-text').textContent = text;
-        document.getElementById('geo-retry').classList.toggle('d-none', kind === 'success' || kind === 'secondary');
-        if (submitBtn) submitBtn.disabled = !geo.allowed;
-    }
-    function geoCheck() {
-        geo.allowed = false;
-        geoShow('secondary', 'Memeriksa lokasi…', 'Kasir hanya bisa melayani di area kantor. Izinkan browser membaca lokasi.');
-        if (!navigator.geolocation) { geoShow('danger', 'Lokasi tidak bisa dibaca', 'Browser ini tidak mendukung lokasi. Pakai Chrome terbaru.'); return; }
-        navigator.geolocation.getCurrentPosition(function (p) {
-            const c = { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) };
-            ['lat', 'lng', 'acc'].forEach((k, i) => { const f = document.getElementById('geo-' + k); if (f) f.value = [c.latitude, c.longitude, c.accuracy][i]; });
-            fetch(@json(route('cashier.location')), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
-                body: JSON.stringify(c),
-            }).then((r) => r.json()).then(function (res) {
-                const d = res.data || {};
-                geo.allowed = !!d.allowed;
-                if (d.allowed) geoShow('success', 'Di area kantor' + (d.office ? ': ' + d.office.name : ''), 'Jarak ' + d.distance_m + ' m dari titik kantor (akurasi ±' + d.accuracy_m + ' m).');
-                else geoShow(d.reason === 'low_accuracy' ? 'warning' : 'danger', 'Tidak bisa melayani dari lokasi ini', d.message || 'Lokasi ditolak.');
-            }).catch(() => geoShow('warning', 'Gagal memeriksa lokasi', 'Periksa koneksi, lalu tekan Cek ulang.'));
-        }, function (err) {
-            geoShow('danger', 'Lokasi tidak terbaca', err.code === 1
-                ? 'Izin lokasi ditolak. Klik ikon gembok di samping alamat web → Lokasi → Izinkan, lalu Cek ulang.'
-                : 'Nyalakan lokasi/GPS perangkat, lalu tekan Cek ulang.');
-        }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
-    }
-    if (geo.required) {
-        document.getElementById('geo-retry')?.addEventListener('click', geoCheck);
-        geoCheck();
-    }
-
     // 2–3. Hitung total, kembalian / deposit.
     const form = document.getElementById('cashier-form');
     if (!form) return;
@@ -259,7 +206,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }));
     form.addEventListener('submit', function (e) {
         const received = parseFloat(cash.value || '0');
-        if (geo.required && !geo.allowed) { e.preventDefault(); document.getElementById('geo-status')?.scrollIntoView({ behavior: 'smooth' }); return; }
         if (!(received > 0)) { e.preventDefault(); cash.focus(); return; }
         if (!bills.some((b) => b.checked) && !toDeposit.checked) { e.preventDefault(); alert('Pilih minimal satu tagihan.'); }
     });

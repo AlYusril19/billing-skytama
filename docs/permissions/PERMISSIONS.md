@@ -1,204 +1,204 @@
 # Matriks Role & Permission (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-09 18:55 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-22 09:48 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
-Total **78 permission** dalam 23 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`.
+Total **78 permission** dalam 23 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`, `kasir-magang`.
 
 Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk role sistem (`Permissions::DEFAULTS`). Superadmin juga lolos semua pengecekan lewat `Gate::before` (user dengan role Gudang `superadmin` atau role Billing `superadmin`).
 
 ## Customer
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `customers.view` | Lihat customer & riwayat tagihannya | ✓ | ✓ D | ✓ D |  |  | 6 route |
-| `customers.create` | Tambah customer | ✓ | ✓ D | ✓ D |  |  | 11 route |
-| `customers.update` | Ubah customer | ✓ | ✓ D | ✓ D |  |  | 7 route |
-| `customers.archive` | Arsipkan & pulihkan customer | ✓ | ✓ D |  |  |  | 3 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `customers.view` | Lihat customer & riwayat tagihannya | ✓ | ✓ D | ✓ D |  |  |  | 7 route |
+| `customers.create` | Tambah customer | ✓ | ✓ D | ✓ D |  |  |  | 11 route |
+| `customers.update` | Ubah customer | ✓ | ✓ D | ✓ D |  |  |  | 7 route |
+| `customers.archive` | Arsipkan & pulihkan customer | ✓ | ✓ D |  |  |  |  | 3 route |
 
 ## Rating Pelanggan
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `customer-ratings.view` | Lihat rating pelanggan semu (prioritas gangguan & kandidat undian) | ✓ | ✓ D | ✓ D |  |  | 3 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `customer-ratings.view` | Lihat rating pelanggan semu (prioritas gangguan & kandidat undian) | ✓ | ✓ D | ✓ D |  |  |  | 3 route |
 
 ## Layanan Pelanggan
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `services.view` | Lihat layanan pelanggan | ✓ | ✓ D | ✓ D |  |  | 3 route |
-| `services.create` | Tambah layanan | ✓ | ✓ D | ✓ D |  |  | 6 route |
-| `services.update` | Ubah layanan | ✓ | ✓ D | ✓ D |  |  | 2 route |
-| `services.delete` | Hapus layanan | ✓ | ✓ D |  |  |  | 1 route |
-| `services.first-billing` | Pilih kebijakan tagihan awal (prorata / bulan berikutnya) | ✓ | ✓ D | ✓ D |  |  | ⚠️ tidak dipakai di route (dicek di controller/view) |
-| `services.change-package` | Ubah paket layanan (upgrade / downgrade) | ✓ | ✓ D | ✓ D |  |  | 7 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `services.view` | Lihat layanan pelanggan | ✓ | ✓ D | ✓ D |  |  |  | 3 route |
+| `services.create` | Tambah layanan | ✓ | ✓ D | ✓ D |  |  |  | 6 route |
+| `services.update` | Ubah layanan | ✓ | ✓ D | ✓ D |  |  |  | 2 route |
+| `services.delete` | Hapus layanan | ✓ | ✓ D |  |  |  |  | 1 route |
+| `services.first-billing` | Pilih kebijakan tagihan awal (prorata / bulan berikutnya) | ✓ | ✓ D | ✓ D |  |  |  | ⚠️ tidak dipakai di route (dicek di controller/view) |
+| `services.change-package` | Ubah paket layanan (upgrade / downgrade) | ✓ | ✓ D | ✓ D |  |  |  | 7 route |
 
 ## Paket & Katalog
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `catalog.view` | Lihat paket & katalog layanan | ✓ | ✓ D |  |  |  | 2 route |
-| `catalog.manage` | Kelola paket & katalog layanan | ✓ | ✓ D |  |  |  | 12 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `catalog.view` | Lihat paket & katalog layanan | ✓ | ✓ D |  |  |  |  | 2 route |
+| `catalog.manage` | Kelola paket & katalog layanan | ✓ | ✓ D |  |  |  |  | 12 route |
 
 ## Billing
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `billings.view` | Lihat tagihan & invoice | ✓ | ✓ D | ✓ D |  |  | 9 route |
-| `billing-periods.view` | Lihat periode billing | ✓ | ✓ D | ✓ D |  |  | 3 route |
-| `billing-periods.manage` | Buat periode & generate tagihan | ✓ | ✓ D | ✓ |  |  | 8 route |
-| `billings.suspension` | Proses suspend / toleransi | ✓ | ✓ D | ✓ |  |  | 2 route |
-| `billing.prorate` | Atur konfigurasi prorata | ✓ | ✓ D |  |  |  | ⚠️ tidak dipakai di route (dicek di controller/view) |
-| `billing.opening-balance` | Impor & batalkan saldo awal (migrasi piutang dari pembukuan lama) | ✓ | ✓ D |  |  |  | 12 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `billings.view` | Lihat tagihan & invoice | ✓ | ✓ D | ✓ D |  |  |  | 9 route |
+| `billing-periods.view` | Lihat periode billing | ✓ | ✓ D | ✓ D |  |  |  | 3 route |
+| `billing-periods.manage` | Buat periode & generate tagihan | ✓ | ✓ D | ✓ |  |  |  | 8 route |
+| `billings.suspension` | Proses suspend / toleransi | ✓ | ✓ D | ✓ |  |  |  | 2 route |
+| `billing.prorate` | Atur konfigurasi prorata | ✓ | ✓ D |  |  |  |  | ⚠️ tidak dipakai di route (dicek di controller/view) |
+| `billing.opening-balance` | Impor & batalkan saldo awal (migrasi piutang dari pembukuan lama) | ✓ | ✓ D |  |  |  |  | 12 route |
 
 ## Pembayaran & Pengesahan
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `payments.view` | Lihat daftar & laporan seluruh pembayaran | ✓ | ✓ D | ✓ D |  |  | 8 route |
-| `payments.create` | Catat pembayaran langsung (tanpa persetujuan) | ✓ | ✓ D | ✓ D |  |  | 8 route |
-| `payments.online` | Buat link & pantau pembayaran online (Duitku) | ✓ | ✓ D | ✓ D |  |  | 9 route |
-| `collection.approve-payment` | Sahkan / tolak setoran petugas kolektif menjadi pembayaran | ✓ | ✓ D | ✓ D |  |  | 12 route |
-| `payments.verify` | Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank) | ✓ | ✓ D |  |  |  | 3 route |
-| `payments.manage` | Ubah info pembayaran (bank asal, referensi, catatan) — nominal tidak bisa diubah | ✓ | ✓ D |  |  |  | 3 route |
-| `payments.reconcile` | Rekonsiliasi bank (rekap per bank & verifikasi massal) | ✓ | ✓ D |  |  |  | 1 route |
-| `bank-accounts.manage` | Kelola rekening perusahaan (rekening tujuan transfer) | ✓ | ✓ D |  |  |  | 10 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `payments.view` | Lihat daftar & laporan seluruh pembayaran | ✓ | ✓ D | ✓ D |  |  |  | 8 route |
+| `payments.create` | Catat pembayaran langsung (tanpa persetujuan) | ✓ | ✓ D | ✓ D |  |  |  | 8 route |
+| `payments.online` | Buat link & pantau pembayaran online (Duitku) | ✓ | ✓ D | ✓ D |  |  |  | 9 route |
+| `collection.approve-payment` | Sahkan / tolak setoran petugas kolektif menjadi pembayaran | ✓ | ✓ D | ✓ D |  |  |  | 12 route |
+| `payments.verify` | Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank) | ✓ | ✓ D |  |  |  |  | 3 route |
+| `payments.manage` | Ubah info pembayaran (bank asal, referensi, catatan) — nominal tidak bisa diubah | ✓ | ✓ D |  |  |  |  | 3 route |
+| `payments.reconcile` | Rekonsiliasi bank (rekap per bank & verifikasi massal) | ✓ | ✓ D |  |  |  |  | 1 route |
+| `bank-accounts.manage` | Kelola rekening perusahaan (rekening tujuan transfer) | ✓ | ✓ D |  |  |  |  | 10 route |
 
 ## Kasir (loket tunai kantor)
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `cashier.operate` | Layani pembayaran tunai di loket, cetak kwitansi 58mm & lihat laporan kas sendiri hari ini | ✓ | ✓ D | ✓ D |  | ✓ D | 10 route |
-| `cashier.report` | Lihat laporan kas semua kasir (semua tanggal) | ✓ | ✓ D |  |  |  | 6 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `cashier.operate` | Layani pembayaran tunai di loket, cetak kwitansi 58mm & lihat laporan kas sendiri hari ini | ✓ | ✓ D | ✓ D |  | ✓ D | ✓ D | 12 route |
+| `cashier.report` | Lihat laporan kas semua kasir (semua tanggal) | ✓ | ✓ D |  |  |  |  | 6 route |
 
 ## Kwitansi
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `receipts.reprint` | Cetak ulang kwitansi tanpa batas & setujui permintaan cetak ulang (kasir, kolektif, petugas) | ✓ | ✓ D |  |  |  | 3 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `receipts.reprint` | Cetak ulang kwitansi tanpa batas & setujui permintaan cetak ulang (kasir, kolektif, petugas) | ✓ | ✓ D |  |  |  |  | 3 route |
 
 ## Deposit / Saldo Pelanggan
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `deposits.view` | Lihat saldo, riwayat deposit & alokasi | ✓ | ✓ D | ✓ D |  |  | 8 route |
-| `deposits.create` | Catat deposit pelanggan | ✓ | ✓ D | ✓ D |  |  | 6 route |
-| `deposits.allocate` | Alokasikan saldo ke tagihan | ✓ | ✓ D |  |  |  | 2 route |
-| `deposits.refund` | Refund saldo pelanggan | ✓ | ✓ D |  |  |  | 6 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `deposits.view` | Lihat saldo, riwayat deposit & alokasi | ✓ | ✓ D | ✓ D |  |  |  | 8 route |
+| `deposits.create` | Catat deposit pelanggan | ✓ | ✓ D | ✓ D |  |  |  | 6 route |
+| `deposits.allocate` | Alokasikan saldo ke tagihan | ✓ | ✓ D |  |  |  |  | 2 route |
+| `deposits.refund` | Refund saldo pelanggan | ✓ | ✓ D |  |  |  |  | 6 route |
 
 ## Kompensasi
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `compensations.view` | Lihat kompensasi & laporannya | ✓ | ✓ D | ✓ D |  |  | 4 route |
-| `compensations.create` | Ajukan kompensasi | ✓ | ✓ D | ✓ D |  |  | 5 route |
-| `compensations.approve` | Setujui & batalkan kompensasi | ✓ | ✓ D |  |  |  | 4 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `compensations.view` | Lihat kompensasi & laporannya | ✓ | ✓ D | ✓ D |  |  |  | 4 route |
+| `compensations.create` | Ajukan kompensasi | ✓ | ✓ D | ✓ D |  |  |  | 5 route |
+| `compensations.approve` | Setujui & batalkan kompensasi | ✓ | ✓ D |  |  |  |  | 4 route |
 
 ## Target Penagihan
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `collection-target.view` | Lihat target & realisasi penagihan | ✓ | ✓ D |  |  |  | 2 route |
-| `collection-target.manage` | Atur Target 1 & Target 2 | ✓ | ✓ D |  |  |  | 4 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `collection-target.view` | Lihat target & realisasi penagihan | ✓ | ✓ D |  |  |  |  | 2 route |
+| `collection-target.manage` | Atur Target 1 & Target 2 | ✓ | ✓ D |  |  |  |  | 4 route |
 
 ## Laporan
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `reports.view` | Lihat laporan, piutang & umur piutang | ✓ | ✓ D | ✓ D |  |  | 7 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `reports.view` | Lihat laporan, piutang & umur piutang | ✓ | ✓ D | ✓ D |  |  |  | 7 route |
 
 ## Notifikasi
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `notifications.view` | Lihat riwayat notifikasi | ✓ | ✓ D |  |  |  | 2 route |
-| `notifications.remind` | Kirim pengingat tagihan | ✓ | ✓ D | ✓ D |  |  | 2 route |
-| `notifications.manage` | Kirim ulang, kirim antrian & pesan uji | ✓ | ✓ D |  |  |  | 4 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `notifications.view` | Lihat riwayat notifikasi | ✓ | ✓ D |  |  |  |  | 2 route |
+| `notifications.remind` | Kirim pengingat tagihan | ✓ | ✓ D | ✓ D |  |  |  | 2 route |
+| `notifications.manage` | Kirim ulang, kirim antrian & pesan uji | ✓ | ✓ D |  |  |  |  | 4 route |
 
 ## Jaringan (MikroTik)
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `network.view` | Lihat dashboard jaringan, router, status PPPoE & riwayat tindakan | ✓ | ✓ D | ✓ D |  |  | 19 route |
-| `network.monitoring.view` | Lihat monitoring client & router (halaman dan API, mis. web monitoring Telegram) | ✓ | ✓ D | ✓ D |  |  | 6 route |
-| `network.routers.manage` | Kelola router MikroTik (tambah, ubah, tes koneksi) | ✓ | ✓ D |  |  |  | 10 route |
-| `network.mapping` | Petakan layanan ke PPPoE secret & jalankan sinkronisasi | ✓ | ✓ D |  |  |  | 10 route |
-| `network.actions.request` | Ajukan suspend / restore jaringan | ✓ | ✓ D | ✓ D |  |  | 5 route |
-| `network.actions.approve` | Setujui & jalankan suspend / restore jaringan | ✓ | ✓ D |  |  |  | 6 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `network.view` | Lihat dashboard jaringan, router, status PPPoE & riwayat tindakan | ✓ | ✓ D | ✓ D |  |  |  | 19 route |
+| `network.monitoring.view` | Lihat monitoring client & router (halaman dan API, mis. web monitoring Telegram) | ✓ | ✓ D | ✓ D |  |  |  | 6 route |
+| `network.routers.manage` | Kelola router MikroTik (tambah, ubah, tes koneksi) | ✓ | ✓ D |  |  |  |  | 10 route |
+| `network.mapping` | Petakan layanan ke PPPoE secret & jalankan sinkronisasi | ✓ | ✓ D |  |  |  |  | 14 route |
+| `network.actions.request` | Ajukan suspend / restore jaringan | ✓ | ✓ D | ✓ D |  |  |  | 5 route |
+| `network.actions.approve` | Setujui & jalankan suspend / restore jaringan | ✓ | ✓ D |  |  |  |  | 6 route |
 
 ## Mitra Reseller
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `mitras.view` | Lihat daftar mitra reseller, rincian tarif, dan invoice mitra | ✓ | ✓ D |  |  |  | 14 route |
-| `mitras.manage` | Daftarkan / ubah mitra (bandwidth, tarif admin & BHP USO, cashback), buat / ubah invoice bulanan mitra, dan ajukan take down invoice | ✓ | ✓ D |  |  |  | 22 route |
-| `mitras.invoices.takedown` | Setujui / tolak take down invoice mitra yang belum dibayar (untuk superadmin / owner) | ✓ |  |  |  |  | 4 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `mitras.view` | Lihat daftar mitra reseller, rincian tarif, dan invoice mitra | ✓ | ✓ D |  |  |  |  | 14 route |
+| `mitras.manage` | Daftarkan / ubah mitra (bandwidth, tarif admin & BHP USO, cashback), buat / ubah invoice bulanan mitra, dan ajukan take down invoice | ✓ | ✓ D |  |  |  |  | 22 route |
+| `mitras.invoices.takedown` | Setujui / tolak take down invoice mitra yang belum dibayar (untuk superadmin / owner) | ✓ |  |  |  |  |  | 4 route |
 
 ## Revenue Share Mitra
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `revenue-shares.view` | Lihat cashback / revenue share pelanggan mitra (reseller) | ✓ | ✓ D |  |  |  | 5 route |
-| `revenue-shares.manage` | Ubah nominal & tanggal cair, cairkan, dan batalkan revenue share mitra | ✓ | ✓ D |  |  |  | 6 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `revenue-shares.view` | Lihat cashback / revenue share pelanggan mitra (reseller) | ✓ | ✓ D |  |  |  |  | 5 route |
+| `revenue-shares.manage` | Ubah nominal & tanggal cair, cairkan, dan batalkan revenue share mitra | ✓ | ✓ D |  |  |  |  | 6 route |
 
 ## Konfigurasi
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `configurations.manage` | Lihat & ubah konfigurasi | ✓ | ✓ D |  |  |  | 4 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `configurations.manage` | Lihat & ubah konfigurasi | ✓ | ✓ D |  |  |  |  | 10 route |
 
 ## Hak Akses
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `access.roles` | Kelola role & permission | ✓ | ✓ |  |  |  | 11 route |
-| `access.users` | Atur role user | ✓ | ✓ |  |  |  | 6 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `access.roles` | Kelola role & permission | ✓ | ✓ |  |  |  |  | 11 route |
+| `access.users` | Atur role user | ✓ | ✓ |  |  |  |  | 6 route |
 
 ## Portal Pelanggan
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `portal.view` | Lihat akun portal & permintaan pelanggan | ✓ | ✓ D | ✓ D |  |  | 3 route |
-| `portal.manage` | Undang, setujui, nonaktifkan akun portal & proses permintaan ubah data | ✓ | ✓ D | ✓ D |  |  | 12 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `portal.view` | Lihat akun portal & permintaan pelanggan | ✓ | ✓ D | ✓ D |  |  |  | 3 route |
+| `portal.manage` | Undang, setujui, nonaktifkan akun portal & proses permintaan ubah data | ✓ | ✓ D | ✓ D |  |  |  | 12 route |
 
 ## Audit
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `audit.view` | Lihat riwayat aktivitas & login | ✓ | ✓ D |  |  |  | 5 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `audit.view` | Lihat riwayat aktivitas & login | ✓ | ✓ D |  |  |  |  | 5 route |
 
 ## Petugas Kolektif (tugas sendiri)
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `collection.tasks` | Buka Tugas Saya: daftar tugas, riwayat & pencapaian sendiri | ✓ | ✓ |  | ✓ D |  | 25 route |
-| `collection.visit` | Catat hasil kunjungan & janji bayar | ✓ | ✓ |  | ✓ D |  | 5 route |
-| `collection.receive-payment` | Catat setoran dari pelanggan (menunggu pengesahan) | ✓ | ✓ |  | ✓ D |  | 5 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `collection.tasks` | Buka Tugas Saya: daftar tugas, riwayat & pencapaian sendiri | ✓ | ✓ |  | ✓ D |  |  | 25 route |
+| `collection.visit` | Catat hasil kunjungan & janji bayar | ✓ | ✓ |  | ✓ D |  |  | 5 route |
+| `collection.receive-payment` | Catat setoran dari pelanggan (menunggu pengesahan) | ✓ | ✓ |  | ✓ D |  |  | 5 route |
 
 ## Administrasi Penagihan Kolektif
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `collection.view` | Lihat semua penugasan & monitoring penagihan kolektif | ✓ | ✓ D |  |  |  | 14 route |
-| `collection.assign` | Buat daftar penagihan periode, tugaskan pelanggan & atur PIC desa | ✓ | ✓ D |  |  |  | 8 route |
-| `collection.reassign` | Pindahkan pelanggan antarpetugas | ✓ | ✓ D |  |  |  | 3 route |
-| `collection.collectors` | Tunjuk petugas kolektif & kelola tim | ✓ | ✓ D |  |  |  | 6 route |
-| `collection.report` | Lihat laporan & target penagihan kolektif | ✓ | ✓ D |  |  |  | 4 route |
-| `collection.target-manage` | Atur target petugas & tim kolektif | ✓ | ✓ D |  |  |  | 2 route |
-| `collection.location` | Lihat Peta Petugas: lokasi saat bertugas & geotag kunjungan (data pribadi, diaudit) | ✓ | ✓ D |  |  |  | 3 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `collection.view` | Lihat semua penugasan & monitoring penagihan kolektif | ✓ | ✓ D |  |  |  |  | 14 route |
+| `collection.assign` | Buat daftar penagihan periode, tugaskan pelanggan & atur PIC desa | ✓ | ✓ D |  |  |  |  | 8 route |
+| `collection.reassign` | Pindahkan pelanggan antarpetugas | ✓ | ✓ D |  |  |  |  | 3 route |
+| `collection.collectors` | Tunjuk petugas kolektif & kelola tim | ✓ | ✓ D |  |  |  |  | 6 route |
+| `collection.report` | Lihat laporan & target penagihan kolektif | ✓ | ✓ D |  |  |  |  | 4 route |
+| `collection.target-manage` | Atur target petugas & tim kolektif | ✓ | ✓ D |  |  |  |  | 2 route |
+| `collection.location` | Lihat Peta Petugas: lokasi saat bertugas & geotag kunjungan (data pribadi, diaudit) | ✓ | ✓ D |  |  |  |  | 3 route |
 
 ## Landing Page
 
-| Permission | Arti | superadmin | admin | operator | kolektif | kasir | Dipakai di route |
-|---|---|---|---|---|---|---|---|
-| `landing.view` | Lihat konfigurasi landing page | ✓ | ✓ D |  |  |  | 14 route |
-| `landing.settings` | Ubah pengaturan landing page (WA admin/sales, profil, SEO, area jangkauan) | ✓ | ✓ D |  |  |  | 2 route |
-| `landing.banners` | Kelola slider / banner | ✓ | ✓ D |  |  |  | 8 route |
-| `landing.services` | Kelola layanan tambahan | ✓ | ✓ D |  |  |  | 12 route |
-| `landing.posts` | Kelola berita & acara | ✓ | ✓ D |  |  |  | 14 route |
-| `landing.gallery` | Kelola galeri dokumentasi | ✓ | ✓ D |  |  |  | 10 route |
-| `landing.promos` | Kelola promo paket internet | ✓ | ✓ D |  |  |  | 12 route |
-| `landing.packages` | Kelola tampilan & status publikasi paket di landing page | ✓ | ✓ D |  |  |  | 6 route |
+| Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
+|---|---|---|---|---|---|---|---|---|
+| `landing.view` | Lihat konfigurasi landing page | ✓ | ✓ D |  |  |  |  | 14 route |
+| `landing.settings` | Ubah pengaturan landing page (WA admin/sales, profil, SEO, area jangkauan) | ✓ | ✓ D |  |  |  |  | 2 route |
+| `landing.banners` | Kelola slider / banner | ✓ | ✓ D |  |  |  |  | 8 route |
+| `landing.services` | Kelola layanan tambahan | ✓ | ✓ D |  |  |  |  | 12 route |
+| `landing.posts` | Kelola berita & acara | ✓ | ✓ D |  |  |  |  | 14 route |
+| `landing.gallery` | Kelola galeri dokumentasi | ✓ | ✓ D |  |  |  |  | 10 route |
+| `landing.promos` | Kelola promo paket internet | ✓ | ✓ D |  |  |  |  | 12 route |
+| `landing.packages` | Kelola tampilan & status publikasi paket di landing page | ✓ | ✓ D |  |  |  |  | 6 route |
 
 ## Ketergantungan (`Permissions::REQUIRES`)
 
