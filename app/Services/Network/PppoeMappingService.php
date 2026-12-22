@@ -92,6 +92,8 @@ class PppoeMappingService
                 : null;
 
             $changedTarget = $connection->network_router_id !== $router->id || $connection->pppoe_username !== $username;
+            // Salinan pemetaan lama, agar secret yang dilepas bisa dipilih lagi.
+            $released = $changedTarget && $connection->isMapped() ? clone $connection : null;
 
             $connection->fill([
                 'network_router_id' => $router->id,
@@ -126,6 +128,10 @@ class PppoeMappingService
             $connection->last_synced_at = now();
             $connection->save();
 
+            if ($released) {
+                $this->sync->releaseSecret($released);
+            }
+
             $this->audit->record('network.mapped', 'network', $service, $old, [
                 'router' => $router->name,
                 'network_router_id' => $router->id,
@@ -148,6 +154,8 @@ class PppoeMappingService
 
         $old = ['network_router_id' => $connection->network_router_id, 'pppoe_username' => $connection->pppoe_username];
 
+        $released = clone $connection;
+
         $this->monitor->closeDownEvent($connection, 'unmapped');
         $connection->forceFill([
             'network_router_id' => null,
@@ -164,6 +172,8 @@ class PppoeMappingService
             'mapped_at' => null,
             'mapped_by' => null,
         ])->save();
+
+        $this->sync->releaseSecret($released);
 
         $this->audit->record('network.unmapped', 'network', $service, $old, null, "{$service->service_number} · {$old['pppoe_username']}");
     }

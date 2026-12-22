@@ -111,6 +111,41 @@ class PppoeMatchSuggestionTest extends NetworkTestCase
             ->assertSessionHas('success', fn ($m) => str_contains($m, 'Tidak ada lagi layanan'));
     }
 
+    public function test_secret_yang_dilepas_karena_salah_petakan_muncul_lagi_tanpa_sync_ulang(): void
+    {
+        $router = $this->makeRouter();
+        $sync = app(NetworkSyncService::class);
+        $budi = $this->makeService($this->makeCustomer(['name' => 'Budi Santoso']), $this->user);
+        $siti = $this->makeService($this->makeCustomer(['name' => 'Siti Aminah']), $this->user);
+        $this->fake->addSecret($router, 'budi-santoso', '20M');
+        $this->fake->addSecret($router, 'siti-aminah', '10M');
+        $this->fake->addSecret($router, 'gone-secret', '10M');
+
+        // Salah petakan: Budi dipasang ke secret Siti, lalu router disinkronkan.
+        $this->put(route('network.mappings.update', $budi), ['network_router_id' => $router->id, 'pppoe_username' => 'siti-aminah']);
+        $sync->sync($router);
+        $names = fn () => array_column($sync->unmatchedSecrets($router), 'name');
+        $this->assertNotContains('siti-aminah', $names());
+
+        // Diperbaiki: Budi dipindah ke secretnya sendiri → secret Siti langsung bisa dipilih lagi.
+        $this->put(route('network.mappings.update', $budi), ['network_router_id' => $router->id, 'pppoe_username' => 'budi-santoso'])
+            ->assertSessionHasNoErrors();
+        $this->assertContains('siti-aminah', $names());
+        $this->assertNotContains('budi-santoso', $names());
+        $this->get(route('network.mappings.edit', $siti))->assertOk()->assertSee('siti-aminah');
+
+        // Hapus pemetaan juga mengembalikan secret ke daftar.
+        $this->delete(route('network.mappings.destroy', $budi));
+        $this->assertContains('budi-santoso', $names());
+
+        // Secret yang menurut snapshot sudah hilang dari router tidak dikembalikan.
+        $this->put(route('network.mappings.update', $siti), ['network_router_id' => $router->id, 'pppoe_username' => 'gone-secret']);
+        $sync->sync($router);
+        $siti->fresh()->connection->forceFill(['secret_exists' => false])->saveQuietly();
+        $this->delete(route('network.mappings.destroy', $siti));
+        $this->assertNotContains('gone-secret', $names());
+    }
+
     public function test_api_saran_pasangan_dan_konfirmasi(): void
     {
         $this->withoutMiddleware(ThrottleRequests::class);

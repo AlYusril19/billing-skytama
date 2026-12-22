@@ -179,6 +179,49 @@ class NetworkSyncService
         ));
     }
 
+    /**
+     * Kembalikan secret yang dilepas dari sebuah layanan (pemetaan diganti / dihapus)
+     * ke daftar "belum dipetakan" milik sync terakhir, supaya langsung bisa dipilih
+     * lagi tanpa menunggu sinkronisasi berikutnya. Secret yang menurut snapshot
+     * sudah tidak ada di router tidak dikembalikan.
+     */
+    public function releaseSecret(ServiceConnection $released): void
+    {
+        $routerId = $released->network_router_id;
+        $name = (string) $released->pppoe_username;
+
+        if (! $routerId || $name === '' || $released->secret_exists === false) {
+            return;
+        }
+
+        $log = NetworkSyncLog::query()
+            ->where('network_router_id', $routerId)
+            ->where('type', NetworkSyncLog::TYPE_SYNC)
+            ->where('status', 'succeeded')
+            ->latest('id')
+            ->first();
+
+        if ($log === null) {
+            return;
+        }
+
+        $details = $log->details ?? [];
+        $unmatched = $details['unmatched_secrets'] ?? [];
+
+        if (in_array($name, array_column($unmatched, 'name'), true)) {
+            return;
+        }
+
+        $unmatched[] = [
+            'name' => $name,
+            'profile' => $released->secret_profile,
+            'disabled' => (bool) $released->secret_disabled,
+        ];
+        $details['unmatched_secrets'] = $unmatched;
+
+        $log->forceFill(['details' => $details])->saveQuietly();
+    }
+
     /** Layanan yang masih aktif / suspend tetapi belum dipetakan. */
     public function unmappedServicesCount(): int
     {
