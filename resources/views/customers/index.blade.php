@@ -28,9 +28,9 @@
 </x-page-header>
 
 <x-filter :action="route('customers.index')">
-    <x-form.search label="Cari customer" placeholder="Kode, nama, atau no. HP" />
+    <x-form.search col="col-12 col-xl-3" label="Cari customer" placeholder="Kode, nama, atau no. HP" />
 
-    <div class="col-md-3">
+    <div class="col-md-4 col-xl-2">
         <label for="filter-status" class="form-label">Status</label>
         <select id="filter-status" name="status" class="form-select">
             <option value="">Semua status</option>
@@ -40,7 +40,25 @@
         </select>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-md-4 col-xl-3">
+        <label for="filter-package" class="form-label">Layanan</label>
+        <select id="filter-package" name="package" class="form-select">
+            <option value="">Semua layanan</option>
+            <option value="none" @selected(request('package') === 'none')>Belum ada layanan</option>
+            @foreach($catalogs as $catalog)
+                <optgroup label="{{ $catalog->name }}">
+                    @if($catalog->packages->count() > 1)
+                        <option value="catalog-{{ $catalog->id }}" @selected(request('package') === 'catalog-'.$catalog->id)>Semua {{ $catalog->name }}</option>
+                    @endif
+                    @foreach($catalog->packages as $package)
+                        <option value="{{ $package->id }}" @selected(request('package') === (string) $package->id)>{{ $package->name }}@unless($package->is_active) (nonaktif)@endunless</option>
+                    @endforeach
+                </optgroup>
+            @endforeach
+        </select>
+    </div>
+
+    <div class="col-md-4 col-xl-2">
         <label for="filter-village" class="form-label">Desa</label>
         <select id="filter-village" name="village" class="form-select">
             <option value="">Semua desa</option>

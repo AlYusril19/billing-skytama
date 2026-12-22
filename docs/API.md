@@ -284,6 +284,7 @@ Objek layanan (`services[]`):
 | `search` | Cari di kode, nama KTP, nama alias, no. HP |
 | `status` | `prospect` \| `active` \| `inactive` |
 | `village` | Kunci desa dari `GET /customers/stats` (huruf kecil, spasi dirapikan; ejaan desa yang berbeda tetap satu desa). `-` = pelanggan tanpa desa |
+| `package` | Filter layanan: ID paket, `catalog-{id}` (semua paket di katalog itu), atau `none` (belum punya layanan) |
 | `include_archived` | `1` = ikut tampilkan customer yang diarsipkan |
 | `per_page`, `page` | Pagination |
 

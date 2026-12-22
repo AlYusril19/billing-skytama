@@ -24,6 +24,7 @@ class CustomerController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:'.implode(',', array_keys(Customer::STATUSES))],
             'village' => ['nullable', 'string', 'max:150'],
+            'package' => $this->customerService::PACKAGE_FILTER_RULES,
         ]);
 
         // Tombol "Kembali" di halaman aksi customer kembali ke tabel dengan filter yang sama.
@@ -33,6 +34,7 @@ class CustomerController extends Controller
             'customers' => $this->customerService->filter($filters),
             'statuses' => Customer::STATUSES,
             'villages' => app(CustomerStatsService::class)->villageOptions(),
+            'catalogs' => $this->customerService->packageOptions(),
         ]);
     }
 

@@ -34,6 +34,7 @@ class CustomerController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:prospect,active,inactive'],
             'village' => ['nullable', 'string', 'max:150'],
+            'package' => $this->customerService::PACKAGE_FILTER_RULES,
             'include_archived' => ['nullable', 'boolean'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);

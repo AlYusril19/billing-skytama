@@ -174,6 +174,10 @@ Menu **Master Data → Rekening Perusahaan** (hak *Kelola rekening perusahaan*).
 
 Di **Sistem → Notifikasi** Anda bisa melihat antrian pesan dan statusnya (menunggu, terkirim, gagal). Halaman ini live. Pesan gagal bisa dikirim lagi dengan tombol **Kirim Ulang**. Untuk tagihan tertentu, gunakan tombol **Kirim Pengingat** di detail tagihan.
 
+### Menyaring daftar customer
+
+Di menu **Customer**, daftar bisa disaring dengan **Status**, **Layanan** (satu paket, semua paket dalam satu katalog, atau *Belum ada layanan*), dan **Desa**. Semua filter bisa digabung dengan pencarian.
+
 ### Mengisi nama alias sekaligus
 
 Untuk pelanggan lama yang di lapangan dikenal dengan nama lain, buka **Customer → Isi Nama Alias**:

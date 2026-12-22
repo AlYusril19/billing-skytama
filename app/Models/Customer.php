@@ -181,6 +181,16 @@ class Customer extends Model
         });
     }
 
+    /** Filter layanan: ID paket, "catalog-{id}" = semua paket di katalog itu, "none" = belum punya layanan. */
+    public function scopePackageKey($query, ?string $key)
+    {
+        return $query->when($key !== null && $key !== '', fn ($q) => match (true) {
+            $key === 'none' => $q->whereDoesntHave('services'),
+            str_starts_with($key, 'catalog-') => $q->whereHas('services.package', fn ($p) => $p->where('service_catalog_id', (int) substr($key, 8))),
+            default => $q->whereHas('services', fn ($s) => $s->where('service_package_id', (int) $key)),
+        });
+    }
+
     public function scopeStatus($query, $status)
     {
         return $query->when($status, function ($q) use ($status) {

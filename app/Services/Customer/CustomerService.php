@@ -6,6 +6,7 @@ use App\Helpers\CodeGenerator;
 use App\Models\Customer;
 use App\Models\CustomerService as CustomerServiceModel;
 use App\Models\NetworkAction;
+use App\Models\ServiceCatalog;
 use App\Services\CustomerService\ServiceStatusHistory;
 use App\Services\Network\NetworkActionService;
 use Illuminate\Support\Collection;
@@ -120,7 +121,8 @@ class CustomerService
     /**
      * Pencarian customer dengan filter (dipakai oleh API).
      *
-     * Filter: search, status, village (kunci desa, "-" = tanpa desa), include_archived, per_page (maks 100).
+     * Filter: search, status, village (kunci desa, "-" = tanpa desa), package (ID paket, "catalog-{id}", "none"),
+     * include_archived, per_page (maks 100).
      */
     public function filter(array $filters)
     {
@@ -138,6 +140,7 @@ class CustomerService
             ->search($filters['search'] ?? null)
             ->status($filters['status'] ?? null)
             ->villageKey($filters['village'] ?? null)
+            ->packageKey($filters['package'] ?? null)
             ->with('services.package')
             ->withCount([
                 'billings as unpaid_billings_count' => fn ($query) => $query->where('status', 'unpaid'),
@@ -145,6 +148,27 @@ class CustomerService
             ->latest()
             ->paginate($perPage)
             ->withQueryString();
+    }
+
+    /** Aturan validasi filter layanan (lihat Customer::scopePackageKey). */
+    public const PACKAGE_FILTER_RULES = ['nullable', 'string', 'regex:/^(none|(catalog-)?\d{1,18})$/'];
+
+    /**
+     * Katalog & paket untuk pilihan filter layanan: paket aktif, plus paket nonaktif yang masih dipakai.
+     * Tanpa paket mitra reseller (menu sendiri).
+     *
+     * @return Collection<int, ServiceCatalog>
+     */
+    public function packageOptions(): Collection
+    {
+        return ServiceCatalog::query()->withoutMitra()
+            ->with(['packages' => fn ($q) => $q
+                ->where(fn ($q) => $q->where('is_active', true)->orWhereHas('customerServices'))
+                ->orderBy('name')])
+            ->orderBy('name')
+            ->get()
+            ->filter(fn (ServiceCatalog $catalog) => $catalog->packages->isNotEmpty())
+            ->values();
     }
 
     /**
