@@ -136,6 +136,8 @@ class AuditLog extends Model
         'deposit.refunded' => 'Refund saldo',
         'billing.prorated' => 'Tagihan prorata dibuat',
         'billing.adjusted' => 'Nominal tagihan disesuaikan',
+        'billing.taken_down' => 'Tagihan di-take down',
+        'billing.corrected' => 'Layanan & tagihan dikoreksi',
         'service.package_changed' => 'Paket layanan diubah',
         'service.package_change_scheduled' => 'Ubah paket dijadwalkan',
         'service.package_change_cancelled' => 'Jadwal ubah paket dibatalkan',

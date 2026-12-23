@@ -52,6 +52,24 @@ class BillingNotifier
     }
 
     /**
+     * Kirim ulang info tagihan setelah koreksi salah input (dipilih admin). Kunci dedupe per koreksi, karena
+     * pesan tagihan pertama untuk invoice yang sama sudah pernah dikirim.
+     *
+     * @param  iterable<Billing>  $billings
+     */
+    public function invoicesCorrected(iterable $billings): int
+    {
+        $count = 0;
+
+        foreach ($billings as $billing) {
+            $billing->loadMissing(['customer', 'billingPeriod']);
+            $count += $this->queueForBilling($billing, 'invoice_issued', "invoice_issued:billing:{$billing->id}:koreksi:".now()->format('YmdHis')) ? 1 : 0;
+        }
+
+        return $count;
+    }
+
+    /**
      * Pengingat otomatis harian (dipanggil `notifications:send-reminders`).
      *
      * @return array{due: int, overdue: int}

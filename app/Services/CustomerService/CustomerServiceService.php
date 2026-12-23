@@ -144,7 +144,7 @@ class CustomerServiceService
      * Paket dedicated: harga bulanan = harga pokok kesepakatan + komponen (admin, BHP USO, …).
      * Paket biasa: rincian dikosongkan, harga bulanan dari input.
      */
-    private function pricing(array $data): array
+    public function pricing(array $data): array
     {
         if (! array_key_exists('service_package_id', $data)) {
             return $data;

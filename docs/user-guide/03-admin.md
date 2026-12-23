@@ -57,6 +57,22 @@ Untuk pembayaran yang **salah dicatat** (salah tagihan, salah nominal, tercatat 
 
 Hanya **input manual** dari form pembayaran admin (tunai, transfer, QRIS, lainnya) yang bisa dibatalkan. Tidak bisa: pembayaran dari saldo deposit, Duitku, Kasir Loket, setoran petugas kolektif, konfirmasi transfer mitra, pembayaran yang kelebihannya sudah menjadi saldo deposit, dan tagihan mitra yang revenue share-nya sudah dicairkan. Setelah dibatalkan, catat ulang pembayaran yang benar seperti biasa.
 
+## 2c. Membetulkan tagihan karena salah input layanan
+
+Untuk layanan pelanggan biasa yang **salah diinput** (paket, harga, tanggal aktivasi, atau aturan bayar) dan tagihannya terlanjur terbit. Cukup admin, tidak perlu persetujuan.
+
+1. Buka detail tagihan yang salah, lalu klik **Take Down & Koreksi**. Bila beberapa tagihan salah, mulai dari yang **paling lama**.
+2. Pilih salah satu:
+   - **Betulkan layanan & terbitkan ulang**: isi data layanan yang benar. Tagihan ini dan tagihan sesudahnya dihitung ulang; nomor invoicenya tetap.
+   - **Batalkan tagihan saja**: bulan itu tidak ditagih dan layanan tidak berubah.
+3. Periksa kotak **Sebelum → sesudah**, tulis alasannya, lalu simpan. Centang kirim WhatsApp bila pelanggan perlu menerima tagihan yang benar.
+
+Tagihan yang dibatalkan bisa ditagih lagi dengan tombol **Terbitkan Ulang** di detailnya. Bila paketnya berganti, sesuaikan profile PPPoE di router.
+
+**Tidak bisa** bila tagihan (atau tagihan sesudahnya) sudah ada pembayaran, ada setoran kolektif yang menunggu, periodenya sudah ditutup, atau sudah dihitung ulang karena suspend / restore. Pembayaran input manual yang salah bisa [dibatalkan dulu](#2b-membatalkan-pembayaran-yang-salah-input). Tanggal aktivasi dan aturan bayar hanya bisa dibetulkan dari tagihan paling lama. Invoice mitra tetap lewat menu Mitra Reseller.
+
+Pelanggan yang memang **pindah paket** (bukan salah input) tetap memakai **Ubah Paket**.
+
 ## 3. Review Suspend: bersikap tegas tapi manusiawi
 
 Pelanggan muncul di **Review Suspend** setelah melewati jatuh tempo lebih dari batas hari di Konfigurasi (bawaan 15 hari). Jatuh tempo bisa diberi jarak dari tanggal tagih di Konfigurasi (*Jatuh tempo (hari setelah tanggal tagihan)*), mis. tagihan tanggal 5 jatuh tempo tanggal 15. Untuk tiap pelanggan Anda punya dua pilihan:

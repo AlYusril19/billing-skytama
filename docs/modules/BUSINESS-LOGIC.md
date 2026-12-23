@@ -123,6 +123,15 @@ Status tagihan yang disimpan: `unpaid`, `paid`, `cancelled`.
 - Aktif bila `config:prorate_enabled = 1`. Bayar di akhir selalu prorata.
 - Rincian perhitungan disimpan di `billings.prorate_snapshot`.
 
+### Take down & koreksi salah input (`BillingCorrectionService`, 2026-12-23)
+
+- Khusus pelanggan biasa, izin `billings.takedown` (bawaan admin), **tanpa persetujuan**. Invoice mitra tetap lewat `MitraTakedownService` dengan persetujuan.
+- *Koreksi*: layanan dibetulkan (paket, harga, aktivasi, aturan bayar), lalu tagihan terpilih dan tagihan aktif sesudahnya dihitung ulang di baris yang sama (nomor invoice tetap, karena satu layanan = satu tagihan per periode). Siklus tanpa hari layanan → `cancelled`; siklus yang terlewat setelah aktivasi / aturan bayar bergeser → tagihan baru (maks 3).
+- *Batalkan saja*: tagihan → `cancelled`, kompensasinya dilepas. Generate tidak membuatnya lagi; terbitkan ulang lewat koreksi.
+- Ditolak bila ada pembayaran / alokasi saldo / setoran menunggu, periode ditutup, saldo awal, atau sudah diprorata suspend / restore.
+- Aktivasi & aturan bayar hanya bisa diubah dari tagihan paling lama, agar masa layanan tidak tertagih dua kali.
+- Bila ada riwayat Ubah Paket, perubahan sejak awal siklus itu dibatalkan dan diganti satu baris koreksi (`pricingFor` membaca harga dari riwayat).
+
 ### Perubahan status layanan (`ServiceBillingLifecycle`)
 
 | Kejadian | Bayar di awal (prepaid, hanya bila prorata aktif kecuali putus) | Bayar di akhir (postpaid) |

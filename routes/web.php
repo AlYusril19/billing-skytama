@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\FinanceController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\BillingCorrectionController;
 use App\Http\Controllers\BillingPeriodController;
 use App\Http\Controllers\CashierController;
 use App\Http\Controllers\Collection\OfflineAppController;
@@ -504,6 +505,13 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         Route::put('revenue-shares/{revenueShare}', [RevenueShareController::class, 'update'])->name('revenue-shares.update');
         Route::post('revenue-shares/{revenueShare}/pay', [RevenueShareController::class, 'pay'])->name('revenue-shares.pay');
         Route::post('revenue-shares/{revenueShare}/cancel', [RevenueShareController::class, 'cancel'])->name('revenue-shares.cancel');
+    });
+
+    // Take down & koreksi tagihan pelanggan biasa yang salah input layanan (admin, tanpa persetujuan).
+    Route::middleware('perm:billings.takedown')->group(function () {
+        Route::get('billings/{billing}/koreksi', [BillingCorrectionController::class, 'create'])->name('billings.correction');
+        Route::post('billings/{billing}/koreksi/pratinjau', [BillingCorrectionController::class, 'preview'])->name('billings.correction.preview');
+        Route::post('billings/{billing}/koreksi', [BillingCorrectionController::class, 'store'])->middleware('throttle:action')->name('billings.correction.store');
     });
 
     // ── Target penagihan ──────────────────────────────────────────────────

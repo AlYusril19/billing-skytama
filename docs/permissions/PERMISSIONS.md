@@ -1,9 +1,9 @@
 # Matriks Role & Permission (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-22 09:48 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-23 06:28 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
-Total **79 permission** dalam 23 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`, `kasir-magang`.
+Total **80 permission** dalam 23 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`, `kasir-magang`.
 
 Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk role sistem (`Permissions::DEFAULTS`). Superadmin juga lolos semua pengecekan lewat `Gate::before` (user dengan role Gudang `superadmin` atau role Billing `superadmin`).
 
@@ -48,6 +48,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `billing-periods.view` | Lihat periode billing | ✓ | ✓ D | ✓ D |  |  |  | 3 route |
 | `billing-periods.manage` | Buat periode & generate tagihan | ✓ | ✓ D | ✓ |  |  |  | 8 route |
 | `billings.suspension` | Proses suspend / toleransi | ✓ | ✓ D | ✓ |  |  |  | 2 route |
+| `billings.takedown` | Take down & koreksi tagihan pelanggan biasa yang salah input (tanpa persetujuan) | ✓ | ✓ D |  |  |  |  | 3 route |
 | `billing.prorate` | Atur konfigurasi prorata | ✓ | ✓ D |  |  |  |  | ⚠️ tidak dipakai di route (dicek di controller/view) |
 | `billing.opening-balance` | Impor & batalkan saldo awal (migrasi piutang dari pembukuan lama) | ✓ | ✓ D |  |  |  |  | 12 route |
 
@@ -211,6 +212,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `collection.reassign` | `collection.view` |
 | `collection.collectors` | `collection.view` |
 | `collection.target-manage` | `collection.report` |
+| `billings.takedown` | `billings.view` |
 | `payments.verify` | `payments.view` |
 | `payments.manage` | `payments.view` |
 | `payments.cancel-approve` | `payments.view` |

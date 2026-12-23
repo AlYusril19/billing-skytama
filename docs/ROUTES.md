@@ -374,6 +374,9 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/bank-accounts/{bank_account}/edit` | bank-accounts.edit | bank-accounts.manage |  | CompanyBankAccount@edit |
 | GET | `/billings/payment-matrix` | billings.payment-matrix | reports.view / collection.view / collection.report / collection.tasks |  | PaymentMatrix@index |
 | GET | `/billings/payment-matrix/export` | billings.payment-matrix.export | reports.view / collection.view / collection.report / collection.tasks | action | PaymentMatrix@export |
+| GET | `/billings/{billing}/koreksi` | billings.correction | billings.takedown |  | BillingCorrection@create |
+| POST | `/billings/{billing}/koreksi` | billings.correction.store | billings.takedown | action | BillingCorrection@store |
+| POST | `/billings/{billing}/koreksi/pratinjau` | billings.correction.preview | billings.takedown |  | BillingCorrection@preview |
 | GET | `/billings/{billing}/kwitansi` | billings.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@latest |
 | GET | `/configurations/aplikasi-kolektif` | configurations.kolektif-app | configurations.manage |  | KolektifApp@edit |
 | PUT | `/configurations/aplikasi-kolektif` | configurations.kolektif-app.update | configurations.manage | action | KolektifApp@update |

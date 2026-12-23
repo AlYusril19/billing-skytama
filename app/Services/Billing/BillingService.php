@@ -306,6 +306,45 @@ class BillingService
         ];
     }
 
+    /** Jatuh tempo akhir satu rencana tagihan ($dueDate = hasil dueDateFor()). */
+    public function dueDateForPlan(Carbon $dueDate, array $plan): Carbon
+    {
+        // Tagihan akhir (bayar di akhir, suspend / putus): jatuh tempo hari itu.
+        if (! empty($plan['due_date'])) {
+            return Carbon::parse($plan['due_date']);
+        }
+
+        // Tagihan prorata tidak boleh jatuh tempo sebelum layanan mulai: layanan yang mulai setelah
+        // tanggal tagihan jatuh tempo di hari pertamanya + tenggang due_after_days yang sama.
+        $firstDay = Carbon::parse($plan['snapshot']['segments'][0][0]);
+        $grace = $this->dueAfterDays();
+
+        return $firstDay->gt($dueDate->copy()->subDays($grace)) ? $firstDay->copy()->addDays($grace) : $dueDate;
+    }
+
+    /**
+     * Tagihan baru untuk siklus yang terlewat setelah salah input layanan dikoreksi. Dipanggil di dalam transaksi
+     * BillingCorrectionService; kompensasi, saldo & notifikasi diurus pemanggil.
+     *
+     * @return int|null ID tagihan; null = periode itu ternyata sudah punya tagihan layanan ini
+     */
+    public function createCorrected(BillingPeriod $period, CustomerService $service, array $plan, int $userId): ?int
+    {
+        $locked = BillingPeriod::query()->whereKey($period->getKey())->lockForUpdate()->firstOrFail();
+        if (Billing::withTrashed()->where('billing_period_id', $locked->id)->where('customer_service_id', $service->id)->exists()) {
+            return null;
+        }
+
+        return $this->createBilling(
+            $locked,
+            $service,
+            $this->formatInvoiceNumber($this->invoicePrefix(), $locked, $this->lastInvoiceSequence($locked) + 1),
+            $this->dueDateFor($locked, $service),
+            $userId,
+            $plan
+        );
+    }
+
     private function createBilling(
         BillingPeriod $period,
         CustomerService $service,
@@ -315,19 +354,7 @@ class BillingService
         array $plan
     ): int {
         $snapshot = $plan['snapshot'];
-        $firstDay = Carbon::parse($snapshot['segments'][0][0]);
-
-        // Tagihan prorata tidak boleh jatuh tempo sebelum layanan mulai: layanan yang mulai setelah
-        // tanggal tagihan jatuh tempo di hari pertamanya + tenggang due_after_days yang sama.
-        $grace = $this->dueAfterDays();
-        if ($firstDay->gt($dueDate->copy()->subDays($grace))) {
-            $dueDate = $firstDay->copy()->addDays($grace);
-        }
-
-        // Tagihan akhir (bayar di akhir, suspend / putus): jatuh tempo hari itu.
-        if (! empty($plan['due_date'])) {
-            $dueDate = Carbon::parse($plan['due_date']);
-        }
+        $dueDate = $this->dueDateForPlan($dueDate, $plan);
 
         return Billing::create([
             'billing_period_id' => $period->id,

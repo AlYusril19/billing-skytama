@@ -26,6 +26,13 @@
             </form>
         @endif
         @endcan
+        @can('billings.takedown')
+        @if($billing->status !== 'paid' && (float) $totalPaid == 0.0 && ! $billing->isOpening() && ! $billing->isMitraInvoice())
+            <a href="{{ route('billings.correction', $billing) }}" class="btn btn-outline-danger">
+                <i class="bx bx-revision me-1" aria-hidden="true"></i>{{ $billing->status === 'cancelled' ? 'Terbitkan Ulang' : 'Take Down & Koreksi' }}
+            </a>
+        @endif
+        @endcan
         @can('payments.create')
         @if($billing->status === 'unpaid')
             <a href="{{ route('billings.payments.create', $billing) }}" class="btn btn-success">
@@ -52,6 +59,8 @@
             <x-status-badge type="billing" :status="$billing->status" :overdue="$billing->isOverdue()" class="fs-6" />
             @if($billing->isOverdue())
                 <small class="text-danger d-block mt-1">{{ $billing->daysPastDue() }} hari lewat jatuh tempo</small>
+            @elseif($billing->status === 'cancelled' && ($takedown = $billing->prorate_snapshot['takedown'] ?? null))
+                <small class="text-muted d-block mt-1">{{ \Carbon\Carbon::parse($takedown['at'])->format('d/m/Y H:i') }} oleh {{ $takedown['by'] }}: {{ $takedown['reason'] }}</small>
             @elseif($billing->paid_at)
                 <small class="text-muted d-block mt-1">Lunas {{ $billing->paid_at->format('d/m/Y') }}</small>
             @endif
