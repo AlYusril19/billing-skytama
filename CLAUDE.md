@@ -14,9 +14,12 @@ Port dev 8081, DB clone `by_claude_billing` (jangan sentuh DB `billing` asli).
   - **MAJOR** naik bila ada perubahan besar yang merombak arsitektur atau tidak kompatibel dengan versi lama:
     perombakan total tampilan, respons/kontrak API berubah sehingga web lain wajib ikut diubah, atau alur lama
     dihapus. MINOR dan PATCH kembali ke 0.
-  - **MINOR** naik untuk fitur atau menu baru yang kompatibel ke belakang. PATCH kembali ke 0.
-  - **PATCH** naik untuk perbaikan bug, peningkatan performa, tambalan keamanan, perbaikan kecil tampilan, atau
-    dokumentasi, tanpa fitur baru.
+  - **MINOR** naik hanya untuk **fitur utama baru** yang berdiri sendiri dan kompatibel ke belakang: modul, menu, atau
+    alur kerja yang sebelumnya tidak ada. PATCH kembali ke 0.
+  - **PATCH** naik untuk perbaikan bug, peningkatan performa, tambalan keamanan, dokumentasi, dan **pengembangan
+    fitur yang sudah ada**: tombol, tampilan, filter, kolom, popup, atau fungsi tambahan yang masih satu alur dengannya.
+  - Cara memutuskan: "apakah ini fitur utama baru, atau lanjutan fitur yang sudah ada?" Lanjutan → PATCH, walaupun
+    di `CHANGELOG.md` tertulis `### Added`. Ragu → PATCH.
 - Pesan commit rilis: `vX.Y.Z: ringkasan singkat` (contoh `v1.12.0: ekspor laporan stok ke Excel`). Isi detail di
   badan commit. Commit kecil yang bukan rilis (mis. hanya docs/aturan) boleh tanpa nomor versi.
 - Satu commit rilis = satu nomor versi, tidak dipakai ulang. Bila owner minta push, buat juga tag beranotasi
