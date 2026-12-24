@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\RevenueShareController as WebRevenueShareController;
 use App\Models\RevenueShare;
+use App\Services\Finance\MoneyTrail;
 use App\Services\RevenueShare\RevenueShareService;
 use Illuminate\Http\Request;
 
@@ -46,7 +47,10 @@ class RevenueShareController extends Controller
     /** POST /revenue-shares/{id}/pay {paid_at?, payout_method, payout_reference?, notes?} */
     public function pay(Request $request, RevenueShare $revenueShare)
     {
-        return response()->json(['data' => $this->present($this->shares->pay($revenueShare, $request->validate(WebRevenueShareController::payRules())))]);
+        return response()->json(['data' => $this->present(MoneyTrail::withProof(
+            $request->validate(WebRevenueShareController::payRules(), MoneyTrail::messages()),
+            fn (array $data) => $this->shares->pay($revenueShare, $data),
+        ))]);
     }
 
     /** POST /revenue-shares/{id}/cancel {reason?} */

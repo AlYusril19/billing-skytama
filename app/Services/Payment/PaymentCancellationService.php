@@ -5,29 +5,40 @@ namespace App\Services\Payment;
 use App\Events\NotificationCenter\ApprovalDecided;
 use App\Events\NotificationCenter\ApprovalRequested;
 use App\Models\Billing;
+use App\Models\CancelledTransaction;
+use App\Models\CashierReceipt;
 use App\Models\CollectionReceipt;
+use App\Models\Customer;
 use App\Models\CustomerDeposit;
+use App\Models\DepositAllocation;
+use App\Models\DepositRefund;
 use App\Models\MitraPaymentConfirmation;
-use App\Models\OnlinePayment;
 use App\Models\Payment;
 use App\Models\PaymentCancellation;
 use App\Models\RevenueShare;
+use App\Models\ServiceRefund;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Mitra\MitraPaymentConfirmationService;
+use App\Services\Refund\ServiceRefundService;
+use App\Services\RevenueShare\RevenueShareService;
+use Carbon\CarbonInterface;
 use DomainException;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
- * Batalkan pembayaran yang salah input (permintaan owner 2026-12-22).
+ * Batalkan transaksi yang salah catat (permintaan owner 2026-12-22, diperluas 2026-12-24): pembayaran manual, kwitansi
+ * kasir, setoran kolektor yang disahkan, konfirmasi transfer mitra, deposit, refund, dan revenue share yang dibayar.
+ * Uang yang benar diterima lalu dikembalikan bukan pembatalan, melainkan refund.
  *
- * - Hanya pembayaran INPUT MANUAL dari form pembayaran admin (tunai / transfer / QRIS / lainnya, termasuk
- *   pelunasan tagihan lain dari kelebihan bayar). Pembayaran dari sistem atau alur lain ditolak: saldo deposit,
- *   Duitku, Kasir Loket (punya kwitansi kas sendiri), setoran petugas kolektif, konfirmasi transfer mitra, dan
- *   pembayaran yang kelebihannya sudah menjadi saldo deposit.
  * - Diajukan admin (payments.manage) dengan alasan, dijalankan setelah disetujui superadmin / owner
  *   (payments.cancel-approve). Pengaju yang memegang izin persetujuan langsung dijalankan.
- * - Saat disetujui baris payments DIHAPUS (salinannya disimpan di payment_cancellations.payment_snapshot) dan
- *   tagihan yang sudah lunas kembali "belum lunas" bila sisa bayarnya kurang. Semua total & laporan otomatis ikut.
+ * - Isi & dampaknya disusun CancellationPlan, dihitung ulang dengan baris terkunci saat disetujui.
+ * - Baris payments, deposit, pemakaian saldo, dan refund deposit DIHAPUS setelah disalin ke cancelled_transactions, jadi
+ *   semua total & laporan otomatis ikut. Refund layanan & revenue share tetap ada berstatus dibatalkan + penggantinya.
  */
 class PaymentCancellationService
 {
@@ -68,76 +79,75 @@ class PaymentCancellationService
         return (bool) ($user?->can(self::REQUEST_PERMISSION) || self::canApprove($user));
     }
 
-    /** Alasan pembayaran ini TIDAK bisa dibatalkan, atau null bila boleh. */
-    public function blockReason(Payment $payment): ?string
+    /** Alasan transaksi ini TIDAK bisa dibatalkan, atau null bila boleh. */
+    public function blockReason(Model $transaction): ?string
     {
-        if ($payment->payment_method === Payment::METHOD_DEPOSIT) {
-            return 'Pembayaran dari saldo deposit dicatat sistem; batalkan lewat menu Deposit.';
-        }
-        if (! array_key_exists((string) $payment->payment_method, Payment::METHODS)) {
-            return 'Hanya pembayaran input manual (tunai, transfer, QRIS, lainnya) yang bisa dibatalkan.';
-        }
-        if ($payment->cashier_receipt_id !== null) {
-            return 'Pembayaran Kasir Loket punya kwitansi kas sendiri; belum bisa dibatalkan di sini.';
-        }
-        if (OnlinePayment::where('payment_id', $payment->id)->exists()) {
-            return 'Pembayaran online (Duitku) tidak bisa dibatalkan.';
-        }
-        if (CollectionReceipt::where('payment_id', $payment->id)->exists()) {
-            return 'Pembayaran ini berasal dari setoran petugas kolektif, bukan input manual.';
-        }
-        if (MitraPaymentConfirmation::where('payment_id', $payment->id)->exists()) {
-            return 'Pembayaran ini berasal dari konfirmasi transfer mitra, bukan input manual.';
-        }
-        if (CustomerDeposit::where('payment_id', $payment->id)->exists()) {
-            return 'Kelebihan pembayaran ini sudah menjadi saldo deposit; tidak bisa dibatalkan.';
-        }
-        if (RevenueShare::where('billing_id', $payment->billing_id)->where('status', RevenueShare::STATUS_PAID)->exists()) {
-            return 'Revenue share mitra untuk tagihan ini sudah dicairkan.';
-        }
-
-        return null;
+        return CancellationPlan::for($transaction)->block;
     }
 
-    public function pendingFor(Payment $payment): ?PaymentCancellation
+    public function pendingFor(CancellationPlan $plan): ?PaymentCancellation
     {
         return PaymentCancellation::query()
-            ->where('payment_id', $payment->id)
+            ->where('kind', $plan->kind)
+            ->where('subject_id', $plan->subject->getKey())
             ->where('status', PaymentCancellation::STATUS_PENDING)
             ->with('requester:id,name')
             ->first();
     }
 
-    /** @throws DomainException */
-    public function request(Payment $payment, string $reason, User $user): PaymentCancellation
+    /**
+     * Permintaan yang menunggu untuk pembayaran di satu tagihan, termasuk yang diajukan lewat kwitansi kasir atau
+     * tagihan lain dari penerimaan uang yang sama.
+     *
+     * @return Collection<int, PaymentCancellation> kunci = id pembayaran
+     */
+    public function pendingForBilling(Billing $billing): Collection
     {
-        if (! self::canRequest($user)) {
-            throw new DomainException('Anda tidak berhak mengajukan pembatalan pembayaran.');
+        $payments = $billing->payments()->whereIn('payment_method', array_keys(Payment::METHODS))->get()->toBase();
+        if ($payments->isEmpty() || ! PaymentCancellation::where('status', PaymentCancellation::STATUS_PENDING)->where('customer_id', $billing->customer_id)->exists()) {
+            return collect();
         }
 
-        $cancellation = DB::transaction(function () use ($payment, $reason, $user) {
-            $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
-            if (! $locked) {
-                throw new DomainException('Pembayaran tidak ditemukan (mungkin sudah dibatalkan).');
-            }
-            if ($block = $this->blockReason($locked)) {
-                throw new DomainException($block);
-            }
-            if (PaymentCancellation::where('payment_id', $locked->id)->where('status', PaymentCancellation::STATUS_PENDING)->exists()) {
-                throw new DomainException('Pembatalan pembayaran ini sudah diajukan dan menunggu persetujuan.');
-            }
+        return $payments->mapWithKeys(fn (Payment $p) => [$p->id => $this->pendingFor(CancellationPlan::for($p))])->filter();
+    }
 
-            $billing = $locked->billing;
+    /**
+     * @param  Model  $transaction  pembayaran, kwitansi kasir, deposit, refund deposit, refund layanan, atau revenue share
+     *
+     * @throws DomainException
+     */
+    public function request(Model $transaction, string $reason, User $user): PaymentCancellation
+    {
+        if (! self::canRequest($user)) {
+            throw new DomainException('Anda tidak berhak mengajukan pembatalan transaksi.');
+        }
+
+        // Pelanggan dicari di luar transaksi supaya pembacaan di dalamnya memakai data setelah kunci didapat.
+        $fresh = $transaction->fresh() ?? throw new DomainException('Transaksi tidak ditemukan (mungkin sudah dibatalkan).');
+        $customerId = CancellationPlan::for($fresh)->customerId();
+
+        $cancellation = DB::transaction(function () use ($transaction, $customerId, $reason, $user) {
+            Customer::withTrashed()->whereKey($customerId)->lockForUpdate()->first();
+            $fresh = $transaction->fresh() ?? throw new DomainException('Transaksi tidak ditemukan (mungkin sudah dibatalkan).');
+            $plan = CancellationPlan::for($fresh);
+            if ($plan->block) {
+                throw new DomainException($plan->block);
+            }
+            if ($this->pendingFor($plan)) {
+                throw new DomainException('Pembatalan transaksi ini sudah diajukan dan menunggu persetujuan.');
+            }
 
             return PaymentCancellation::create([
-                'payment_id' => $locked->id,
-                'billing_id' => $locked->billing_id,
-                'customer_id' => $billing?->customer_id,
-                'invoice_number' => $billing?->invoice_number,
-                'amount' => $locked->amount,
-                'payment_date' => $locked->payment_date,
-                'payment_method' => $locked->payment_method,
-                'payment_snapshot' => $locked->getAttributes(),
+                'kind' => $plan->kind,
+                'subject_id' => $plan->subject->getKey(),
+                'payment_id' => $plan->subject instanceof Payment ? $plan->subject->id : null,
+                'billing_id' => $plan->subject->billing_id,
+                'customer_id' => $plan->customerId(),
+                'invoice_number' => $plan->number(),
+                'amount' => $plan->amount(),
+                'payment_date' => $plan->date(),
+                'payment_method' => $plan->method(),
+                'payment_snapshot' => $plan->subject->getAttributes(),
                 'reason' => $reason,
                 'status' => PaymentCancellation::STATUS_PENDING,
                 'requested_by' => $user->id,
@@ -145,10 +155,11 @@ class PaymentCancellationService
         });
 
         $this->audit->record('payment.cancellation_requested', 'payments', $cancellation, null, [
-            'payment_id' => $cancellation->payment_id,
+            'jenis' => $cancellation->kindLabel(),
+            'subject_id' => $cancellation->subject_id,
             'amount' => (float) $cancellation->amount,
             'reason' => $reason,
-        ], $cancellation->invoice_number, ['billing_id' => $cancellation->billing_id, 'customer_id' => $cancellation->customer_id]);
+        ], $cancellation->kindLabel().' '.$cancellation->invoice_number, ['billing_id' => $cancellation->billing_id, 'customer_id' => $cancellation->customer_id]);
 
         if (self::canApprove($user)) {
             return $this->approve($cancellation, $user, 'Diajukan & disetujui sendiri.');
@@ -160,7 +171,7 @@ class PaymentCancellationService
         return $cancellation;
     }
 
-    /** Setujui: pembayaran dihapus (dicek ulang), tagihan dibuka lagi bila sisa bayarnya kurang. */
+    /** Setujui: isi & dampak dihitung ulang dengan baris terkunci, lalu dijalankan sekaligus. */
     public function approve(PaymentCancellation $cancellation, User $user, ?string $note = null): PaymentCancellation
     {
         $this->ensureApprover($user);
@@ -170,46 +181,39 @@ class PaymentCancellationService
             if ($locked->status !== PaymentCancellation::STATUS_PENDING) {
                 throw new DomainException('Permintaan ini sudah diputuskan.');
             }
-
-            $payment = Payment::query()->whereKey($locked->payment_id)->lockForUpdate()->first();
-            if (! $payment) {
-                throw new DomainException('Pembayaran tidak ditemukan (mungkin sudah dibatalkan).');
+            // Urutan kunci sama dengan DepositService: pelanggan dulu, supaya saldo tidak dipakai bersamaan.
+            Customer::withTrashed()->whereKey($locked->customer_id)->lockForUpdate()->first();
+            $subject = PaymentCancellation::SUBJECTS[$locked->kind]::query()->whereKey($locked->subject_id)->lockForUpdate()->first();
+            if (! $subject) {
+                throw new DomainException('Transaksi tidak ditemukan (mungkin sudah dibatalkan).');
             }
-            if ($block = $this->blockReason($payment)) {
-                throw new DomainException($block);
+            $plan = CancellationPlan::for($subject, lock: true);
+            if ($plan->block) {
+                throw new DomainException($plan->block);
             }
-
-            $billing = Billing::query()->whereKey($payment->billing_id)->lockForUpdate()->first();
-            $statusBefore = $billing?->status;
-            $snapshot = $payment->getAttributes();
-
-            $payment->delete();
-
-            if ($billing && $billing->status === Billing::STATUS_PAID) {
-                $paid = round((float) $billing->payments()->sum('amount'), 2);
-                if ($paid < round((float) $billing->total_amount, 2)) {
-                    // Lewat Eloquent: observer Billing ikut membatalkan revenue share yang belum dicairkan.
-                    $billing->update(['status' => Billing::STATUS_UNPAID, 'paid_at' => null, 'updated_by' => $user->id]);
-                }
+            if ($plan->key() !== $locked->kind.':'.$locked->subject_id || abs($plan->amount() - (float) $locked->amount) >= 0.01) {
+                throw new DomainException('Transaksi ini berubah sejak diajukan. Tolak permintaan ini lalu ajukan ulang.');
             }
 
+            $effects = $plan->effects();
             $locked->update([
                 'status' => PaymentCancellation::STATUS_APPROVED,
-                'payment_snapshot' => $snapshot,
+                'payment_snapshot' => $plan->subject->getAttributes(),
                 'decided_by' => $user->id,
                 'decided_at' => now(),
                 'decision_note' => $note,
             ]);
+            $this->execute($plan, $locked, $user);
 
             $this->audit->record('payment.cancelled', 'payments', $locked, [
-                'payment_id' => $snapshot['id'],
-                'amount' => (float) $snapshot['amount'],
-                'billing_status' => $statusBefore,
+                'jenis' => $locked->kindLabel(),
+                'subject_id' => $locked->subject_id,
+                'amount' => (float) $locked->amount,
             ], [
-                'billing_status' => $billing?->fresh()?->status,
+                'dampak' => $effects,
                 'reason' => $locked->reason,
                 'note' => $note,
-            ], $locked->invoice_number, ['billing_id' => $locked->billing_id, 'customer_id' => $locked->customer_id]);
+            ], $locked->kindLabel().' '.$locked->invoice_number, ['billing_id' => $locked->billing_id, 'customer_id' => $locked->customer_id]);
 
             return $locked;
         });
@@ -217,6 +221,82 @@ class PaymentCancellationService
         ApprovalDecided::dispatch('payment_cancellation', $result->id, 'approved', $user->id, $note);
 
         return $result->refresh();
+    }
+
+    private function execute(CancellationPlan $plan, PaymentCancellation $cancellation, User $user): void
+    {
+        $this->markOrigins($plan, $cancellation, $user);
+
+        // Pemakaian saldo dulu: barisnya menunjuk ke pembayaran & deposit yang akan dihapus.
+        foreach ($plan->allocations as $allocation) {
+            $payment = Payment::query()->findOrFail($allocation->payment_id);
+            $this->archive($cancellation, CancelledTransaction::ALLOCATION, $payment, $payment->reference_number, $payment->payment_date,
+                ['payment' => $payment->getAttributes(), 'allocation' => $allocation->getAttributes()]);
+            // Lewat query: model alokasi & refund menolak dihapus di luar pembatalan.
+            DepositAllocation::query()->whereKey($allocation->id)->delete();
+            $payment->delete();
+        }
+        foreach ($plan->refunds as $refund) {
+            $this->archive($cancellation, $refund->service_refund_id ? CancelledTransaction::REFUND_PART : CancelledTransaction::REFUND,
+                $refund, $refund->deposit?->deposit_number, $refund->refund_date);
+            $deposit = CustomerDeposit::query()->whereKey($refund->customer_deposit_id)->lockForUpdate()->firstOrFail();
+            $deposit->update(['refunded_amount' => round((float) $deposit->refunded_amount - (float) $refund->amount, 2)]);
+            DepositRefund::query()->whereKey($refund->id)->delete();
+        }
+        foreach ($plan->deposits as $deposit) {
+            $this->archive($cancellation, $deposit->is_cash ? CancelledTransaction::DEPOSIT : CancelledTransaction::BALANCE,
+                $deposit, $deposit->deposit_number, $deposit->received_date);
+            $deposit->delete();
+        }
+        foreach ($plan->payments as $payment) {
+            $this->archive($cancellation, CancelledTransaction::PAYMENT, $payment, $payment->billing?->invoice_number, $payment->book_date ?? $payment->payment_date);
+            $payment->delete();
+        }
+
+        foreach ($plan->billings as $row) {
+            if ($row['reopens']) {
+                // Lewat Eloquent: observer Billing ikut membatalkan revenue share yang belum dicairkan.
+                $row['billing']->update(['status' => Billing::STATUS_UNPAID, 'paid_at' => null, 'updated_by' => $user->id]);
+            }
+        }
+
+        // Dokumen berstatus: yang lama tetap "dibatalkan", penggantinya masuk antrean bayar.
+        if ($plan->subject instanceof ServiceRefund) {
+            app(ServiceRefundService::class)->cancelPaid($plan->subject, $cancellation->reason, $user->id);
+        } elseif ($plan->subject instanceof RevenueShare) {
+            app(RevenueShareService::class)->cancelPaid($plan->subject, $cancellation->reason, $user->id);
+        }
+    }
+
+    /** Kwitansi kasir, setoran kolektor, dan konfirmasi mitra asal pembayaran ini ditandai dibatalkan. */
+    private function markOrigins(CancellationPlan $plan, PaymentCancellation $cancellation, User $user): void
+    {
+        if ($plan->subject instanceof CashierReceipt) {
+            $plan->subject->update(['cancelled_at' => now(), 'cancelled_by' => $user->id, 'cancel_reason' => $cancellation->reason]);
+        }
+
+        $ids = $plan->payments->pluck('id');
+        $note = Str::limit('Dibatalkan: '.$cancellation->reason, 490);
+        CollectionReceipt::query()->whereIn('payment_id', $ids)->get()
+            ->each(fn (CollectionReceipt $r) => $r->update(['status' => CollectionReceipt::STATUS_CANCELLED, 'review_note' => $note]));
+        MitraPaymentConfirmation::query()->whereIn('payment_id', $ids)->get()
+            ->each(fn (MitraPaymentConfirmation $c) => app(MitraPaymentConfirmationService::class)->void($c, $user, $note));
+    }
+
+    /** @param  array<string, mixed>|null  $snapshot */
+    private function archive(PaymentCancellation $cancellation, string $source, Model $row, ?string $number, CarbonInterface $date, ?array $snapshot = null): void
+    {
+        CancelledTransaction::create([
+            'payment_cancellation_id' => $cancellation->id,
+            'source' => $source,
+            'original_id' => $row->getKey(),
+            'customer_id' => $cancellation->customer_id,
+            'number' => $number,
+            'transaction_date' => $date->toDateString(),
+            'amount' => $row->amount,
+            'snapshot' => $snapshot ?? $row->getAttributes(),
+            'cancelled_at' => $cancellation->decided_at,
+        ]);
     }
 
     public function reject(PaymentCancellation $cancellation, User $user, string $note): PaymentCancellation
@@ -240,7 +320,7 @@ class PaymentCancellationService
         });
 
         $this->audit->record('payment.cancellation_rejected', 'payments', $done, null,
-            ['payment_id' => $done->payment_id, 'note' => $note], $done->invoice_number,
+            ['jenis' => $done->kindLabel(), 'subject_id' => $done->subject_id, 'note' => $note], $done->kindLabel().' '.$done->invoice_number,
             ['billing_id' => $done->billing_id, 'customer_id' => $done->customer_id]);
         ApprovalDecided::dispatch('payment_cancellation', $done->id, 'rejected', $user->id, $note);
 
@@ -250,7 +330,7 @@ class PaymentCancellationService
     private function ensureApprover(User $user): void
     {
         if (! self::canApprove($user)) {
-            throw new DomainException('Pembatalan pembayaran harus disetujui superadmin / owner.');
+            throw new DomainException('Pembatalan transaksi harus disetujui superadmin / owner.');
         }
     }
 }

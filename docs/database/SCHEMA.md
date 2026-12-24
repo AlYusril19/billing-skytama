@@ -1,15 +1,17 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-22 17:33.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-23 19:48.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
-Total **83 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+Total **85 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+
+> ⚠️ Tabel tanpa deskripsi di generator (tambahkan ke `$modules`): cash_accounts
 
 ## Daftar isi
 
 - **Pelanggan & layanan**: [customers](#customers), [code_sequences](#code_sequences), [customer_files](#customer_files), [customer_ratings](#customer_ratings), [customer_services](#customer_services), [service_catalogs](#service_catalogs), [service_packages](#service_packages), [service_package_changes](#service_package_changes), [service_connections](#service_connections)
 - **Penagihan**: [billing_periods](#billing_periods), [billings](#billings), [collection_targets](#collection_targets), [compensation_applications](#compensation_applications), [customer_compensations](#customer_compensations), [receipt_prints](#receipt_prints), [receipt_reprint_requests](#receipt_reprint_requests), [cashier_offices](#cashier_offices), [cashier_receipts](#cashier_receipts), [opening_balance_batches](#opening_balance_batches)
-- **Pembayaran & saldo**: [payment_cancellations](#payment_cancellations), [payments](#payments), [company_bank_accounts](#company_bank_accounts), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
+- **Pembayaran & saldo**: [payment_cancellations](#payment_cancellations), [cancelled_transactions](#cancelled_transactions), [payments](#payments), [company_bank_accounts](#company_bank_accounts), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
 - **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states), [collection_duty_sessions](#collection_duty_sessions), [collection_locations](#collection_locations)
 - **Portal pelanggan**: [customer_accounts](#customer_accounts), [customer_account_tokens](#customer_account_tokens), [customer_change_requests](#customer_change_requests)
 - **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs), [network_monitor_events](#network_monitor_events), [revenue_shares](#revenue_shares), [mitra_bandwidth_changes](#mitra_bandwidth_changes), [mitra_invoice_takedowns](#mitra_invoice_takedowns), [mitra_payment_confirmations](#mitra_payment_confirmations)
@@ -554,10 +556,13 @@ Model: `App\Models\CashierReceipt`
 | `notes` | varchar(255) | ya |  |  |
 | `created_at` | timestamp | ya |  |  |
 | `updated_at` | timestamp | ya |  |  |
+| `cancelled_at` | timestamp | ya |  |  |
+| `cancelled_by` | bigint(20) unsigned | ya |  | MUL |
+| `cancel_reason` | varchar(500) | ya |  |  |
 
-**Foreign key:** `cashier_user_id` → `users.id` (on delete restrict); `customer_deposit_id` → `customer_deposits.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict)
+**Foreign key:** `cancelled_by` → `users.id` (on delete set null); `cashier_user_id` → `users.id` (on delete restrict); `customer_deposit_id` → `customer_deposits.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict)
 
-**Index:** `cashier_receipts_cashier_user_id_received_at_index` (cashier_user_id,received_at); UNIQUE `cashier_receipts_client_uuid_unique` (client_uuid); `cashier_receipts_customer_deposit_id_foreign` (customer_deposit_id); `cashier_receipts_customer_id_foreign` (customer_id); UNIQUE `cashier_receipts_receipt_number_unique` (receipt_number); `cashier_receipts_received_at_index` (received_at)
+**Index:** `cashier_receipts_cancelled_by_foreign` (cancelled_by); `cashier_receipts_cashier_user_id_received_at_index` (cashier_user_id,received_at); UNIQUE `cashier_receipts_client_uuid_unique` (client_uuid); `cashier_receipts_customer_deposit_id_foreign` (customer_deposit_id); `cashier_receipts_customer_id_foreign` (customer_id); UNIQUE `cashier_receipts_receipt_number_unique` (receipt_number); `cashier_receipts_received_at_index` (received_at)
 
 ### opening_balance_batches
 
@@ -598,18 +603,18 @@ Model: `App\Models\OpeningBalanceBatch`
 
 ### payment_cancellations
 
-Pengajuan pembatalan pembayaran salah input (khusus input manual): alasan, salinan data pembayaran, dan keputusan pemegang payments.cancel-approve. Saat disetujui baris payments dihapus.
+Pengajuan pembatalan transaksi salah catat: jenis (kind) + subject_id, alasan, salinan data, dan keputusan pemegang payments.cancel-approve.
 
 Model: `App\Models\PaymentCancellation`
 
 | Kolom | Tipe | Null | Default | Kunci |
 |---|---|---|---|---|
 | `id` | bigint(20) unsigned |  |  | PRI auto_increment |
-| `payment_id` | bigint(20) unsigned |  |  | MUL |
+| `payment_id` | bigint(20) unsigned | ya |  | MUL |
 | `billing_id` | bigint(20) unsigned | ya |  | MUL |
 | `customer_id` | bigint(20) unsigned | ya |  | MUL |
 | `invoice_number` | varchar(50) | ya |  |  |
-| `amount` | decimal(12,2) |  |  |  |
+| `amount` | decimal(15,2) |  |  |  |
 | `payment_date` | date |  |  |  |
 | `payment_method` | varchar(50) | ya |  |  |
 | `payment_snapshot` | longtext |  |  |  |
@@ -617,14 +622,39 @@ Model: `App\Models\PaymentCancellation`
 | `status` | varchar(20) |  | `pending` | MUL |
 | `requested_by` | bigint(20) unsigned | ya |  | MUL |
 | `decided_by` | bigint(20) unsigned | ya |  | MUL |
-| `decided_at` | timestamp | ya |  |  |
+| `decided_at` | timestamp | ya |  | MUL |
 | `decision_note` | varchar(500) | ya |  |  |
 | `created_at` | timestamp | ya |  |  |
 | `updated_at` | timestamp | ya |  |  |
+| `kind` | varchar(20) |  | `payment` | MUL |
+| `subject_id` | bigint(20) unsigned | ya |  |  |
 
 **Foreign key:** `billing_id` → `billings.id` (on delete set null); `customer_id` → `customers.id` (on delete set null); `decided_by` → `users.id` (on delete set null); `requested_by` → `users.id` (on delete set null)
 
-**Index:** `payment_cancellations_billing_id_foreign` (billing_id); `payment_cancellations_customer_id_foreign` (customer_id); `payment_cancellations_decided_by_foreign` (decided_by); `payment_cancellations_payment_id_index` (payment_id); `payment_cancellations_requested_by_foreign` (requested_by); `payment_cancellations_status_created_at_index` (status,created_at)
+**Index:** `payment_cancellations_billing_id_foreign` (billing_id); `payment_cancellations_customer_id_foreign` (customer_id); `payment_cancellations_decided_at_idx` (decided_at); `payment_cancellations_decided_by_foreign` (decided_by); `payment_cancellations_kind_subject_id_index` (kind,subject_id); `payment_cancellations_payment_id_index` (payment_id); `payment_cancellations_requested_by_foreign` (requested_by); `payment_cancellations_status_created_at_index` (status,created_at)
+
+### cancelled_transactions
+
+Arsip baris uang yang dibatalkan (pembayaran, deposit, pemakaian saldo, refund deposit): sumber, id asli, dan salinan isinya. Dibaca API finance agar id yang sama tetap terkirim berstatus dibatalkan.
+
+Model: `App\Models\CancelledTransaction`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `payment_cancellation_id` | bigint(20) unsigned |  |  | MUL |
+| `source` | varchar(20) |  |  | MUL |
+| `original_id` | bigint(20) unsigned |  |  |  |
+| `customer_id` | bigint(20) unsigned | ya |  | MUL |
+| `number` | varchar(50) | ya |  |  |
+| `transaction_date` | date |  |  |  |
+| `amount` | decimal(15,2) |  |  |  |
+| `snapshot` | longtext |  |  |  |
+| `cancelled_at` | timestamp |  | `current_timestamp()` | MUL |
+
+**Foreign key:** `customer_id` → `customers.id` (on delete set null); `payment_cancellation_id` → `payment_cancellations.id` (on delete restrict)
+
+**Index:** `cancelled_transactions_cancelled_at_index` (cancelled_at); `cancelled_transactions_customer_id_foreign` (customer_id); `cancelled_transactions_payment_cancellation_id_foreign` (payment_cancellation_id); UNIQUE `cancelled_transactions_source_original_id_unique` (source,original_id)
 
 ### payments
 
@@ -653,11 +683,16 @@ Model: `App\Models\Payment`
 | `verified_by` | bigint(20) unsigned | ya |  | MUL |
 | `verification_note` | varchar(500) | ya |  |  |
 | `created_at` | timestamp | ya |  |  |
-| `updated_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  | MUL |
+| `cash_account_id` | bigint(20) unsigned | ya |  | MUL |
+| `online_payment_id` | bigint(20) unsigned | ya |  | MUL |
+| `book_date` | date | ya |  |  |
+| `receipt_group` | varchar(40) | ya |  |  |
+| `proof_path` | varchar(255) | ya |  |  |
 
-**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `cashier_receipt_id` → `cashier_receipts.id` (on delete set null); `created_by` → `users.id` (on delete set null); `destination_account_id` → `company_bank_accounts.id` (on delete restrict); `verified_by` → `users.id` (on delete set null)
+**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `cash_account_id` → `cash_accounts.id` (on delete restrict); `cashier_receipt_id` → `cashier_receipts.id` (on delete set null); `created_by` → `users.id` (on delete set null); `destination_account_id` → `company_bank_accounts.id` (on delete restrict); `online_payment_id` → `online_payments.id` (on delete set null); `verified_by` → `users.id` (on delete set null)
 
-**Index:** `payments_bank_filter_idx` (payment_method,sender_bank,payment_date); `payments_billing_id_foreign` (billing_id); `payments_cashier_receipt_id_foreign` (cashier_receipt_id); `payments_created_by_foreign` (created_by); `payments_destination_date_idx` (destination_account_id,payment_date); `payments_payment_date_index` (payment_date); `payments_verified_at_index` (verified_at); `payments_verified_by_foreign` (verified_by)
+**Index:** `payments_bank_filter_idx` (payment_method,sender_bank,payment_date); `payments_billing_id_foreign` (billing_id); `payments_cashier_receipt_id_foreign` (cashier_receipt_id); `payments_cash_account_id_foreign` (cash_account_id); `payments_created_by_foreign` (created_by); `payments_destination_date_idx` (destination_account_id,payment_date); `payments_online_payment_id_foreign` (online_payment_id); `payments_payment_date_index` (payment_date); `payments_updated_at_idx` (updated_at); `payments_verified_at_index` (verified_at); `payments_verified_by_foreign` (verified_by)
 
 ### company_bank_accounts
 
@@ -720,11 +755,12 @@ Model: `App\Models\OnlinePayment`
 | `callback_payload` | longtext | ya |  |  |
 | `created_by` | bigint(20) unsigned | ya |  | MUL |
 | `created_at` | timestamp | ya |  |  |
-| `updated_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  | MUL |
+| `is_sandbox` | tinyint(1) | ya |  |  |
 
 **Foreign key:** `billing_id` → `billings.id` (on delete cascade); `created_by` → `users.id` (on delete set null); `customer_account_id` → `customer_accounts.id` (on delete set null); `customer_id` → `customers.id` (on delete set null); `customer_service_id` → `customer_services.id` (on delete set null); `payment_id` → `payments.id` (on delete set null)
 
-**Index:** `online_payments_billing_id_status_index` (billing_id,status); `online_payments_created_by_foreign` (created_by); `online_payments_customer_account_id_foreign` (customer_account_id); `online_payments_customer_id_purpose_index` (customer_id,purpose); `online_payments_customer_service_id_foreign` (customer_service_id); UNIQUE `online_payments_merchant_order_id_unique` (merchant_order_id); `online_payments_payment_id_foreign` (payment_id); `online_payments_reference_index` (reference); `online_payments_status_expires_at_index` (status,expires_at); `online_payments_status_paid_at_index` (status,paid_at)
+**Index:** `online_payments_billing_id_status_index` (billing_id,status); `online_payments_created_by_foreign` (created_by); `online_payments_customer_account_id_foreign` (customer_account_id); `online_payments_customer_id_purpose_index` (customer_id,purpose); `online_payments_customer_service_id_foreign` (customer_service_id); UNIQUE `online_payments_merchant_order_id_unique` (merchant_order_id); `online_payments_payment_id_foreign` (payment_id); `online_payments_reference_index` (reference); `online_payments_status_expires_at_index` (status,expires_at); `online_payments_status_paid_at_index` (status,paid_at); `online_payments_updated_at_idx` (updated_at)
 
 ### customer_deposits
 
@@ -754,11 +790,14 @@ Model: `App\Models\CustomerDeposit`
 | `idempotency_key` | varchar(100) | ya |  | UNI |
 | `created_by` | bigint(20) unsigned | ya |  | MUL |
 | `created_at` | timestamp | ya |  |  |
-| `updated_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  | MUL |
+| `cash_account_id` | bigint(20) unsigned | ya |  | MUL |
+| `receipt_group` | varchar(40) | ya |  |  |
+| `proof_path` | varchar(255) | ya |  |  |
 
-**Foreign key:** `billing_id` → `billings.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete restrict); `destination_account_id` → `company_bank_accounts.id` (on delete restrict); `online_payment_id` → `online_payments.id` (on delete set null); `payment_id` → `payments.id` (on delete set null)
+**Foreign key:** `billing_id` → `billings.id` (on delete set null); `cash_account_id` → `cash_accounts.id` (on delete restrict); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete restrict); `destination_account_id` → `company_bank_accounts.id` (on delete restrict); `online_payment_id` → `online_payments.id` (on delete set null); `payment_id` → `payments.id` (on delete set null)
 
-**Index:** `customer_deposits_billing_id_foreign` (billing_id); `customer_deposits_created_by_foreign` (created_by); `customer_deposits_customer_id_received_date_index` (customer_id,received_date); `customer_deposits_customer_service_id_foreign` (customer_service_id); UNIQUE `customer_deposits_deposit_number_unique` (deposit_number); `customer_deposits_destination_account_id_foreign` (destination_account_id); UNIQUE `customer_deposits_idempotency_key_unique` (idempotency_key); `customer_deposits_online_payment_id_foreign` (online_payment_id); `customer_deposits_payment_id_foreign` (payment_id); `customer_deposits_received_date_index` (received_date)
+**Index:** `customer_deposits_billing_id_foreign` (billing_id); `customer_deposits_cash_account_id_foreign` (cash_account_id); `customer_deposits_created_by_foreign` (created_by); `customer_deposits_customer_id_received_date_index` (customer_id,received_date); `customer_deposits_customer_service_id_foreign` (customer_service_id); UNIQUE `customer_deposits_deposit_number_unique` (deposit_number); `customer_deposits_destination_account_id_foreign` (destination_account_id); UNIQUE `customer_deposits_idempotency_key_unique` (idempotency_key); `customer_deposits_online_payment_id_foreign` (online_payment_id); `customer_deposits_payment_id_foreign` (payment_id); `customer_deposits_received_date_index` (received_date); `customer_deposits_updated_at_idx` (updated_at)
 
 ### deposit_allocations
 
@@ -797,11 +836,18 @@ Model: `App\Models\DepositRefund`
 | `reference_number` | varchar(100) | ya |  |  |
 | `reason` | text |  |  |  |
 | `created_by` | bigint(20) unsigned | ya |  | MUL |
-| `created_at` | timestamp | ya |  |  |
+| `created_at` | timestamp | ya |  | MUL |
+| `source_account_id` | bigint(20) unsigned | ya |  | MUL |
+| `source_cash_id` | bigint(20) unsigned | ya |  | MUL |
+| `recipient_bank` | varchar(100) | ya |  |  |
+| `recipient_account_number` | varchar(50) | ya |  |  |
+| `recipient_account_name` | varchar(150) | ya |  |  |
+| `proof_path` | varchar(255) | ya |  |  |
+| `service_refund_id` | bigint(20) unsigned | ya |  | MUL |
 
-**Foreign key:** `created_by` → `users.id` (on delete set null); `customer_deposit_id` → `customer_deposits.id` (on delete restrict)
+**Foreign key:** `created_by` → `users.id` (on delete set null); `customer_deposit_id` → `customer_deposits.id` (on delete restrict); `service_refund_id` → `service_refunds.id` (on delete restrict); `source_account_id` → `company_bank_accounts.id` (on delete restrict); `source_cash_id` → `cash_accounts.id` (on delete restrict)
 
-**Index:** `deposit_refunds_created_by_foreign` (created_by); `deposit_refunds_customer_deposit_id_foreign` (customer_deposit_id); `deposit_refunds_refund_date_index` (refund_date)
+**Index:** `deposit_refunds_created_at_idx` (created_at); `deposit_refunds_created_by_foreign` (created_by); `deposit_refunds_customer_deposit_id_foreign` (customer_deposit_id); `deposit_refunds_refund_date_index` (refund_date); `deposit_refunds_service_refund_id_foreign` (service_refund_id); `deposit_refunds_source_account_id_foreign` (source_account_id); `deposit_refunds_source_cash_id_foreign` (source_cash_id)
 
 ### service_refunds
 
@@ -824,16 +870,22 @@ Model: `App\Models\ServiceRefund`
 | `reference_number` | varchar(100) | ya |  |  |
 | `paid_by` | bigint(20) unsigned | ya |  | MUL |
 | `paid_at` | timestamp | ya |  |  |
-| `cancel_reason` | varchar(255) | ya |  |  |
+| `cancel_reason` | varchar(500) | ya |  |  |
 | `cancelled_by` | bigint(20) unsigned | ya |  | MUL |
 | `cancelled_at` | timestamp | ya |  |  |
 | `created_by` | bigint(20) unsigned | ya |  | MUL |
 | `created_at` | timestamp | ya |  |  |
-| `updated_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  | MUL |
+| `source_account_id` | bigint(20) unsigned | ya |  | MUL |
+| `source_cash_id` | bigint(20) unsigned | ya |  | MUL |
+| `recipient_bank` | varchar(100) | ya |  |  |
+| `recipient_account_number` | varchar(50) | ya |  |  |
+| `recipient_account_name` | varchar(150) | ya |  |  |
+| `proof_path` | varchar(255) | ya |  |  |
 
-**Foreign key:** `cancelled_by` → `users.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete set null); `paid_by` → `users.id` (on delete set null)
+**Foreign key:** `cancelled_by` → `users.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete set null); `paid_by` → `users.id` (on delete set null); `source_account_id` → `company_bank_accounts.id` (on delete restrict); `source_cash_id` → `cash_accounts.id` (on delete restrict)
 
-**Index:** `service_refunds_cancelled_by_foreign` (cancelled_by); `service_refunds_created_by_foreign` (created_by); `service_refunds_customer_id_status_index` (customer_id,status); `service_refunds_customer_service_id_foreign` (customer_service_id); `service_refunds_paid_by_foreign` (paid_by); UNIQUE `service_refunds_refund_number_unique` (refund_number); `service_refunds_status_created_at_index` (status,created_at)
+**Index:** `service_refunds_cancelled_by_foreign` (cancelled_by); `service_refunds_created_by_foreign` (created_by); `service_refunds_customer_id_status_index` (customer_id,status); `service_refunds_customer_service_id_foreign` (customer_service_id); `service_refunds_paid_by_foreign` (paid_by); UNIQUE `service_refunds_refund_number_unique` (refund_number); `service_refunds_source_account_id_foreign` (source_account_id); `service_refunds_source_cash_id_foreign` (source_cash_id); `service_refunds_status_created_at_index` (status,created_at); `service_refunds_updated_at_idx` (updated_at)
 
 ## Penagihan kolektif
 
@@ -1404,7 +1456,7 @@ Model: `App\Models\RevenueShare`
 | `number` | varchar(40) |  |  | UNI |
 | `customer_id` | bigint(20) unsigned |  |  | MUL |
 | `customer_service_id` | bigint(20) unsigned |  |  | MUL |
-| `billing_id` | bigint(20) unsigned |  |  | UNI |
+| `billing_id` | bigint(20) unsigned |  |  | MUL |
 | `customer_name` | varchar(255) |  |  |  |
 | `service_number` | varchar(50) |  |  |  |
 | `invoice_number` | varchar(50) |  |  |  |
@@ -1422,11 +1474,21 @@ Model: `App\Models\RevenueShare`
 | `created_by` | bigint(20) unsigned | ya |  | MUL |
 | `updated_by` | bigint(20) unsigned | ya |  | MUL |
 | `created_at` | timestamp | ya |  |  |
-| `updated_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  | MUL |
+| `source_account_id` | bigint(20) unsigned | ya |  | MUL |
+| `source_cash_id` | bigint(20) unsigned | ya |  | MUL |
+| `recipient_bank` | varchar(100) | ya |  |  |
+| `recipient_account_number` | varchar(50) | ya |  |  |
+| `recipient_account_name` | varchar(150) | ya |  |  |
+| `proof_path` | varchar(255) | ya |  |  |
+| `cancelled_at` | timestamp | ya |  |  |
+| `cancelled_by` | bigint(20) unsigned | ya |  | MUL |
+| `cancel_reason` | varchar(500) | ya |  |  |
+| `payout_recorded_at` | timestamp | ya |  |  |
 
-**Foreign key:** `billing_id` → `billings.id` (on delete restrict); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete restrict); `paid_by` → `users.id` (on delete set null); `updated_by` → `users.id` (on delete set null)
+**Foreign key:** `billing_id` → `billings.id` (on delete restrict); `cancelled_by` → `users.id` (on delete set null); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete restrict); `paid_by` → `users.id` (on delete set null); `source_account_id` → `company_bank_accounts.id` (on delete restrict); `source_cash_id` → `cash_accounts.id` (on delete restrict); `updated_by` → `users.id` (on delete set null)
 
-**Index:** UNIQUE `revenue_shares_billing_id_unique` (billing_id); `revenue_shares_created_by_foreign` (created_by); `revenue_shares_customer_id_status_index` (customer_id,status); `revenue_shares_customer_service_id_foreign` (customer_service_id); UNIQUE `revenue_shares_number_unique` (number); `revenue_shares_paid_by_foreign` (paid_by); `revenue_shares_status_payout_date_index` (status,payout_date); `revenue_shares_updated_by_foreign` (updated_by)
+**Index:** `revenue_shares_billing_id_idx` (billing_id); `revenue_shares_cancelled_by_foreign` (cancelled_by); `revenue_shares_created_by_foreign` (created_by); `revenue_shares_customer_id_status_index` (customer_id,status); `revenue_shares_customer_service_id_foreign` (customer_service_id); UNIQUE `revenue_shares_number_unique` (number); `revenue_shares_paid_by_foreign` (paid_by); `revenue_shares_source_account_id_foreign` (source_account_id); `revenue_shares_source_cash_id_foreign` (source_cash_id); `revenue_shares_status_payout_date_index` (status,payout_date); `revenue_shares_updated_at_idx` (updated_at); `revenue_shares_updated_by_foreign` (updated_by)
 
 ### mitra_bandwidth_changes
 
@@ -2166,3 +2228,7 @@ Riwayat migration.
 | `id` | int(10) unsigned |  |  | PRI auto_increment |
 | `migration` | varchar(255) |  |  |  |
 | `batch` | int(11) |  |  |  |
+
+## Tabel lain
+
+- `cash_accounts`

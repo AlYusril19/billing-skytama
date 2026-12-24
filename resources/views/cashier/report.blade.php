@@ -84,9 +84,10 @@
             </thead>
             <tbody>
                 @foreach($receipts as $r)
-                    <tr>
+                    <tr @class(['text-muted' => $r->isCancelled()])>
                         <td class="text-nowrap">{{ $r->received_at->format('H:i') }}</td>
-                        <td class="text-nowrap small">{{ $r->receipt_number }}</td>
+                        <td class="small">{{ $r->receipt_number }}
+                            @if($r->isCancelled())<span class="badge bg-label-danger">Dibatalkan</span><small class="d-block">Tidak dihitung di total. {{ $r->cancel_reason }}</small>@endif</td>
                         <td><x-customer-name :customer="$r->customer" /><small class="d-block text-muted">{{ $r->customer?->customer_code }}</small></td>
                         <td class="small">
                             @foreach($r->items as $item)
@@ -102,6 +103,9 @@
                         <td class="text-end d-print-none text-nowrap">
                             <a href="{{ route('cashier.receipt', $r) }}" class="btn btn-sm btn-icon btn-outline-secondary" title="Lihat kwitansi" aria-label="Lihat kwitansi {{ $r->receipt_number }}"><i class="bx bx-show" aria-hidden="true"></i></a>
                             <a href="{{ route('cashier.receipt', [$r, 'ulang' => 1]) }}" class="btn btn-sm btn-icon btn-outline-primary" title="Cetak ulang" aria-label="Cetak ulang {{ $r->receipt_number }}"><i class="bx bx-printer" aria-hidden="true"></i></a>
+                            @unless($r->isCancelled())
+                                @include('payment-cancellations._button', ['jenis' => 'kasir', 'id' => $r->id])
+                            @endunless
                         </td>
                     </tr>
                 @endforeach

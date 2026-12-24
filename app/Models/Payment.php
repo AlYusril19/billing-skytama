@@ -24,6 +24,9 @@ class Payment extends Model
     /** Metode transfer bank: wajib bank asal (lihat App\Support\Banks). */
     public const METHOD_TRANSFER = 'transfer';
 
+    /** Metode yang uangnya masuk ke rekening bank perusahaan (bukan kas tunai). */
+    public const BANK_METHODS = [self::METHOD_TRANSFER, 'qris', 'other'];
+
     /** Pembayaran dari saldo deposit: bukan uang masuk baru & tidak dihitung target penagihan. */
     public const METHOD_DEPOSIT = 'deposit';
 
@@ -56,6 +59,11 @@ class Payment extends Model
         'sender_account_name',
         'transfer_date',
         'destination_account_id',
+        'cash_account_id',
+        'online_payment_id',
+        'book_date',
+        'receipt_group',
+        'proof_path',
     ];
 
     protected $casts = [
@@ -64,6 +72,8 @@ class Payment extends Model
         'transfer_date' => 'date',
         'verified_at' => 'datetime',
         'destination_account_id' => 'integer',
+        'cash_account_id' => 'integer',
+        'book_date' => 'date',
     ];
 
     /** Nama bank asal untuk tampilan (null bila bukan transfer / data lama). */
@@ -76,6 +86,12 @@ class Payment extends Model
     public function destinationAccount(): BelongsTo
     {
         return $this->belongsTo(CompanyBankAccount::class, 'destination_account_id');
+    }
+
+    /** Kas penerima uang tunai (null untuk non-tunai / data lama). */
+    public function cashAccount(): BelongsTo
+    {
+        return $this->belongsTo(CashAccount::class);
     }
 
     /** Ringkas rekening tujuan, mis. "BCA 1234567890" (null bila tidak tercatat). */

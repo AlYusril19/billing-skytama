@@ -225,6 +225,7 @@ class MitraPaymentConfirmationService
                     'sender_account_name' => $locked->sender_account_name,
                     'destination_account_id' => $locked->destination_account_id,
                     'transfer_date' => $locked->transfer_date->toDateString(),
+                    'proof_path' => $locked->proof_path,
                 ], $actor->id);
             } catch (ValidationException $e) {
                 throw new DomainException(collect($e->errors())->flatten()->first() ?? 'Pembayaran tidak bisa dicatat.');
@@ -261,6 +262,13 @@ class MitraPaymentConfirmationService
 
             return $locked;
         });
+    }
+
+    /** Pembayarannya dibatalkan karena salah catat (PaymentCancellationService): mitra dikabari dan bisa mengirim ulang. */
+    public function void(MitraPaymentConfirmation $confirmation, User $actor, string $note): void
+    {
+        $confirmation->update(['status' => MitraPaymentConfirmation::STATUS_VOIDED, 'decision_note' => $note]);
+        $this->notifyMitra($confirmation, $actor, 'Pembayaran '.$confirmation->billing->invoice_number.' dibatalkan');
     }
 
     public function proofResponse(MitraPaymentConfirmation $confirmation): StreamedResponse

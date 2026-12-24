@@ -49,6 +49,8 @@ Kolom "Wajib" menandai variabel yang harus diisi agar fitur inti berjalan.
 |---|---|---|
 | `BILLING_API_KEY` | kosong = hanya key project | Key lama header `X-API-Key` (cadangan). Integrasi baru memakai key per project dari *Sistem → Klien API*. |
 | `BILLING_API_PERMISSIONS` | kosong = semua `*.view` kecuali `audit.view` | Hak key lama, dipisah koma. |
+| `FINANCE_API_REQUIRE_HTTPS` | `true` | API finance menolak HTTP di production. `false` bila proxy tidak meneruskan status HTTPS. |
+| `FINANCE_API_PER_MINUTE` | `120` | Batas permintaan API finance per klien per menit. |
 
 ### Notifikasi
 

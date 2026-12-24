@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Payment;
 use App\Models\ServiceRefund;
+use App\Services\Finance\MoneyTrail;
 use App\Services\Refund\ServiceRefundService;
 use Illuminate\Http\Request;
 
@@ -28,7 +29,10 @@ class ServiceRefundController extends Controller
 
     public function pay(Request $request, ServiceRefund $refund)
     {
-        $refund = $this->refunds->pay($refund, $request->validate(ServiceRefundService::payRules()));
+        $refund = MoneyTrail::withProof(
+            $request->validate(ServiceRefundService::payRules(strict: true), MoneyTrail::messages()),
+            fn (array $data) => $this->refunds->pay($refund, $data),
+        );
 
         return redirect()->route('refunds.index')
             ->with('success', "{$refund->refund_number} dibayar Rp ".number_format((float) $refund->amount, 0, ',', '.').'.');

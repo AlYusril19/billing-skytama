@@ -8,6 +8,9 @@
     <x-slot:actions>
         <x-button.cancel :href="route('revenue-shares.index')">Daftar</x-button.cancel>
         <a href="{{ route('revenue-shares.document', $share) }}" class="btn btn-outline-primary"><i class="bx bx-printer me-1" aria-hidden="true"></i>Dokumen</a>
+        @if($share->status === 'paid')
+            @include('payment-cancellations._button', ['jenis' => 'revenue-share', 'id' => $share->id])
+        @endif
     </x-slot:actions>
 </x-page-header>
 
@@ -35,7 +38,13 @@
                 @if($share->paid_at)
                     <dt class="col-5 text-muted fw-normal">Dicairkan</dt>
                     <dd class="col-7">{{ $share->paid_at->format('d/m/Y H:i') }} · {{ \App\Models\RevenueShare::PAYOUT_METHODS[$share->payout_method] ?? $share->payout_method }}
-                        @if($share->payout_reference) · {{ $share->payout_reference }} @endif · {{ $share->payer?->name ?? '-' }}</dd>
+                        @if($share->payout_reference) · {{ $share->payout_reference }} @endif · {{ $share->payer?->name ?? '-' }}
+                        @if($share->sourceLabel())<span class="d-block">dari {{ $share->sourceLabel() }}</span>@endif
+                        @if($share->proof_path)<a href="{{ route('money-proof', 'revenue-share-'.$share->id) }}" target="_blank" rel="noopener">Lihat bukti</a>@endif</dd>
+                @endif
+                @if($share->cancelled_at)
+                    <dt class="col-5 text-muted fw-normal">Dibatalkan</dt>
+                    <dd class="col-7">{{ $share->cancelled_at->format('d/m/Y H:i') }} · {{ $share->canceller?->name ?? '-' }}<span class="d-block">{{ $share->cancel_reason }}</span></dd>
                 @endif
                 @if($share->notes)
                     <dt class="col-5 text-muted fw-normal">Catatan</dt>
@@ -65,7 +74,7 @@
             </x-card>
         </form>
 
-        <form action="{{ route('revenue-shares.pay', $share) }}" method="POST" novalidate class="mb-4"
+        <form action="{{ route('revenue-shares.pay', $share) }}" method="POST" id="revenue-share-pay-form" enctype="multipart/form-data" novalidate class="mb-4"
               onsubmit="return confirm('Tandai revenue share {{ $share->number }} sudah dicairkan Rp {{ number_format((float) $share->amount, 0, ',', '.') }}?')">
             @csrf
             <x-card title="Cairkan">
@@ -77,7 +86,9 @@
                         <x-form.select name="payout_method" label="Metode" :options="\App\Models\RevenueShare::PAYOUT_METHODS" selected="transfer" :placeholder="null" required />
                     </div>
                 </div>
-                <x-form.input name="payout_reference" label="No. referensi / bukti transfer" />
+                <x-form.input name="payout_reference" label="No. referensi transfer" />
+                @include('finance._source-fields', ['form' => 'revenue-share-pay-form', 'methodField' => 'payout_method'])
+                <p class="small text-muted mb-0">Metode "Dijadikan saldo" langsung menambah saldo deposit mitra. Tidak perlu mencatat deposit lagi.</p>
                 <x-slot:footer><button type="submit" class="btn btn-success"><i class="bx bx-check me-1" aria-hidden="true"></i>Tandai Dicairkan</button></x-slot:footer>
             </x-card>
         </form>

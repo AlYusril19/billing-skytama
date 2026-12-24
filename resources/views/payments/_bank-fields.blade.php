@@ -1,5 +1,5 @@
 {{--
-    Isian bank asal — hanya tampil & dikirim bila metode = Transfer Bank.
+    Isian bank asal — hanya tampil & dikirim bila metode = Transfer Bank. Rekening tujuan juga untuk QRIS / Lainnya (opsional).
     Param: $form (id form yang memuat input name="payment_method", select atau radio),
            $payment (opsional, untuk ubah info), $compact (bool: tata letak satu kolom untuk HP),
            $destinationOptional (bool: rekening tujuan opsional, mis. setoran petugas kolektif).
@@ -16,8 +16,8 @@
         <div class="alert alert-info py-2 small mb-3"><i class="bx bx-building-house me-1" aria-hidden="true"></i>Info transfer bank: <strong>{{ $destRequired ? 'rekening tujuan & bank asal wajib' : 'bank asal wajib' }}</strong>, isian lain opsional.</div>
     </div>
     @if($destAccounts->isNotEmpty())
-        <div class="col-12 mb-3">
-            <label for="{{ $form }}-destination_account_id" class="form-label">Rekening tujuan (rekening perusahaan penerima) @if($destRequired)<span class="text-danger" aria-hidden="true">*</span>@endif</label>
+        <div class="col-12 mb-3" data-bank-destination>
+            <label for="{{ $form }}-destination_account_id" class="form-label">Rekening tujuan (rekening perusahaan penerima) @if($destRequired)<span class="text-danger" aria-hidden="true" data-transfer-required>*</span>@endif</label>
             <select id="{{ $form }}-destination_account_id" name="destination_account_id" class="form-select @error('destination_account_id') is-invalid @enderror" @if($destRequired) aria-required="true" @endif>
                 <option value="">{{ $destRequired ? 'Pilih rekening tujuan' : 'Pilih rekening tujuan (opsional)' }}</option>
                 @foreach($destAccounts as $acc)
@@ -74,8 +74,17 @@
             };
             var sync = function () {
                 var on = current() === 'transfer';
-                box.hidden = !on;
+                var dest = box.querySelector('[data-bank-destination]');
+                var destOn = !!dest && ['transfer', 'qris', 'other'].indexOf(current()) >= 0;
+                box.hidden = !on && !destOn;
                 box.querySelectorAll('input, select').forEach(function (el) { el.disabled = !on; });
+                box.querySelectorAll(':scope > div').forEach(function (el) { el.hidden = !on; });
+                if (dest) {
+                    dest.hidden = !destOn;
+                    dest.querySelector('select').disabled = !destOn;
+                    var star = dest.querySelector('[data-transfer-required]');
+                    if (star) star.hidden = !on;
+                }
                 var isOther = bank.value === 'OTHER';
                 other.hidden = !on || !isOther;
                 other.querySelector('input').disabled = !on || !isOther;

@@ -44,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'api.auth' => AuthenticateApi::class,
             'kolektif.version' => \App\Http\Middleware\EnsureKolektifAppVersion::class,
             'perm' => RequirePermission::class,
+            'finance.https' => \App\Http\Middleware\EnsureFinanceHttps::class,
             'billing.access' => EnsureHasBillingAccess::class,
             // Phase 12: portal pelanggan (guard `customer`, terpisah dari admin).
             'portal.auth' => EnsurePortalCustomer::class,

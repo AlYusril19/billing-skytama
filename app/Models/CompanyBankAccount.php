@@ -86,7 +86,10 @@ class CompanyBankAccount extends Model
     /** Sudah dirujuk transaksi → tidak boleh dihapus, bank & nomor rekening tidak boleh diubah. */
     public function isUsed(): bool
     {
-        return $this->payments()->exists() || $this->deposits()->exists() || $this->collectionReceipts()->exists();
+        return $this->payments()->exists() || $this->deposits()->exists() || $this->collectionReceipts()->exists()
+            || DepositRefund::where('source_account_id', $this->id)->exists()
+            || ServiceRefund::where('source_account_id', $this->id)->exists()
+            || RevenueShare::where('source_account_id', $this->id)->exists();
     }
 
     /** Ringkas untuk API. */

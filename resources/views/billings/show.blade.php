@@ -280,6 +280,12 @@
                                             @if($payment->sender_account_name || $payment->sender_account_number)<small class="d-block text-muted">{{ trim($payment->sender_account_name.' '.$payment->sender_account_number) }}</small>@endif
                                             @if($payment->transfer_date)<small class="d-block text-muted">transfer {{ $payment->transfer_date->format('d/m/Y') }}</small>@endif
                                         @endif
+                                        @if($payment->cash_account_id)
+                                            <small class="d-block text-muted">ke {{ $payment->cashAccount?->name }}</small>
+                                        @endif
+                                        @if($payment->proof_path)
+                                            <small class="d-block"><a href="{{ route('money-proof', 'bayar-'.$payment->id) }}" target="_blank" rel="noopener">Lihat bukti</a></small>
+                                        @endif
                                         @if($payment->destinationLabel())
                                             <small class="d-block text-muted">ke rek. {{ $payment->destinationLabel() }}</small>
                                         @endif
@@ -321,8 +327,8 @@
                                                     <a href="{{ route('payments.edit', $payment) }}" class="btn btn-sm btn-icon btn-outline-warning" title="Ubah info pembayaran" aria-label="Ubah info pembayaran"><i class="bx bx-edit" aria-hidden="true"></i></a>
                                                 @endunless
                                             @endcan
-                                            @if($canCancelPayments && array_key_exists((string) $payment->payment_method, \App\Models\Payment::METHODS) && $payment->cashier_receipt_id === null)
-                                                <a href="{{ route('payments.cancel', $payment) }}" class="btn btn-sm btn-icon btn-outline-danger" title="Batalkan pembayaran (salah input)" aria-label="Batalkan pembayaran salah input"><i class="bx bx-x-circle" aria-hidden="true"></i></a>
+                                            @if($canCancelPayments && array_key_exists((string) $payment->payment_method, \App\Models\Payment::METHODS))
+                                                <a href="{{ route('payments.cancel', $payment) }}" class="btn btn-sm btn-icon btn-outline-danger" title="Batalkan pembayaran (salah catat)" aria-label="Batalkan pembayaran salah catat"><i class="bx bx-x-circle" aria-hidden="true"></i></a>
                                             @endif
                                         </span>
                                     </td>

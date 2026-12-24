@@ -3,6 +3,7 @@
 namespace Tests\Feature\Finance;
 
 use App\Models\Billing;
+use App\Models\Configuration;
 use App\Models\CustomerService;
 use App\Models\MitraInvoiceTakedown;
 use App\Models\NetworkMonitorEvent;
@@ -13,6 +14,8 @@ use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\Auth\ApiAuthService;
 use App\Services\Billing\BillingService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Mitra reseller (menu sendiri): satu paket sistem "Mitra Reseller", tidak ikut generate bulanan.
@@ -56,7 +59,7 @@ class MitraResellerTest extends FinanceTestCase
         $this->get(route('mitras.create'))->assertOk()->assertSee('Simulasi Pokok Tagihan')->assertSee('BHP USO');
 
         $mitra = $this->registerMitra();
-        \App\Models\Configuration::where('key', 'mitra_price_per_mbps')->update(['value' => '7500']);
+        Configuration::where('key', 'mitra_price_per_mbps')->update(['value' => '7500']);
         $other = $this->registerMitra(['bandwidth_down' => 100, 'price_components' => null, 'price_per_mbps' => null]);
 
         $this->assertTrue($mitra->isMitra());
@@ -242,7 +245,8 @@ class MitraResellerTest extends FinanceTestCase
         $this->assertSame('cancelled', $share->fresh()->status);
         $invoice->refresh()->update(['status' => Billing::STATUS_PAID, 'paid_at' => now()]);
         $this->assertSame('pending', $share->fresh()->status);
-        $this->post(route('revenue-shares.pay', $share), ['payout_method' => 'transfer', 'payout_reference' => 'TRF-1'])->assertSessionHasNoErrors();
+        Storage::fake('local');
+        $this->post(route('revenue-shares.pay', $share), ['payout_method' => 'transfer', 'payout_reference' => 'TRF-1', 'proof' => UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf')])->assertSessionHasNoErrors();
         $this->assertSame('paid', $share->fresh()->status);
 
         // Tagihan internet lebih besar dari tagihan → cashback 0, tidak ada revenue share baru.

@@ -15,7 +15,7 @@
     membatalkan verifikasi sebelumnya (perlu dicek ulang dengan mutasi bank).
 </div>
 
-<form action="{{ route('payments.update', $payment) }}" method="POST" id="payment-edit-form" novalidate>
+<form action="{{ route('payments.update', $payment) }}" method="POST" id="payment-edit-form" enctype="multipart/form-data" novalidate>
     @csrf
     @method('PUT')
     <x-card>
@@ -36,6 +36,15 @@
             <div class="col-12">
                 @include('collection.partials.select2')
                 @include('payments._bank-fields', ['form' => 'payment-edit-form', 'payment' => $payment])
+            </div>
+            <div class="col-md-6">
+                @include('finance._cash-account', ['form' => 'payment-edit-form', 'selected' => $payment->cash_account_id, 'method' => $payment->payment_method])
+            </div>
+            <div class="col-12">
+                @include('finance._proof', ['id' => 'payment-proof', 'label' => $payment->proof_path ? 'Ganti foto bukti (opsional)' : 'Foto bukti (opsional)'])
+                @if($payment->proof_path)
+                    <p class="small"><a href="{{ route('money-proof', 'bayar-'.$payment->id) }}" target="_blank" rel="noopener">Lihat bukti saat ini</a></p>
+                @endif
             </div>
             <div class="col-12">
                 <x-form.textarea name="notes" label="Catatan" rows="2">{{ $payment->notes }}</x-form.textarea>

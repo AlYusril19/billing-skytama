@@ -223,7 +223,7 @@
         totalLine(b, L.total, rupiah(Number(r.total_paid) + Number(r.deposit_amount || 0)));
         b.pair(L.cash, rupiah(r.cash_received));
         b.pair(L.change, rupiah(r.change_amount));
-        b.feed(1).align('center').bold(true).line(r.paid_off ? '[ LUNAS ]' : '[ BAYAR SEBAGIAN ]').bold(false).align('left');
+        b.feed(1).align('center').bold(true).line(r.cancelled_at ? '[ DIBATALKAN ]' : r.paid_off ? '[ LUNAS ]' : '[ BAYAR SEBAGIAN ]').bold(false).align('left');
         if (r.unpaid_after) {
             b.rule();
             if (Number(r.unpaid_after.count) > 0) b.bold(true).pair('Belum dibayar', rupiah(r.unpaid_after.total)).bold(false).line(' (' + r.unpaid_after.count + ' tagihan)');

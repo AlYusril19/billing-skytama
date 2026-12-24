@@ -78,8 +78,7 @@ class BillingController extends Controller
                 ->get(),
             'payLink' => app(OnlinePaymentService::class)->publicUrlIfPayable($billing),
             'canCancelPayments' => \App\Services\Payment\PaymentCancellationService::canRequest(auth()->user()),
-            'pendingCancellations' => \App\Models\PaymentCancellation::query()->where('billing_id', $billing->id)
-                ->where('status', \App\Models\PaymentCancellation::STATUS_PENDING)->get()->keyBy('payment_id'),
+            'pendingCancellations' => app(\App\Services\Payment\PaymentCancellationService::class)->pendingForBilling($billing),
             'onlineTestMode' => app(OnlinePaymentService::class)->testModeInProduction(),
             'availableDeposit' => $billing->status === Billing::STATUS_UNPAID
                 ? app(DepositService::class)->availableFor($billing->customer_id, $billing->customer_service_id)

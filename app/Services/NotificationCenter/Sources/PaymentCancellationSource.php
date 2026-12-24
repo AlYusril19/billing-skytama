@@ -6,7 +6,7 @@ use App\Models\PaymentCancellation;
 use App\Services\Payment\PaymentCancellationService;
 use Illuminate\Database\Eloquent\Model;
 
-/** Pembatalan pembayaran salah input (input manual) — disetujui superadmin / owner. */
+/** Pembatalan transaksi salah catat (uang masuk & keluar) — disetujui superadmin / owner. */
 class PaymentCancellationSource extends ApprovalSource
 {
     public function key(): string
@@ -39,7 +39,7 @@ class PaymentCancellationSource extends ApprovalSource
     {
         $customer = $subject->loadMissing('customer:id,name')->customer?->name;
 
-        return 'Batalkan pembayaran '.$subject->invoice_number.($customer ? ' — '.$customer : '');
+        return 'Batalkan '.lcfirst($subject->kindLabel()).' '.$subject->invoice_number.($customer ? ' — '.$customer : '');
     }
 
     /** @param  PaymentCancellation  $subject */
@@ -86,6 +86,6 @@ class PaymentCancellationSource extends ApprovalSource
     /** @param  PaymentCancellation  $subject */
     public function decisionTitle(Model $subject, string $status): string
     {
-        return 'Pembatalan pembayaran '.$subject->invoice_number.($status === 'approved' ? ' disetujui (pembayaran dibatalkan)' : ' ditolak');
+        return 'Pembatalan '.lcfirst($subject->kindLabel()).' '.$subject->invoice_number.($status === 'approved' ? ' disetujui' : ' ditolak');
     }
 }

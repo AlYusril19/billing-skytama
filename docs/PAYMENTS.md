@@ -156,14 +156,35 @@ APK `mobile/kolektif` masuk **mode kasir** untuk akun dengan izin `cashier.opera
 - **Teks penutup** (≤6 baris) & catatan kwitansi sementara kolektif.
 - Pratinjau langsung = byte ESC/POS yang sama dengan APK (`public/assets/js/kolektif/escpos.js` → `render()`); APK menerima desain lewat `receipt_design` di snapshot kolektif & `GET /api/v1/mobile/profile`. Perubahan dicatat di audit `configuration.receipt_design_updated`.
 
-## 5b. Pembatalan pembayaran salah input (2026-12-22)
+## 5a. Kas penerima, sumber uang, dan bukti (2026-12-24)
 
-`App\Services\Payment\PaymentCancellationService`, tabel `payment_cancellations`, menu **Penagihan → Pembatalan Pembayaran** (`/pembatalan-pembayaran`).
+- Tunai: pilih kas penerima (bawaan Cash Finance). Kasir loket dan APK otomatis Cash Finance; setoran kolektor dipilih saat disahkan.
+- Bukti (foto/PDF, maks. 5 MB) opsional untuk uang masuk, wajib untuk refund dan revenue share lewat transfer. Disimpan di disk privat dan dibuka lewat `/money-proof/{id}`.
+- Refund dan revenue share wajib memilih sumber: tunai dari kas, transfer/QRIS dari rekening bank.
+- Data ini ditarik web finance: [API-FINANCE-V1.md](API-FINANCE-V1.md).
 
-- **Hanya input manual**: metode `cash` / `transfer` / `qris` / `other` dari form pembayaran admin. Ditolak (`blockReason()`): saldo deposit, Duitku, Kasir Loket (`cashier_receipt_id`, punya kwitansi kas sendiri), setoran kolektif (`collection_receipts.payment_id`), konfirmasi transfer mitra, pembayaran yang kelebihannya menjadi deposit (`customer_deposits.payment_id`), dan tagihan yang revenue share mitranya sudah dicairkan.
-- **Alur**: admin (`payments.manage`) mengajukan dari detail tagihan (`GET/POST /payments/{id}/batalkan`) dengan alasan → tugas approval Notification Center `payment_cancellation` untuk pemegang `payments.cancel-approve` (superadmin / owner, tidak diberikan ke admin) → setujui / tolak (tolak wajib alasan). Penyetuju yang mengajukan sendiri langsung dijalankan.
-- **Saat disetujui** (dicek ulang dalam transaksi): baris `payments` **dihapus**, isinya disimpan di `payment_snapshot`. Tagihan `paid` yang total bayarnya jadi kurang kembali `unpaid` (`paid_at` null) lewat Eloquent, sehingga revenue share mitra yang belum dicairkan ikut batal. Karena barisnya dihapus, semua total, laporan, target, dan kas otomatis benar tanpa filter tambahan.
-- Belum ada endpoint API; pembatalan hanya lewat web.
+## 5b. Pembatalan transaksi salah catat (2026-12-22, semua jenis sejak 2026-12-24)
+
+`App\Services\Payment\PaymentCancellationService` + `CancellationPlan`, tabel `payment_cancellations` (permintaan) dan `cancelled_transactions` (arsip), menu **Penagihan → Pembatalan Transaksi** (`/pembatalan-pembayaran`).
+
+Hanya untuk transaksi yang salah catat. Uang yang benar diterima lalu dikembalikan dicatat sebagai refund.
+
+| Jenis (`kind`) | Diajukan dari | Saat disetujui |
+|---|---|---|
+| Pembayaran (`payment`), termasuk setoran kolektor & konfirmasi mitra | Detail tagihan, daftar setoran, konfirmasi mitra | Pembayaran batal, tagihan kembali belum lunas. Setoran → `cancelled`, konfirmasi → `voided` + mitra diberi tahu |
+| Kelebihan bayar (`payment`) | Baris mana pun | Satu penerimaan uang batal utuh: semua tagihan dan saldonya |
+| Kwitansi kasir (`cashier`) | Laporan kasir atau detail tagihan | Seluruh kwitansi batal termasuk titipan; tetap tampil di laporan tetapi tidak dihitung |
+| Deposit (`deposit`) | Detail deposit | Saldo ditarik. Pemakaiannya ikut batal dan tagihannya kembali belum lunas |
+| Refund deposit (`refund`) | Detail deposit | Saldo kembali |
+| Refund layanan (`service_refund`) | Menu Refund | Saldo kembali, refund lama `cancelled`, antrean bayar baru dibuat |
+| Revenue share (`revenue_share`) | Detail revenue share | Yang lama `cancelled`, pengganti `...-U2` pending. "Dijadikan saldo": saldonya ditarik |
+
+- **Alur**: admin (`payments.manage`) mengajukan dengan alasan → approval `payment_cancellation` untuk pemegang `payments.cancel-approve` (superadmin / owner) → setujui / tolak (tolak wajib alasan). Penyetuju yang mengajukan sendiri langsung dijalankan. Satu penerimaan uang hanya punya satu permintaan yang menunggu.
+- **Dampak** ditampilkan sebelum diputuskan, lalu dihitung ulang dengan baris terkunci saat disetujui. Bila isinya berubah sejak diajukan, permintaan harus ditolak dan diajukan ulang.
+- **Urutan wajib**: saldo yang sudah di-refund → batalkan refund-nya dulu; tagihan yang revenue share-nya sudah dicairkan → batalkan pencairannya dulu.
+- **Ditolak**: Duitku, pembayaran dari saldo (batalkan depositnya), saldo awal / penyesuaian, tagihan yang pernah disesuaikan dan uangnya sudah dipindah ke saldo, kelebihan bayar lama tanpa `receipt_group`, refund layanan lama tanpa rincian.
+- **Penyimpanan**: baris `payments`, `customer_deposits`, `deposit_allocations`, `deposit_refunds` dihapus setelah disalin ke `cancelled_transactions`, sehingga total dan laporan benar tanpa filter tambahan. API finance membaca arsip itu dan mengirim id yang sama.
+- Belum ada endpoint API untuk mengajukan; pembatalan hanya lewat web.
 
 ## 6. Audit trail
 
@@ -173,7 +194,7 @@ APK `mobile/kolektif` masuk **mode kasir** untuk akun dengan izin `cashier.opera
 | `payment.verified` / `payment.unverified` | Pemverifikasi, waktu, catatan / alasan |
 | `payment.updated` | Nilai lama → baru untuk info yang berubah. `verification_reset` bila verifikasi dibatalkan karena perubahan. |
 | `payment.reconciled` | Rekonsiliasi massal: daftar ID, jumlah yang diverifikasi, catatan |
-| `payment.cancellation_requested` / `payment.cancelled` / `payment.cancellation_rejected` | Pembatalan pembayaran salah input: ID pembayaran, nominal, alasan, status tagihan sebelum → sesudah, catatan penyetuju |
+| `payment.cancellation_requested` / `payment.cancelled` / `payment.cancellation_rejected` | Pembatalan transaksi salah catat: jenis, ID, nominal, alasan, dampak (tagihan & saldo), catatan penyetuju |
 | `role.created` / `role.updated` | Permission ditambah / dikurangi |
 
 Riwayat tidak dihapus. Mengubah info pembayaran yang sudah diverifikasi **membatalkan verifikasinya**, sehingga harus dicek ulang.

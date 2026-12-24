@@ -551,6 +551,14 @@ mutasi bank pihak ketiga belum dibuat; endpoint di bawah menyiapkan datanya).
 (id rekening, atau `none` = transfer tanpa rekening tujuan) dan `meta_summary.transfer.per_destination`
 berisi rekap jumlah & nominal per rekening tujuan.
 
+> **Untuk pembukuan web finance, pakai [API-FINANCE-V1.md](API-FINANCE-V1.md)** (`/finance/*`, izin `finance.read`): setiap uang
+> tepat satu kali, termasuk yang dibatalkan. Endpoint di bawah tetap ada, tetapi datanya saling tumpang tindih.
+>
+> Isian opsional baru saat mencatat: `cash_account_id` dan `proof` (berkas, uang masuk); `source` (`bank-1`/`kas-1`),
+> `recipient_bank`, `recipient_account_number`, `recipient_account_name`, `proof` (refund & revenue share). Tunai tanpa
+> `cash_account_id` masuk ke Cash Finance. `POST /collection/receipts/{id}/approve` juga menerima `cash_account_id`.
+> `payout_method: deposit` di revenue share kini otomatis menambah saldo; jangan mencatat deposit terpisah.
+
 #### `GET /payments/gateway`
 
 Transaksi pembayaran online (Duitku) yang **sudah lunas**, untuk website finance. Hanya membaca.
@@ -1107,7 +1115,7 @@ Permission `mitras.view` (baca) dan `mitras.manage` (daftar, ubah, buat / ubah i
 | POST | `/mitra/me/payment-confirmations/{id}/cancel` | Akun mitra: batalkan konfirmasinya sendiri selama `pending` |
 | GET | `/mitra/me/payment-confirmations/{id}/proof` | Akun mitra: file bukti transfer miliknya |
 | POST | `/mitra/me/invoices/{billing}/comments` | Akun mitra: `body` (diskusi tagihan: tanya / negosiasi) → 201 `{id, user{id, name}, body, deleted, created_at}`. Pengelola mitra (`mitras.manage`) diberi tahu lewat Notification Center |
-| GET | `/mitras/payment-confirmations` | `status?` (`pending` bawaan \| `approved` \| `rejected` \| `cancelled`), perm `mitras.view`. Bentuk konfirmasi + `mitra{service_id, name}`, `outstanding`, `submitted_by`, `decided_by` |
+| GET | `/mitras/payment-confirmations` | `status?` (`pending` bawaan \| `approved` \| `rejected` \| `cancelled` \| `voided` = pembayarannya dibatalkan admin), perm `mitras.view`. Bentuk konfirmasi + `mitra{service_id, name}`, `outstanding`, `submitted_by`, `decided_by` |
 | GET | `/mitras/payment-confirmations/{id}/proof` | perm `mitras.view`: file bukti transfer |
 | POST | `/mitras/payment-confirmations/{id}/approve` | `decision_note?`. Perm `mitras.view` + `payments.create`, token pengguna. Dicatat sebagai pembayaran **transfer** (tanggal bayar = tanggal transfer, bank asal, rekening asal, rekening tujuan, referensi) → invoice lunas bila menutup sisa → revenue share. Sudah diputuskan / invoice sudah lunas / batal → 422 |
 | POST | `/mitras/payment-confirmations/{id}/reject` | `decision_note` (wajib, dikirim ke mitra). Perm sama dengan approve |

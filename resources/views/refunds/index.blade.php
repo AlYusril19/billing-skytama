@@ -64,7 +64,10 @@
                 <td>
                     <span class="badge bg-label-{{ ['pending' => 'warning', 'paid' => 'success', 'cancelled' => 'secondary'][$refund->status] ?? 'secondary' }}">{{ $refund->statusLabel() }}</span>
                     @if($refund->status === 'paid')
-                        <small class="text-muted d-block">{{ $refund->paid_date?->format('d/m/Y') }} · {{ $methods[$refund->payment_method] ?? $refund->payment_method }}@if($refund->reference_number) · {{ $refund->reference_number }}@endif</small>
+                        <small class="text-muted d-block">{{ $refund->paid_date?->format('d/m/Y') }} · {{ $methods[$refund->payment_method] ?? $refund->payment_method }}@if($refund->reference_number) · {{ $refund->reference_number }}@endif
+                            @if($refund->sourceLabel())<span class="d-block">dari {{ $refund->sourceLabel() }}</span>@endif
+                            @if($refund->proof_path)<a href="{{ route('money-proof', 'refund-layanan-'.$refund->id) }}" target="_blank" rel="noopener">Lihat bukti</a>@endif</small>
+                        <span class="d-block mt-1">@include('payment-cancellations._button', ['jenis' => 'refund-layanan', 'id' => $refund->id])</span>
                     @elseif($refund->status === 'cancelled')
                         <small class="text-muted d-block">{{ $refund->cancel_reason }}</small>
                     @endif
@@ -75,7 +78,7 @@
             <tr>
                 <td colspan="5" class="bg-body-tertiary">
                     <div class="d-flex flex-wrap gap-3 align-items-end">
-                        <form action="{{ route('refunds.pay', $refund) }}" method="POST" class="d-flex flex-wrap gap-2 align-items-end"
+                        <form action="{{ route('refunds.pay', $refund) }}" method="POST" id="refund-pay-{{ $refund->id }}" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-end"
                               onsubmit="return confirm('Bayar refund {{ $refund->refund_number }} Rp {{ number_format((float) $refund->amount, 0, ',', '.') }}?')">
                             @csrf
                             <div>
@@ -94,6 +97,7 @@
                                 <label class="form-label small mb-0" for="ref-{{ $refund->id }}">Referensi</label>
                                 <input type="text" id="ref-{{ $refund->id }}" name="reference_number" maxlength="100" class="form-control form-control-sm" placeholder="opsional">
                             </div>
+                            @include('finance._source-fields', ['form' => 'refund-pay-'.$refund->id, 'small' => true])
                             <button type="submit" class="btn btn-sm btn-success"><i class="bx bx-money-withdraw me-1" aria-hidden="true"></i>Bayar Refund</button>
                         </form>
                         <form action="{{ route('refunds.cancel', $refund) }}" method="POST" class="d-flex gap-2 align-items-end ms-lg-auto">

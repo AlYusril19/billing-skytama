@@ -35,6 +35,9 @@
                     <span class="badge bg-label-{{ $c->statusColor() }}">{{ $c->statusLabel() }}</span>
                     <small class="d-block text-muted">{{ $c->submitter?->name ?? '-' }}, {{ $c->created_at->format('d/m/Y H:i') }}</small>
                     @if($c->decision_note)<small class="d-block">{{ $c->decision_note }}</small>@endif
+                    @if($c->status === 'approved' && $c->payment_id && \App\Services\Payment\PaymentCancellationService::canRequest(auth()->user()))
+                        <a href="{{ route('payments.cancel', $c->payment_id) }}" class="btn btn-sm btn-outline-danger mt-1"><i class="bx bx-x-circle me-1" aria-hidden="true"></i>Batalkan pembayaran</a>
+                    @endif
                     @if($c->isPending() && $canDecide)
                         <div class="d-flex flex-wrap gap-1 mt-2">
                             <form action="{{ route('mitras.confirmations.approve', $c) }}" method="POST"

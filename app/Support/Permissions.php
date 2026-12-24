@@ -75,8 +75,8 @@ final class Permissions
             'payments.online' => 'Buat link & pantau pembayaran online (Duitku)',
             'collection.approve-payment' => 'Sahkan / tolak setoran petugas kolektif menjadi pembayaran',
             'payments.verify' => 'Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank)',
-            'payments.manage' => 'Ubah info pembayaran (bank asal, referensi, catatan) & ajukan pembatalan pembayaran salah input',
-            'payments.cancel-approve' => 'Setujui / tolak pembatalan pembayaran salah input (untuk superadmin / owner)',
+            'payments.manage' => 'Ubah info pembayaran (bank asal, referensi, catatan) & ajukan pembatalan transaksi salah catat',
+            'payments.cancel-approve' => 'Setujui / tolak pembatalan transaksi salah catat: pembayaran, kasir, deposit, refund, revenue share (untuk superadmin / owner)',
             'payments.reconcile' => 'Rekonsiliasi bank (rekap per bank & verifikasi massal)',
             'bank-accounts.manage' => 'Kelola rekening perusahaan (rekening tujuan transfer)',
         ]],
@@ -101,6 +101,10 @@ final class Permissions
         'collection' => ['label' => 'Target Penagihan', 'permissions' => [
             'collection-target.view' => 'Lihat target & realisasi penagihan',
             'collection-target.manage' => 'Atur Target 1 & Target 2',
+        ]],
+        // Sengaja tidak berakhiran .view: izin .view otomatis diberikan ke klien API baru & key lama.
+        'finance' => ['label' => 'Web Finance (API)', 'permissions' => [
+            'finance.read' => 'Tarik semua uang masuk & keluar lewat API finance (hanya baca, untuk klien API Web Finance)',
         ]],
         'reports' => ['label' => 'Laporan', 'permissions' => [
             'reports.view' => 'Lihat laporan, piutang & umur piutang',

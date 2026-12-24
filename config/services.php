@@ -152,4 +152,12 @@ return [
         'permissions' => env('BILLING_API_PERMISSIONS'),
     ],
 
+    // API baca-saja untuk web finance (docs/API-FINANCE-V1.md).
+    'finance_api' => [
+        // Hanya berlaku di production. Matikan bila server di belakang proxy yang tidak meneruskan status HTTPS.
+        'require_https' => (bool) env('FINANCE_API_REQUIRE_HTTPS', true),
+        'per_minute' => (int) env('FINANCE_API_PER_MINUTE', 120),
+        'proof_url_minutes' => 10,
+    ],
+
 ];

@@ -6,6 +6,8 @@ use App\Models\Billing;
 use App\Models\CustomerService;
 use App\Models\RevenueShare;
 use App\Services\Audit\AuditLogger;
+use App\Services\Deposit\DepositService;
+use App\Services\Finance\MoneyTrail;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -22,7 +24,8 @@ use Illuminate\Validation\ValidationException;
  * - dibuat otomatis saat invoice mitra bulan itu LUNAS (satu per invoice), tidak masuk invoice;
  * - tanggal cair = tanggal cashback_payout_day berikutnya sejak lunas (kosong = tanggal lunas);
  * - admin boleh mengubah nominal & tanggal cair selama belum dicairkan, lalu menandai dicairkan;
- * - tagihan batal lunas (pembayaran dibatalkan) → revenue share yang belum cair ikut dibatalkan.
+ * - tagihan batal lunas (pembayaran dibatalkan) → revenue share yang belum cair ikut dibatalkan;
+ * - pencairan yang salah catat dibatalkan lewat PaymentCancellationService, lalu dibuat pengganti yang menunggu dicairkan.
  */
 class RevenueShareService
 {
@@ -60,7 +63,8 @@ class RevenueShareService
             return null;
         }
 
-        $existing = RevenueShare::query()->where('billing_id', $billing->id)->first();
+        // Pencairan yang dibatalkan punya pengganti; yang berlaku = yang terbaru.
+        $existing = RevenueShare::query()->where('billing_id', $billing->id)->latest('id')->first();
         if ($existing) {
             // Lunas lagi setelah sempat dibatalkan otomatis: aktifkan kembali.
             if ($existing->status === RevenueShare::STATUS_CANCELLED && $existing->paid_at === null) {
@@ -181,7 +185,22 @@ class RevenueShareService
                 'payout_reference' => $data['payout_reference'] ?? null,
                 'notes' => array_key_exists('notes', $data) && filled($data['notes']) ? $data['notes'] : $share->notes,
                 'updated_by' => Auth::id(),
-            ]);
+                'payout_recorded_at' => now(),
+            ] + MoneyTrail::outgoingFields($data));
+
+            // Dijadikan saldo: tidak ada uang yang berpindah, jadi saldonya nontunai (bukan uang masuk / keluar).
+            if ($share->payout_method === 'deposit') {
+                app(DepositService::class)->record($share->customer, [
+                    'amount' => (float) $share->amount,
+                    'source' => 'revenue_share',
+                    'is_cash' => false,
+                    'received_date' => $share->paid_at->toDateString(),
+                    'customer_service_id' => $share->customer_service_id,
+                    'reference_number' => $share->number,
+                    'notes' => 'Revenue share '.$share->number.' dijadikan saldo',
+                    'idempotency_key' => 'revenue-share:'.$share->id,
+                ], Auth::id());
+            }
 
             $this->audit->record('revenue_share.paid', 'revenue_shares', $share, null,
                 ['amount' => (float) $share->amount, 'method' => $share->payout_method, 'reference' => $share->payout_reference],
@@ -204,6 +223,33 @@ class RevenueShareService
         $this->audit->record('revenue_share.cancelled', 'revenue_shares', $share, null, ['reason' => $reason], "{$share->number}: dibatalkan");
 
         return $share->fresh();
+    }
+
+    /**
+     * Pencairan dibatalkan karena salah catat (PaymentCancellationService). Yang lama tetap dibatalkan; penggantinya
+     * menunggu dicairkan dengan nominal yang sama.
+     */
+    public function cancelPaid(RevenueShare $share, string $reason, int $userId): RevenueShare
+    {
+        $share->update([
+            'status' => RevenueShare::STATUS_CANCELLED,
+            'payout_recorded_at' => $share->payout_recorded_at ?? $share->updated_at,
+            'cancelled_at' => now(),
+            'cancelled_by' => $userId,
+            'cancel_reason' => $reason,
+            'updated_by' => $userId,
+        ]);
+        $attempt = RevenueShare::query()->where('billing_id', $share->billing_id)->count() + 1;
+
+        return RevenueShare::create($share->only([
+            'customer_id', 'customer_service_id', 'billing_id', 'customer_name', 'service_number', 'invoice_number',
+            'period_start', 'period_end', 'billing_total', 'amount', 'payout_date',
+        ]) + [
+            'number' => preg_replace('/-U\d+$/', '', $share->number).'-U'.$attempt,
+            'status' => RevenueShare::STATUS_PENDING,
+            'notes' => "Pengganti {$share->number} yang dibatalkan.",
+            'created_by' => $userId,
+        ]);
     }
 
     private function assertPending(RevenueShare $share): void

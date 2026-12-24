@@ -16,7 +16,7 @@ class CashierReceipt extends Model
     protected $fillable = [
         'receipt_number', 'client_uuid', 'customer_id', 'cashier_user_id', 'received_at',
         'total_paid', 'deposit_amount', 'cash_received', 'change_amount',
-        'customer_deposit_id', 'items', 'notes',
+        'customer_deposit_id', 'items', 'notes', 'cancelled_at', 'cancelled_by', 'cancel_reason',
     ];
 
     protected $casts = [
@@ -26,7 +26,13 @@ class CashierReceipt extends Model
         'cash_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
         'items' => 'array',
+        'cancelled_at' => 'datetime',
     ];
+
+    public function isCancelled(): bool
+    {
+        return $this->cancelled_at !== null;
+    }
 
     public function customer(): BelongsTo
     {

@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Pembatalan Pembayaran')
+@section('title', 'Pembatalan Transaksi')
 
 @section('content')
 
-<x-page-header title="Pembatalan Pembayaran"
-               subtitle="Pembayaran input manual yang salah dicatat. Diajukan admin dari detail tagihan, dijalankan setelah disetujui superadmin / owner.">
+<x-page-header title="Pembatalan Transaksi"
+               subtitle="Uang masuk atau keluar yang salah catat. Diajukan admin dari halaman transaksinya, dijalankan setelah disetujui superadmin / owner.">
     <x-slot:actions>
         <x-live-indicator interval="20" />
     </x-slot:actions>
@@ -22,13 +22,13 @@
 </div>
 
 <x-table>
-    <caption class="visually-hidden">Permintaan pembatalan pembayaran</caption>
+    <caption class="visually-hidden">Permintaan pembatalan transaksi</caption>
     <thead>
         <tr>
             <th scope="col">Diajukan</th>
-            <th scope="col">Tagihan & pelanggan</th>
+            <th scope="col">Transaksi & pelanggan</th>
             <th scope="col" class="text-end">Nominal</th>
-            <th scope="col">Alasan</th>
+            <th scope="col">Alasan & dampak</th>
             <th scope="col">Status</th>
             <th scope="col" class="text-end">Aksi</th>
         </tr>
@@ -41,16 +41,27 @@
                     <small class="d-block text-muted">{{ $req->requester?->name ?? '-' }}</small>
                 </td>
                 <td>
+                    <small class="d-block text-muted">{{ $req->kindLabel() }}</small>
                     @if($req->billing_id && auth()->user()->can('billings.view'))
                         <a href="{{ route('billings.show', $req->billing_id) }}" class="fw-semibold text-nowrap">{{ $req->invoice_number }}</a>
                     @else
                         <span class="fw-semibold text-nowrap">{{ $req->invoice_number ?? '-' }}</span>
                     @endif
                     <small class="d-block text-muted">{{ $req->customer?->name ?? '-' }}</small>
-                    <small class="d-block text-muted">{{ $req->methodLabel() }} · bayar {{ $req->payment_date->format('d/m/Y') }}</small>
+                    <small class="d-block text-muted">{{ $req->methodLabel() }} · {{ $req->payment_date->format('d/m/Y') }}</small>
                 </td>
                 <td class="text-end text-nowrap">@rupiah($req->amount)</td>
-                <td class="small" style="max-width: 260px;">{{ $req->reason }}</td>
+                <td class="small" style="max-width: 320px;">
+                    {{ $req->reason }}
+                    @if($plan = $plans[$req->id] ?? null)
+                        <ul class="ps-3 mb-0 mt-1 text-muted">
+                            @foreach($plan->effects() as $effect)<li>{{ $effect }}</li>@endforeach
+                        </ul>
+                        @if($plan->block)<span class="d-block text-danger mt-1">{{ $plan->block }}</span>@endif
+                    @elseif($req->status === 'pending')
+                        <span class="d-block text-danger mt-1">Transaksinya sudah tidak ada; tolak permintaan ini.</span>
+                    @endif
+                </td>
                 <td>
                     <span class="badge bg-label-{{ $req->statusColor() }}">{{ $req->statusLabel() }}</span>
                     @if($req->decider)
@@ -61,7 +72,7 @@
                 <td class="text-end">
                     @if($req->status === 'pending' && $canApprove)
                         <form action="{{ route('payment-cancellations.approve', $req) }}" method="POST" class="d-inline"
-                              onsubmit="return confirm('Batalkan pembayaran {{ addslashes((string) $req->invoice_number) }} sebesar Rp{{ number_format((float) $req->amount, 0, ',', '.') }}? Tagihan bisa kembali belum lunas.')">
+                              onsubmit="return confirm('Batalkan {{ $req->kindLabel() }} {{ addslashes((string) $req->invoice_number) }} sebesar Rp{{ number_format((float) $req->amount, 0, ',', '.') }}? Dampaknya tertulis di kolom Alasan & dampak.')">
                             @csrf
                             <button class="btn btn-sm btn-danger">Setujui<span class="visually-hidden"> pembatalan {{ $req->invoice_number }}</span></button>
                         </form>
@@ -78,7 +89,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="6"><x-empty text="Tidak ada permintaan pembatalan pembayaran." /></td></tr>
+            <tr><td colspan="6"><x-empty text="Tidak ada permintaan pembatalan." /></td></tr>
         @endforelse
     </tbody>
 </x-table>

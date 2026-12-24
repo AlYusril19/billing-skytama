@@ -181,6 +181,7 @@ class CashierService
                     'payment_method' => 'cash',
                     'reference_number' => $receipt->receipt_number,
                     'notes' => 'Loket kasir '.$receipt->receipt_number,
+                    'receipt_group' => 'kasir-'.$receipt->id,
                 ], $cashier->id);
                 $payment->forceFill(['cashier_receipt_id' => $receipt->id])->saveQuietly();
 
@@ -210,6 +211,7 @@ class CashierService
                     'reference_number' => $receipt->receipt_number,
                     'received_date' => today()->toDateString(),
                     'notes' => 'Titipan di loket kasir '.$receipt->receipt_number,
+                    'receipt_group' => 'kasir-'.$receipt->id,
                 ], $cashier->id);
             }
 
@@ -261,11 +263,14 @@ class CashierService
             'change' => round((float) $rows->sum('change_amount'), 2),
         ];
 
+        // Kwitansi yang dibatalkan tetap ditampilkan, tetapi tidak dihitung.
+        $valid = $receipts->reject(fn (CashierReceipt $r) => $r->isCancelled());
+
         return [
             'date' => $date,
             'receipts' => $receipts,
-            'summary' => $summarize($receipts),
-            'byCashier' => $receipts->groupBy('cashier_user_id')->map(fn ($rows) => ['name' => $rows->first()->cashier?->name] + $summarize($rows))->values(),
+            'summary' => $summarize($valid),
+            'byCashier' => $valid->groupBy('cashier_user_id')->map(fn ($rows) => ['name' => $rows->first()->cashier?->name] + $summarize($rows))->values(),
         ];
     }
 

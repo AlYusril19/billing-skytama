@@ -54,8 +54,8 @@
         conflict: 'Perlu diperiksa', failed: 'Gagal',
     };
     var STATUS_BADGE = { pending: 'warning', sending: 'info', synced: 'success', conflict: 'danger', failed: 'danger' };
-    var RECEIPT_STATUS = { pending: 'Menunggu pengesahan', approved: 'Disahkan', rejected: 'Ditolak' };
-    var RECEIPT_BADGE = { pending: 'warning', approved: 'success', rejected: 'danger' };
+    var RECEIPT_STATUS = { pending: 'Menunggu pengesahan', approved: 'Disahkan', rejected: 'Ditolak', cancelled: 'Dibatalkan' };
+    var RECEIPT_BADGE = { pending: 'warning', approved: 'success', rejected: 'danger', cancelled: 'secondary' };
 
     var state = {
         userId: Number(A.userId || CFG.userId) || null,

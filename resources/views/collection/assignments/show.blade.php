@@ -51,7 +51,7 @@
             <ul class="list-unstyled small mb-0">
                 @forelse($assignment->receipts->sortByDesc('id') as $r)
                     <li class="mb-2">#{{ $r->id }} · {{ $r->received_at->format('d/m/Y') }} · @rupiah($r->amount) oleh {{ $r->collector?->name }} ·
-                        <span class="badge bg-label-{{ ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'danger'][$r->status] }}">{{ \App\Models\CollectionReceipt::STATUSES[$r->status] }}</span>
+                        <span class="badge bg-label-{{ \App\Models\CollectionReceipt::STATUS_COLORS[$r->status] }}">{{ \App\Models\CollectionReceipt::STATUSES[$r->status] }}</span>
                         @if($r->reviewer) oleh {{ $r->reviewer->name }} @endif
                         @if($r->review_note)<span class="d-block text-muted">{{ $r->review_note }}</span>@endif
                     </li>

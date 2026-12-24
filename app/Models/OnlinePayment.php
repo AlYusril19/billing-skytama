@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -68,6 +69,7 @@ class OnlinePayment extends Model
             'paid_at' => 'datetime',
             'last_checked_at' => 'datetime',
             'needs_review' => 'boolean',
+            'is_sandbox' => 'boolean',
             'callback_payload' => 'array',
         ];
     }
@@ -96,6 +98,12 @@ class OnlinePayment extends Model
     public function deposit(): HasOne
     {
         return $this->hasOne(CustomerDeposit::class);
+    }
+
+    /** Semua pembayaran tagihan dari transaksi ini (satu transaksi bisa melunasi beberapa tagihan). */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
     }
 
     public function isDepositTopup(): bool

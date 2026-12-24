@@ -7,6 +7,9 @@
 <x-page-header :title="$deposit->deposit_number" subtitle="{{ $deposit->customer?->name }} · {{ $deposit->sourceLabel() }}">
     <x-slot:actions>
         <x-button.cancel :href="route('customers.deposits', $deposit->customer_id)">Saldo Customer</x-button.cancel>
+        @if($deposit->is_cash && ! $deposit->online_payment_id)
+            @include('payment-cancellations._button', ['jenis' => 'deposit', 'id' => $deposit->id])
+        @endif
     </x-slot:actions>
 </x-page-header>
 
@@ -40,12 +43,13 @@
         @can('deposits.refund')
         @if($deposit->remainingAmount() > 0)
         <x-card title="Refund Saldo">
-            <form action="{{ route('deposits.refund', $deposit) }}" method="POST" novalidate
-                  onsubmit="return confirm('Catat refund saldo ini? Refund tidak dapat dibatalkan.')">
+            <form action="{{ route('deposits.refund', $deposit) }}" method="POST" id="deposit-refund-form" enctype="multipart/form-data" novalidate
+                  onsubmit="return confirm('Catat refund saldo ini? Bila salah catat, pembatalannya perlu persetujuan superadmin / owner.')">
                 @csrf
                 <x-form.input type="number" name="amount" label="Nominal (Rp)" required min="1" :max="$deposit->remainingAmount()" step="1" :value="(int) $deposit->remainingAmount()" />
                 <x-form.input type="date" name="refund_date" label="Tanggal Refund" required :value="now()->toDateString()" :max="now()->toDateString()" />
-                <x-form.select name="payment_method" label="Metode" :options="\App\Models\Payment::METHODS" selected="transfer" />
+                <x-form.select name="payment_method" label="Metode" :options="\App\Models\Payment::METHODS" selected="transfer" :placeholder="null" required />
+                @include('finance._source-fields', ['form' => 'deposit-refund-form'])
                 <x-form.input name="reference_number" label="No. Referensi" />
                 <x-form.textarea name="reason" label="Alasan" required rows="2"></x-form.textarea>
                 <button type="submit" class="btn btn-outline-danger">Catat Refund</button>
@@ -90,7 +94,10 @@
                                 <td>{{ $refund->refund_date->format('d/m/Y') }}</td>
                                 <td>{{ $refund->reason }}@if($refund->reference_number)<small class="text-muted d-block">{{ $refund->reference_number }}</small>@endif</td>
                                 <td>{{ $refund->creator?->name ?? '-' }}</td>
-                                <td class="text-end">@rupiah($refund->amount)</td>
+                                <td class="text-end">@rupiah($refund->amount)
+                                    <span class="d-block mt-1">@include('payment-cancellations._button', $refund->service_refund_id
+                                        ? ['jenis' => 'refund-layanan', 'id' => $refund->service_refund_id]
+                                        : ['jenis' => 'refund', 'id' => $refund->id])</span></td>
                             </tr>
                         @endforeach
                     </tbody>

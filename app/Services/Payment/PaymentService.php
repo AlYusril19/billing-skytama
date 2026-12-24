@@ -9,10 +9,12 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Deposit\DepositService;
+use App\Services\Finance\MoneyTrail;
 use App\Services\Notification\BillingNotifier;
 use App\Support\Banks;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -80,7 +82,9 @@ class PaymentService
                 'reference_number' => $data['reference_number'] ?? null,
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $userId,
-            ] + self::bankFields($data));
+                'online_payment_id' => $data['online_payment_id'] ?? null,
+                'book_date' => $data['book_date'] ?? null,
+            ] + self::bankFields($data) + MoneyTrail::incomingFields($data));
 
             if ($amount >= $remaining) {
                 $locked->update([
@@ -137,6 +141,8 @@ class PaymentService
                 return ['payment' => $this->record($billing, $data, $userId), 'others' => [], 'deposit' => null];
             }
 
+            // Satu penerimaan uang bisa menjadi beberapa baris: semuanya berbagi kode kelompok (API finance).
+            $data['receipt_group'] = 'lebih-'.Str::ulid();
             $payment = $this->record($billing, ['amount' => $remaining] + $data, $userId);
             [$others, $left] = $this->payOtherBillings($locked->customer_id, $locked->id, $excess, $data, $userId, 'Kelebihan pembayaran '.$locked->invoice_number);
             $deposit = null;
@@ -161,6 +167,9 @@ class PaymentService
                     'billing_id' => $locked->id,
                     'notes' => 'Kelebihan pembayaran '.$locked->invoice_number,
                     'idempotency_key' => 'overpayment:'.$payment->id,
+                    'cash_account_id' => $payment->cash_account_id,
+                    'receipt_group' => $data['receipt_group'],
+                    'proof_path' => $payment->proof_path,
                 ], $userId);
             }
 
@@ -215,7 +224,7 @@ class PaymentService
                 'payment_method' => $data['payment_method'] ?? null,
                 'reference_number' => $data['reference_number'] ?? null,
                 'notes' => $note,
-            ] + self::bankFields($data), $userId);
+            ] + self::bankFields($data) + array_intersect_key($data, array_flip(['cash_account_id', 'receipt_group', 'proof_path', 'online_payment_id'])), $userId);
 
             $paid[] = [
                 'invoice_number' => $other->invoice_number,
@@ -239,7 +248,7 @@ class PaymentService
             'payment_method' => ['nullable', 'string', 'max:50'],
             'reference_number' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
-        ] + self::bankRules();
+        ] + self::bankRules() + MoneyTrail::incomingRules();
     }
 
     /**
@@ -284,23 +293,23 @@ class PaymentService
             'sender_bank_name.required_if' => 'Tulis nama bank asal.',
             'destination_account_id.required_if' => 'Pilih rekening tujuan (rekening perusahaan yang menerima transfer).',
             'destination_account_id.exists' => 'Rekening tujuan tidak ditemukan atau sudah nonaktif.',
-        ];
+        ] + MoneyTrail::messages();
     }
 
-    /** Kolom bank yang disimpan — kosong untuk selain transfer. */
+    /** Kolom bank yang disimpan. Selain transfer: hanya rekening tujuan QRIS / lainnya (opsional). */
     public static function bankFields(array $data): array
     {
         if (($data['payment_method'] ?? null) !== Payment::METHOD_TRANSFER) {
-            return [];
+            return self::destinationFields($data);
         }
 
         return self::destinationFields($data) + self::senderFields($data);
     }
 
-    /** Rekening tujuan (rekening perusahaan) — hanya untuk transfer. */
+    /** Rekening tujuan (rekening perusahaan) — transfer, QRIS, dan lainnya; tunai memakai kas. */
     public static function destinationFields(array $data): array
     {
-        if (($data['payment_method'] ?? null) !== Payment::METHOD_TRANSFER || blank($data['destination_account_id'] ?? null)) {
+        if (! in_array($data['payment_method'] ?? null, Payment::BANK_METHODS, true) || blank($data['destination_account_id'] ?? null)) {
             return [];
         }
 
@@ -368,7 +377,7 @@ class PaymentService
 
         return DB::transaction(function () use ($payment, $data, $actor) {
             $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
-            $fields = ['payment_method', 'reference_number', 'notes', 'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'transfer_date', 'destination_account_id'];
+            $fields = ['payment_method', 'reference_number', 'notes', 'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'transfer_date', 'destination_account_id', 'cash_account_id', 'proof_path'];
             $old = collect($locked->only($fields))->map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : $v)->all();
 
             $bank = self::bankFields($data);
@@ -382,6 +391,9 @@ class PaymentService
                 'sender_account_name' => $bank['sender_account_name'] ?? null,
                 'transfer_date' => $bank['transfer_date'] ?? null,
                 'destination_account_id' => $bank['destination_account_id'] ?? null,
+                'cash_account_id' => $data['payment_method'] !== 'cash' ? null
+                    : MoneyTrail::incomingFields(['cash_account_id' => $data['cash_account_id'] ?? $locked->cash_account_id] + $data)['cash_account_id'],
+                'proof_path' => $data['proof_path'] ?? $locked->proof_path,
             ]);
             $new = collect($locked->only($fields))->map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : $v)->all();
 

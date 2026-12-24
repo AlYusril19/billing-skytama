@@ -8,6 +8,7 @@ use App\Http\Resources\PaymentResource;
 use App\Models\Payment;
 use App\Services\Billing\BillingQueryService;
 use App\Services\Payment\PaymentQueryService;
+use App\Services\Finance\MoneyTrail;
 use App\Services\Payment\PaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -52,7 +53,7 @@ class PaymentController extends Controller
 
         $excess = null;
         if ($allowExcess) {
-            $result = $this->paymentService->recordWithExcess($billing, $validated, $request->user()?->id, (bool) $request->user()?->can('deposits.create'));
+            $result = MoneyTrail::withProof($validated, fn (array $data) => $this->paymentService->recordWithExcess($billing, $data, $request->user()?->id, (bool) $request->user()?->can('deposits.create')));
             $payment = $result['payment'];
             $excess = [
                 'other_billings' => $result['others'],
@@ -60,7 +61,7 @@ class PaymentController extends Controller
                 'deposit_amount' => $result['deposit'] ? number_format((float) $result['deposit']->amount, 2, '.', '') : null,
             ];
         } else {
-            $payment = $this->paymentService->record($billing, $validated, $request->user()?->id);
+            $payment = MoneyTrail::withProof($validated, fn (array $data) => $this->paymentService->record($billing, $data, $request->user()?->id));
         }
 
         return response()->json([
@@ -110,10 +111,11 @@ class PaymentController extends Controller
             'payment_method' => ['required', Rule::in(array_keys(Payment::METHODS))],
             'reference_number' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
-        ] + PaymentService::bankRules(keepDestinationId: $payment->destination_account_id), PaymentService::bankMessages());
+        ] + PaymentService::bankRules(keepDestinationId: $payment->destination_account_id) + MoneyTrail::incomingRules($payment->cash_account_id), PaymentService::bankMessages());
 
         try {
-            $payment = $this->paymentService->updateInfo($payment, $data, $request->user() ?? abort(403, 'Butuh login user.'));
+            $user = $request->user() ?? abort(403, 'Butuh login user.');
+            $payment = MoneyTrail::withProof($data, fn (array $data) => $this->paymentService->updateInfo($payment, $data, $user));
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

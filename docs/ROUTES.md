@@ -416,6 +416,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/mitras/{service}/invoices/preview` | mitras.invoices.preview | mitras.manage |  | Mitra@preview |
 | PUT | `/mitras/{service}/invoices/{billing}` | mitras.invoices.update | mitras.manage | action | Mitra@reviseInvoice |
 | POST | `/mitras/{service}/invoices/{billing}/take-down` | mitras.invoices.takedown | mitras.manage | action | Mitra@requestTakedown |
+| GET | `/money-proof/{id}` | money-proof | _login + role Billing_ |  | MoneyProof |
 | PUT | `/network/dedicated/{service}` | network.dedicated.update | network.mapping | action | DedicatedMonitor@update |
 | GET | `/network/dedicated/{service}/edit` | network.dedicated.edit | network.mapping |  | DedicatedMonitor@edit |
 | GET | `/network/mapping-suggestions` | network.mappings.suggestions | network.mapping |  | PppoeMatch@index |
@@ -437,6 +438,8 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/pembatalan-pembayaran` | payment-cancellations.index | payments.manage / payments.cancel-approve |  | PaymentCancellation@index |
 | POST | `/pembatalan-pembayaran/{cancellation}/setujui` | payment-cancellations.approve | payments.cancel-approve | action | PaymentCancellation@approve |
 | POST | `/pembatalan-pembayaran/{cancellation}/tolak` | payment-cancellations.reject | payments.cancel-approve | action | PaymentCancellation@reject |
+| GET | `/pembatalan/{jenis}/{id}` | cancellations.create | payments.manage / payments.cancel-approve |  | PaymentCancellation@createFor |
+| POST | `/pembatalan/{jenis}/{id}` | cancellations.store | payments.manage / payments.cancel-approve | action | PaymentCancellation@storeFor |
 | GET | `/pesan` | chat.index | _login + role Billing_ |  | Chat@index |
 | GET | `/pesan/cari-pengguna` | chat.users | _login + role Billing_ | 120,1 | Chat@users |
 | POST | `/pesan/mulai/{user}` | chat.start | _login + role Billing_ | action | Chat@start |
@@ -460,7 +463,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/revenue-shares/{revenueShare}/document` | revenue-shares.document | revenue-shares.view |  | RevenueShare@document |
 | POST | `/revenue-shares/{revenueShare}/pay` | revenue-shares.pay | revenue-shares.manage | action | RevenueShare@pay |
 | GET | `/sistem/kesehatan-server` | system.server-health | _login + role Billing_ |  | ServerHealth |
-| GET | `/sistem/kesehatan-server/pasang-scheduler.sh` | system.server-health.skrip-scheduler | _login + role Billing_ (superadmin) |  | ServerHealth@skripScheduler |
+| GET | `/sistem/kesehatan-server/pasang-scheduler.sh` | system.server-health.skrip-scheduler | _login + role Billing_ |  | ServerHealth@skripScheduler |
 | GET | `/sistem/klien-api` | system.api-clients.index | _login + role Billing_ |  | ApiClient@index |
 | POST | `/sistem/klien-api` | system.api-clients.store | _login + role Billing_ |  | ApiClient@store |
 | GET | `/sistem/klien-api/create` | system.api-clients.create | _login + role Billing_ |  | ApiClient@create |
@@ -790,6 +793,13 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/api/v1/customer-ratings` | api.v1.customer-ratings.index | customer-ratings.view | api | CustomerRating@index |
 | GET | `/api/v1/customer-ratings/raffle-candidates` | api.v1.customer-ratings.raffle-candidates | customer-ratings.view | api | CustomerRating@raffleCandidates |
 | GET | `/api/v1/customers/{customer}/rating` | api.v1.customers.rating | customer-ratings.view | api | CustomerRating@show |
+| GET | `/api/v1/finance/bukti/{id}` | api.v1.finance.proof | _signed URL_ | public-pay | FinanceFeed@proof |
+| GET | `/api/v1/finance/rekening` | api.v1.finance.accounts | finance.read | finance-api | FinanceFeed@accounts |
+| GET | `/api/v1/finance/ringkasan` | api.v1.finance.summary | finance.read | finance-api | FinanceFeed@summary |
+| GET | `/api/v1/finance/uang-keluar` | api.v1.finance.outgoing.index | finance.read | finance-api | FinanceFeed@outgoing |
+| GET | `/api/v1/finance/uang-keluar/{id}` | api.v1.finance.outgoing.show | finance.read | finance-api | FinanceFeed@showOutgoing |
+| GET | `/api/v1/finance/uang-masuk` | api.v1.finance.incoming.index | finance.read | finance-api | FinanceFeed@incoming |
+| GET | `/api/v1/finance/uang-masuk/{id}` | api.v1.finance.incoming.show | finance.read | finance-api | FinanceFeed@showIncoming |
 | GET | `/api/v1/mitra/me` | api.v1.mitra.me | _token admin / API key_ | api | Mitra@me |
 | GET | `/api/v1/mitra/me/bank-accounts` | api.v1.mitra.banks | _token admin / API key_ | api | MitraPortal@banks |
 | GET | `/api/v1/mitra/me/dashboard` | api.v1.mitra.dashboard | _token admin / API key_ | api | MitraPortal@dashboard |

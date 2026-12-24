@@ -48,14 +48,31 @@ Invoice memakai desain baru: status (Lunas / Belum Lunas / Lewat Jatuh Tempo / D
 
 ## 2b. Membatalkan pembayaran yang salah input
 
-Untuk pembayaran yang **salah dicatat** (salah tagihan, salah nominal, tercatat dobel). Pembayaran tidak bisa dihapus langsung; harus disetujui **superadmin / owner**.
+Untuk transaksi yang **salah dicatat** (salah tagihan, salah nominal, tercatat dobel). Harus disetujui **superadmin / owner**. Bila uangnya benar diterima lalu dikembalikan ke pelanggan, jangan dibatalkan; catat sebagai **refund**.
 
-1. Buka detail tagihan. Di riwayat pembayaran, klik ikon **⨯ merah** (*Batalkan pembayaran*) pada baris yang salah.
-2. Tulis alasannya, lalu klik **Ajukan pembatalan**. Baris pembayaran diberi label *Pembatalan diajukan*.
-3. Superadmin / owner menerima tugas persetujuan di lonceng, lalu memutuskan di **Penagihan → Pembatalan Pembayaran**: **Setujui** atau **Tolak** (wajib alasan).
-4. Setelah disetujui, pembayaran hilang dari tagihan dan semua laporan, tagihan kembali **belum lunas** bila sisa bayarnya kurang, dan kwitansinya tidak berlaku lagi. Salinan data pembayaran dan alasannya tetap tersimpan di riwayat pembatalan dan Riwayat Aktivitas.
+| Yang salah | Tombol Batalkan ada di |
+|---|---|
+| Pembayaran tagihan | Detail tagihan → riwayat pembayaran, ikon **⨯ merah** |
+| Kwitansi kasir loket | **Laporan Kasir**, atau dari detail tagihannya |
+| Setoran petugas yang sudah disahkan | Daftar setoran kolektif, atau dari detail tagihannya |
+| Konfirmasi transfer mitra | Detail mitra → konfirmasi pembayaran, atau dari detail tagihannya |
+| Deposit dan refund saldo | Detail deposit |
+| Refund layanan yang sudah dibayar | Menu Refund |
+| Revenue share yang sudah dicairkan | Detail revenue share |
 
-Hanya **input manual** dari form pembayaran admin (tunai, transfer, QRIS, lainnya) yang bisa dibatalkan. Tidak bisa: pembayaran dari saldo deposit, Duitku, Kasir Loket, setoran petugas kolektif, konfirmasi transfer mitra, pembayaran yang kelebihannya sudah menjadi saldo deposit, dan tagihan mitra yang revenue share-nya sudah dicairkan. Setelah dibatalkan, catat ulang pembayaran yang benar seperti biasa.
+1. Klik **Batalkan**. Halaman berikutnya menampilkan isi transaksi dan dampaknya: tagihan yang terbuka lagi dan saldo yang berubah.
+2. Tulis alasannya, lalu klik **Ajukan pembatalan**.
+3. Superadmin / owner menerima tugas di lonceng, lalu memutuskan di **Penagihan → Pembatalan Transaksi**: **Setujui** atau **Tolak** (wajib alasan).
+4. Setelah disetujui, saldo dan status tagihan kembali sendiri dan transaksinya tidak dihitung lagi di laporan. Catat ulang transaksi yang benar seperti biasa.
+
+Yang perlu diingat:
+
+- **Satu penerimaan uang batal seluruhnya.** Kwitansi kasir untuk tiga tagihan membatalkan ketiganya, termasuk titipannya. Begitu juga kelebihan bayar.
+- **Deposit yang sudah terpakai** ikut ditarik dari tagihannya, sehingga tagihan itu kembali belum lunas.
+- **Saldo sudah di-refund, atau revenue share sudah dicairkan?** Batalkan refund atau pencairannya dulu.
+- **Refund layanan dan revenue share** yang batal otomatis dibuatkan antrean bayar baru.
+- **Mitra** diberi tahu dan bisa mengirim konfirmasi baru. **Petugas** mencatat setoran baru.
+- **Tidak bisa dibatalkan**: Duitku, saldo awal, dan beberapa data lama yang rinciannya tidak lengkap. Alasannya ditampilkan di halaman pembatalan.
 
 ## 2c. Membetulkan tagihan karena salah input layanan
 
@@ -185,6 +202,8 @@ Menu **Master Data → Rekening Perusahaan** (hak *Kelola rekening perusahaan*).
 - Rekening yang sudah dipakai tidak bisa dihapus dan bank/nomornya terkunci. Bila rekening tidak dipakai lagi, ubah statusnya menjadi **Nonaktif** (riwayat tetap utuh).
 - Ikon daftar di tiap baris membuka Laporan Pembayaran yang difilter ke rekening itu.
 - **Putus layanan**: hari yang sudah dibayar tetapi tidak terpakai menjadi saldo. Saldo dipakai dulu untuk tunggakan, sisanya masuk **Refund Pelanggan** untuk dibayarkan kembali.
+- **Uang tunai**: pilih kas yang menerima uangnya, **Cash Finance** atau **Kas Brankas**.
+- **Membayar refund**: pilih dari rekening atau kas mana uangnya diambil. Untuk transfer, lampirkan foto bukti.
 
 ## 8. Notifikasi WhatsApp
 

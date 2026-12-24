@@ -10,6 +10,8 @@ use App\Models\ServiceRefund;
 use App\Services\Billing\BillingService;
 use App\Services\CustomerService\PackageChangeService;
 use App\Services\Deposit\DepositService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Bayar di awal (default) vs bayar di akhir, dan refund saat putus.
@@ -97,14 +99,15 @@ class BillingTermRefundTest extends FinanceTestCase
         $this->get(route('refunds.index'))->assertOk()->assertSee($refund->refund_number)->assertSee('Bayar Refund');
         $this->get(route('customers.deposits', $service->customer_id))->assertOk()->assertSee('Refund menunggu dibayar');
 
-        $this->post(route('refunds.pay', $refund), ['paid_date' => '2026-11-20', 'payment_method' => 'transfer', 'reference_number' => 'TRF-RF'])
+        Storage::fake('local');
+        $this->post(route('refunds.pay', $refund), ['paid_date' => '2026-11-20', 'payment_method' => 'transfer', 'reference_number' => 'TRF-RF', 'proof' => UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf')])
             ->assertSessionHasNoErrors();
 
         $this->assertSame(ServiceRefund::STATUS_PAID, $refund->fresh()->status);
         $this->assertEquals(75000, DepositRefund::sum('amount'), 'tercatat sebagai kas keluar');
         $this->assertEquals(0, app(DepositService::class)->balance($service->customer)['total']);
 
-        $this->post(route('refunds.pay', $refund), ['paid_date' => '2026-11-20', 'payment_method' => 'cash'])
+        $this->post(route('refunds.pay', $refund), ['paid_date' => '2026-11-20', 'payment_method' => 'cash', 'source' => 'kas-1'])
             ->assertSessionHasErrors('refund');
     }
 

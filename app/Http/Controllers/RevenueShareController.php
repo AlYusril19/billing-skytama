@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Configuration;
 use App\Models\RevenueShare;
+use App\Services\Finance\MoneyTrail;
 use App\Services\RevenueShare\RevenueShareService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -55,7 +56,10 @@ class RevenueShareController extends Controller
 
     public function pay(Request $request, RevenueShare $revenueShare)
     {
-        $share = $this->shares->pay($revenueShare, $request->validate(self::payRules()));
+        $share = MoneyTrail::withProof(
+            $request->validate(self::payRules(strict: true), MoneyTrail::messages()),
+            fn (array $data) => $this->shares->pay($revenueShare, $data),
+        );
 
         return redirect()->route('revenue-shares.show', $share)
             ->with('success', "Revenue share {$share->number} dicairkan Rp ".number_format((float) $share->amount, 0, ',', '.').'.');
@@ -80,13 +84,13 @@ class RevenueShareController extends Controller
     }
 
     /** @return array<string, mixed> */
-    public static function payRules(): array
+    public static function payRules(bool $strict = false): array
     {
         return [
             'paid_at' => ['nullable', 'date', 'before_or_equal:now'],
             'payout_method' => ['required', Rule::in(array_keys(RevenueShare::PAYOUT_METHODS))],
             'payout_reference' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
-        ];
+        ] + MoneyTrail::outgoingRules($strict, 'payout_method');
     }
 }

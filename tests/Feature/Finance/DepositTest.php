@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Services\Billing\BillingService;
 use App\Services\Deposit\DepositService;
 use DomainException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use Spatie\Permission\Models\Role;
@@ -197,8 +199,10 @@ class DepositTest extends FinanceTestCase
         $customer = $this->makeCustomer();
         $deposit = $this->deposit($customer, 100000);
 
+        Storage::fake('local');
         $this->post(route('deposits.refund', $deposit), [
             'amount' => 30000, 'refund_date' => '2026-11-10', 'payment_method' => 'transfer', 'reason' => 'Pelanggan berhenti',
+            'proof' => UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf'),
         ])->assertSessionHasNoErrors();
 
         $this->assertEquals(70000, $deposit->fresh()->remainingAmount());

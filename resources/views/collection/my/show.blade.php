@@ -235,7 +235,7 @@
                 @if($r->visit_id)· <a href="{{ route('collection.kwitansi', ['visit' => $r->visit_id, 'ulang' => 1]) }}"><i class="bx bx-printer" aria-hidden="true"></i> Cetak ulang kwitansi</a>@endif
                 @if($r->review_note)<span class="d-block text-muted">{{ $r->review_note }}</span>@endif
                 <a href="{{ route('comments.show', ['setoran', $r->id]) }}" class="d-block mt-1"><i class="bx bx-message-rounded-dots" aria-hidden="true"></i> Diskusi setoran</a></span>
-            <span class="text-end">@rupiah($r->amount)<span class="d-block badge bg-label-{{ ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'danger'][$r->status] }}">{{ \App\Models\CollectionReceipt::STATUSES[$r->status] }}</span></span>
+            <span class="text-end">@rupiah($r->amount)<span class="d-block badge bg-label-{{ \App\Models\CollectionReceipt::STATUS_COLORS[$r->status] }}">{{ \App\Models\CollectionReceipt::STATUSES[$r->status] }}</span></span>
         </li>
     @empty
         <li class="list-group-item small text-muted">Belum ada setoran.</li>

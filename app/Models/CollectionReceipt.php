@@ -22,10 +22,21 @@ class CollectionReceipt extends Model
 
     public const STATUS_REJECTED = 'rejected';
 
+    /** Sudah disahkan, lalu pembayarannya dibatalkan karena salah catat. */
+    public const STATUS_CANCELLED = 'cancelled';
+
     public const STATUSES = [
         self::STATUS_PENDING => 'Menunggu pengesahan',
         self::STATUS_APPROVED => 'Disahkan',
         self::STATUS_REJECTED => 'Ditolak',
+        self::STATUS_CANCELLED => 'Dibatalkan',
+    ];
+
+    public const STATUS_COLORS = [
+        self::STATUS_PENDING => 'warning',
+        self::STATUS_APPROVED => 'success',
+        self::STATUS_REJECTED => 'danger',
+        self::STATUS_CANCELLED => 'secondary',
     ];
 
     /** Metode yang bisa dicatat petugas. */

@@ -10,6 +10,7 @@ use App\Models\DepositAllocation;
 use App\Models\DepositRefund;
 use App\Models\Payment;
 use App\Services\Audit\AuditLogger;
+use App\Services\Finance\MoneyTrail;
 use App\Services\Notification\BillingNotifier;
 use App\Services\Payment\PaymentService;
 use Carbon\Carbon;
@@ -76,19 +77,19 @@ class DepositService
             'notes' => ['nullable', 'string', 'max:1000'],
             // Rekening perusahaan penerima — wajib untuk transfer selama ada rekening aktif.
             'destination_account_id' => PaymentService::destinationRule(),
-        ];
+        ] + MoneyTrail::incomingRules();
     }
 
     /** Aturan validasi refund (web & API). */
-    public static function refundRules(): array
+    public static function refundRules(bool $strict = false): array
     {
         return [
             'amount' => ['required', 'numeric', 'min:1'],
             'refund_date' => ['required', 'date', 'before_or_equal:today'],
-            'payment_method' => ['nullable', 'string', 'in:'.implode(',', array_keys(Payment::METHODS))],
+            'payment_method' => [$strict ? 'required' : 'nullable', 'string', 'in:'.implode(',', array_keys(Payment::METHODS))],
             'reference_number' => ['nullable', 'string', 'max:100'],
             'reason' => ['required', 'string', 'max:1000'],
-        ];
+        ] + MoneyTrail::outgoingRules($strict);
     }
 
     /**
@@ -125,8 +126,8 @@ class DepositService
                 'is_cash' => $data['is_cash'] ?? ($source !== 'adjustment'),
                 'payment_method' => $data['payment_method'] ?? null,
                 'reference_number' => $data['reference_number'] ?? null,
-                // Hanya untuk transfer (overpayment mewarisi dari pembayarannya).
-                'destination_account_id' => ($data['payment_method'] ?? null) === Payment::METHOD_TRANSFER
+                // Tunai memakai kas (overpayment mewarisi rekening / kas dari pembayarannya).
+                'destination_account_id' => in_array($data['payment_method'] ?? null, Payment::BANK_METHODS, true)
                     ? ($data['destination_account_id'] ?? null ?: null) : null,
                 'received_date' => $data['received_date'] ?? today()->toDateString(),
                 'notes' => $data['notes'] ?? null,
@@ -135,7 +136,7 @@ class DepositService
                 'billing_id' => $data['billing_id'] ?? null,
                 'idempotency_key' => $key,
                 'created_by' => $userId,
-            ]);
+            ] + MoneyTrail::incomingFields($data));
 
             $deposit->update(['deposit_number' => sprintf('DEP%s%06d', Carbon::parse($deposit->received_date)->format('ym'), $deposit->id)]);
 
@@ -318,7 +319,8 @@ class DepositService
                 'reference_number' => $data['reference_number'] ?? null,
                 'reason' => $data['reason'],
                 'created_by' => $userId,
-            ]);
+                'service_refund_id' => $data['service_refund_id'] ?? null,
+            ] + MoneyTrail::outgoingFields($data));
 
             $locked->update(['refunded_amount' => round((float) $locked->refunded_amount + $amount, 2)]);
 

@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\ServiceRefund;
 use App\Services\Audit\AuditLogger;
 use App\Services\Deposit\DepositService;
+use App\Services\Finance\MoneyTrail;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,13 +32,13 @@ class ServiceRefundService
     ) {}
 
     /** @return array<string, mixed> */
-    public static function payRules(): array
+    public static function payRules(bool $strict = false): array
     {
         return [
             'paid_date' => ['required', 'date', 'before_or_equal:today'],
             'payment_method' => ['required', 'string', 'in:'.implode(',', array_keys(Payment::METHODS))],
             'reference_number' => ['nullable', 'string', 'max:100'],
-        ];
+        ] + MoneyTrail::outgoingRules($strict);
     }
 
     /** @return array<string, mixed> */
@@ -54,7 +55,7 @@ class ServiceRefundService
         $search = $filters['search'] ?? null;
 
         return ServiceRefund::query()
-            ->with(['customer', 'service', 'payer'])
+            ->with(['customer', 'service', 'payer', 'sourceAccount', 'sourceCash'])
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($search, fn ($q) => $q->where(fn ($q) => $q
                 ->where('refund_number', 'like', "%{$search}%")
@@ -159,6 +160,7 @@ class ServiceRefundService
                     .' (sebagian sudah dipakai). Batalkan refund ini lalu ajukan ulang dari saldo.']);
             }
 
+            $trail = array_intersect_key($data, array_flip(['source', 'recipient_bank', 'recipient_account_number', 'recipient_account_name', 'proof_path']));
             $left = $amount;
             $paidFrom = [];
             $deposits = CustomerDeposit::query()
@@ -178,7 +180,9 @@ class ServiceRefundService
                     'payment_method' => $data['payment_method'],
                     'reference_number' => $data['reference_number'] ?? null,
                     'reason' => "{$refund->refund_number}: {$refund->reason}",
-                ], $userId);
+                    // Satu refund bisa mengambil beberapa deposit: finance hanya menghitung baris service_refunds.
+                    'service_refund_id' => $refund->id,
+                ] + $trail, $userId);
                 $paidFrom[] = ['deposit_id' => $deposit->id, 'deposit_number' => $deposit->deposit_number, 'deposit_refund_id' => $depositRefund->id, 'amount' => $take];
                 $left = round($left - $take, 2);
             }
@@ -191,7 +195,7 @@ class ServiceRefundService
                 'paid_by' => $userId,
                 'paid_at' => now(),
                 'details' => array_merge((array) $refund->details, ['paid_from' => $paidFrom]),
-            ]);
+            ] + MoneyTrail::outgoingFields($data));
 
             $this->audit->record('refund.paid', 'deposits', $refund, ['status' => ServiceRefund::STATUS_PENDING],
                 ['status' => ServiceRefund::STATUS_PAID, 'amount' => $amount], "{$refund->refund_number} dibayar",
@@ -220,6 +224,33 @@ class ServiceRefundService
             ['status' => ServiceRefund::STATUS_CANCELLED], "{$refund->refund_number} dibatalkan: {$reason}");
 
         return $refund->fresh();
+    }
+
+    /**
+     * Pembayaran refund dibatalkan karena salah catat (PaymentCancellationService, saldo sudah dikembalikan di sana).
+     * Yang lama tetap dibatalkan; nominalnya masuk lagi ke antrean dengan nomor baru.
+     */
+    public function cancelPaid(ServiceRefund $refund, string $reason, int $userId): ServiceRefund
+    {
+        $refund->update(['status' => ServiceRefund::STATUS_CANCELLED, 'cancel_reason' => $reason, 'cancelled_by' => $userId, 'cancelled_at' => now()]);
+
+        $pending = $this->pendingFor($refund->customer_id);
+        if ($pending) {
+            $pending->update(['amount' => round((float) $pending->amount + (float) $refund->amount, 2)]);
+
+            return $pending;
+        }
+
+        return ServiceRefund::create([
+            'refund_number' => $this->nextNumber(),
+            'customer_id' => $refund->customer_id,
+            'customer_service_id' => $refund->customer_service_id,
+            'amount' => $refund->amount,
+            'reason' => $refund->reason,
+            'status' => ServiceRefund::STATUS_PENDING,
+            'details' => array_diff_key((array) $refund->details, ['paid_from' => 0]) + ['replaces' => $refund->refund_number],
+            'created_by' => $userId,
+        ]);
     }
 
     /** Layanan diaktifkan kembali: refund yang belum dibayar dibatalkan (saldo tetap). */

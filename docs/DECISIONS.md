@@ -716,3 +716,32 @@ Detail: [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md).
 - Satu secret hanya disarankan ke satu layanan (skor tertinggi dulu). Ambigu bila kandidat kedua selisih < 5.
 - **Tidak pernah memetakan otomatis.** Hanya ≥ 85 dan tidak ambigu yang dicentang bawaan; penyimpanan memakai `PppoeMappingService::map` biasa (cek secret ke router, audit, tolak secret yang sudah dipakai), maks. 100 per kirim.
 
+## API web finance dan jejak uang (2026-12-24)
+
+**Masalah.** Web finance perlu semua uang masuk dan keluar tepat satu kali, sedangkan endpoint lama tumpang tindih, pembayaran yang dibatalkan hilang, dan kas atau rekening sumber tidak tercatat.
+
+**Keputusan.**
+
+- API dibaca langsung dari tabel asli (`FinanceFeed`), bukan dari tabel buku kas salinan yang bisa meleset. Endpoint lama tidak berubah.
+- Data lama tidak dilengkapi. Finance mulai dari tanggal tertentu dengan saldo awal sendiri.
+- Tunai masuk ke Cash Finance (bawaan) atau Kas Brankas (`cash_accounts`). Kasir loket, APK, dan API lama otomatis Cash Finance.
+- Form web uang keluar wajib memilih sumber, dan transfer wajib melampirkan bukti. API lama tetap diterima tanpa keduanya, lalu ditandai `perlu_dicek`.
+- Setoran kolektor menjadi uang masuk saat disahkan. Untuk tunai dipakai tanggal pengesahan (`payments.book_date`); `payment_date` dan laporan lama tidak berubah.
+- Duitku dikirim kotor dengan biaya terpisah, satu baris per transaksi (`payments.online_payment_id`).
+- Revenue share "dijadikan saldo" otomatis membuat deposit nontunai, sekali per revenue share.
+- Izin bernama `finance.read`, bukan `.view`, karena izin `.view` otomatis diberikan ke klien API baru dan key lama.
+- Pembatalan untuk jenis transaksi selain input manual dikerjakan terpisah, sebelum web finance dipakai.
+
+## Pembatalan untuk semua jenis transaksi (2026-12-24)
+
+**Masalah.** Hanya pembayaran input manual yang bisa dibatalkan. Kasir, setoran, konfirmasi mitra, deposit, refund, dan revenue share yang salah catat tidak punya jalan koreksi, padahal web finance akan menyimpan semuanya berdasarkan id.
+
+**Keputusan (disetujui owner).**
+
+- Pembatalan berarti salah catat, bukan pengembalian uang. Hak aksesnya sama dengan pembatalan pembayaran.
+- Satu penerimaan uang dibatalkan utuh. Deposit yang sudah terpakai ditarik dari tagihannya; yang sudah di-refund menunggu refund-nya dibatalkan.
+- Baris uang dipindah ke arsip `cancelled_transactions`, bukan ditandai batal, supaya semua laporan dan saldo lama tetap benar tanpa filter baru. Dokumen berstatus (refund layanan, revenue share) cukup berganti status, lalu dibuat penggantinya.
+- `revenue_shares.billing_id` tidak lagi unik: satu tagihan bisa punya pencairan batal dan penggantinya.
+- Duitku tetap tidak bisa dibatalkan. Data lama yang rinciannya tidak lengkap tetap ditolak.
+
+Rancangan: [superpowers/specs/2026-12-24-pembatalan-transaksi-design.md](superpowers/specs/2026-12-24-pembatalan-transaksi-design.md).

@@ -1,7 +1,7 @@
 {{--
     Kwitansi printer thermal 58mm (area cetak ±48mm). Dipakai loket kasir & admin.
     Variabel: $company, $number, $date, $customer, $items (list), $total, $deposit, $cash, $change,
-              $method, $paidOff, $staff, $staffRole, $reprint, $printMode, $remaining, $backUrl, $reprintUrl, $newUrl.
+              $method, $paidOff, $cancelled (opsional), $staff, $staffRole, $reprint, $printMode, $remaining, $backUrl, $reprintUrl, $newUrl.
     Mode cetak ($printMode) hanya lewat ReceiptPrintGuard; dialog cetak terbuka sekali per pembukaan halaman.
     Mode lihat: kertas tidak ikut tercetak, tombol Cetak Ulang melewati batas 3x / hari transaksi.
 --}}
@@ -117,7 +117,7 @@
         @endif
         <div class="sm" style="margin-top:3px"><em>{{ ucfirst(trim(\App\Support\Terbilang::rupiah($total + $deposit))) }}</em></div>
 
-        <div class="stamp">{{ $paidOff ? 'LUNAS' : 'BAYAR SEBAGIAN' }}</div>
+        <div class="stamp">{{ ($cancelled ?? false) ? 'DIBATALKAN - TIDAK BERLAKU' : ($paidOff ? 'LUNAS' : 'BAYAR SEBAGIAN') }}</div>
 
         @include('receipts.partials.unpaid-thermal', ['unpaid' => $unpaid ?? null, 'rp' => $rp])
 

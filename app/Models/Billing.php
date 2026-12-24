@@ -94,7 +94,8 @@ class Billing extends Model
 
     public function revenueShare()
     {
-        return $this->hasOne(RevenueShare::class);
+        // Pencairan yang dibatalkan punya pengganti: yang berlaku = yang terbaru.
+        return $this->hasOne(RevenueShare::class)->latestOfMany();
     }
 
     /*

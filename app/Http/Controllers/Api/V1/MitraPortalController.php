@@ -134,7 +134,7 @@ class MitraPortalController extends Controller
     /** GET /mitras/payment-confirmations?status= (mitras.view) */
     public function index(Request $request): JsonResponse
     {
-        $status = $request->validate(['status' => ['nullable', 'in:pending,approved,rejected,cancelled']])['status'] ?? 'pending';
+        $status = $request->validate(['status' => ['nullable', 'in:pending,approved,rejected,cancelled,voided']])['status'] ?? 'pending';
         $rows = MitraPaymentConfirmation::query()->where('status', $status)
             ->with(['billing', 'customerService.customer', 'destinationAccount', 'submitter', 'decider'])
             ->latest('id')->paginate(30);

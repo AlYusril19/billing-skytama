@@ -51,7 +51,7 @@
     </div>
 
     <div class="col-lg-8 order-lg-1">
-        <form action="{{ route('billings.payments.store', $billing) }}" method="POST" novalidate id="payment-form">
+        <form action="{{ route('billings.payments.store', $billing) }}" method="POST" enctype="multipart/form-data" novalidate id="payment-form">
             @csrf
 
             @if($errors->any())
@@ -81,6 +81,12 @@
                     <div class="col-12">
                         @include('collection.partials.select2')
                         @include('payments._bank-fields', ['form' => 'payment-form'])
+                    </div>
+                    <div class="col-md-6">
+                        @include('finance._cash-account', ['form' => 'payment-form'])
+                    </div>
+                    <div class="col-12">
+                        @include('finance._proof', ['id' => 'payment-proof'])
                     </div>
                     <div class="col-12">
                         <x-form.textarea name="notes" label="Catatan" rows="2"></x-form.textarea>

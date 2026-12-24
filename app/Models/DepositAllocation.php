@@ -9,7 +9,8 @@ use LogicException;
 /**
  * Pemakaian saldo deposit untuk satu tagihan. Setiap alokasi membuat satu baris
  * payments (metode "deposit") agar status lunas & sisa tagihan tetap dihitung
- * dari tabel payments seperti sebelumnya. Append-only.
+ * dari tabel payments seperti sebelumnya. Append-only; hanya pembatalan
+ * berpersetujuan yang memindahkannya ke cancelled_transactions.
  */
 class DepositAllocation extends Model
 {

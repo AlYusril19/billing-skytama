@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\CustomerImportController;
 use App\Http\Controllers\Api\V1\CustomerRatingController;
 use App\Http\Controllers\Api\V1\FinanceController;
+use App\Http\Controllers\Api\V1\FinanceFeedController;
 use App\Http\Controllers\Api\V1\NetworkActionController;
 use App\Http\Controllers\Api\V1\NetworkMonitoringController;
 use App\Http\Controllers\Api\V1\NetworkRouterController;
@@ -93,6 +94,21 @@ Route::prefix('v1')
         Route::post('auth/login', [AuthController::class, 'login'])
             ->middleware(['kolektif.version', 'throttle:login'])
             ->name('auth.login');
+
+        // ── Web finance: semua uang masuk & keluar, hanya baca (docs/API-FINANCE-V1.md) ──
+        // Di luar grup throttle:api karena punya batas sendiri per klien API.
+        Route::prefix('finance')->name('finance.')->middleware('finance.https')->controller(FinanceFeedController::class)->group(function () {
+            Route::middleware(['api.auth', 'perm:finance.read', 'throttle:finance-api'])->group(function () {
+                Route::get('uang-masuk', 'incoming')->name('incoming.index');
+                Route::get('uang-masuk/{id}', 'showIncoming')->where('id', '[a-z]+-\d+')->name('incoming.show');
+                Route::get('uang-keluar', 'outgoing')->name('outgoing.index');
+                Route::get('uang-keluar/{id}', 'showOutgoing')->where('id', '[a-z-]+-\d+')->name('outgoing.show');
+                Route::get('rekening', 'accounts')->name('accounts');
+                Route::get('ringkasan', 'summary')->name('summary');
+            });
+            // Dibuka langsung dari browser finance: tanpa API key, dijaga tanda tangan URL yang kedaluwarsa.
+            Route::get('bukti/{id}', 'proof')->where('id', '[a-z-]+-\d+')->middleware(['signed', 'throttle:public-pay'])->name('proof');
+        });
 
         Route::middleware(['kolektif.version', 'api.auth', 'throttle:api'])->group(function () {
 

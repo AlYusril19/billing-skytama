@@ -17,11 +17,13 @@ use App\Services\Billing\CollectionTargetService;
 use App\Services\Compensation\CompensationService;
 use App\Services\CustomerService\FirstBillingService;
 use App\Services\Deposit\DepositService;
+use App\Services\Finance\MoneyTrail;
 use App\Services\PaymentGateway\DuitkuException;
 use App\Services\PaymentGateway\OnlinePaymentService;
 use App\Services\Refund\ServiceRefundService;
 use DomainException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 /**
  * API deposit, kompensasi, target penagihan & pratinjau tagihan awal.
@@ -50,12 +52,15 @@ class FinanceController extends Controller
     /** POST /deposits */
     public function storeDeposit(Request $request)
     {
-        $data = $request->validate(['customer_id' => ['required', 'integer', 'exists:customers,id'], 'idempotency_key' => ['nullable', 'string', 'max:64']] + DepositService::rules());
+        $data = $request->validate(['customer_id' => ['required', 'integer', 'exists:customers,id'], 'idempotency_key' => ['nullable', 'string', 'max:64']] + DepositService::rules(), MoneyTrail::messages());
 
         $data['idempotency_key'] = isset($data['idempotency_key']) ? 'api:'.$data['idempotency_key'] : null;
         $existed = $data['idempotency_key'] && CustomerDeposit::where('idempotency_key', $data['idempotency_key'])->exists();
 
-        $deposit = $this->deposits->record(Customer::findOrFail($data['customer_id']), $data, $this->user($request)?->id);
+        $customer = Customer::findOrFail($data['customer_id']);
+        $deposit = $existed
+            ? $this->deposits->record($customer, Arr::except($data, 'proof'), $this->user($request)?->id)
+            : MoneyTrail::withProof($data, fn (array $data) => $this->deposits->record($customer, $data, $this->user($request)?->id));
 
         // 200 = kunci idempotensi sudah pernah dipakai (deposit lama dikembalikan, tidak dibuat ganda).
         return (new CustomerDepositResource($deposit->load(['customer', 'service', 'allocations.billing'])))
@@ -71,7 +76,10 @@ class FinanceController extends Controller
     /** POST /deposits/{deposit}/refund */
     public function refund(Request $request, CustomerDeposit $deposit)
     {
-        $this->deposits->refund($deposit, $request->validate(DepositService::refundRules()), $this->user($request)?->id);
+        MoneyTrail::withProof(
+            $request->validate(DepositService::refundRules(), MoneyTrail::messages()),
+            fn (array $data) => $this->deposits->refund($deposit, $data, $this->user($request)?->id),
+        );
 
         return new CustomerDepositResource($deposit->fresh()->load(['customer', 'service', 'allocations.billing', 'refunds']));
     }
@@ -266,7 +274,10 @@ class FinanceController extends Controller
     /** POST /refunds/{refund}/pay — paid_date, payment_method, reference_number. */
     public function payRefund(Request $request, ServiceRefund $refund, ServiceRefundService $refunds)
     {
-        $refund = $refunds->pay($refund, $request->validate(ServiceRefundService::payRules()), $this->user($request)?->id);
+        $refund = MoneyTrail::withProof(
+            $request->validate(ServiceRefundService::payRules(), MoneyTrail::messages()),
+            fn (array $data) => $refunds->pay($refund, $data, $this->user($request)?->id),
+        );
 
         return response()->json(['data' => $this->presentRefund($refund)]);
     }

@@ -110,7 +110,7 @@
         <div class="total"><span>Total</span><span>Rp{{ number_format($total, 0, ',', '.') }}</span></div>
         <div class="words">Terbilang: {{ \App\Support\Terbilang::rupiah($total) }}</div>
 
-        <div class="status">{{ $paidOff ? 'LUNAS' : 'PEMBAYARAN SEBAGIAN' }}</div>
+        <div class="status">{{ $visit->receipts->isNotEmpty() && $visit->receipts->every('status', 'cancelled') ? 'DIBATALKAN' : ($paidOff ? 'LUNAS' : 'PEMBAYARAN SEBAGIAN') }}</div>
         @if(! $paidOff && $visit->reason)<div class="note" style="text-align:left">Keterangan: {{ $visit->reason }}</div>@endif
 
         @if($unpaid ?? null)

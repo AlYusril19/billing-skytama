@@ -25,6 +25,7 @@ class CustomerDeposit extends Model
         'overpayment' => 'Kelebihan pembayaran',
         'adjustment' => 'Penyesuaian tagihan (prorata)',
         'opening' => 'Saldo awal (migrasi dari pembukuan lama)',
+        'revenue_share' => 'Revenue share mitra dijadikan saldo',
     ];
 
     protected $fillable = [
@@ -32,6 +33,7 @@ class CustomerDeposit extends Model
         'amount', 'allocated_amount', 'refunded_amount',
         'source', 'is_cash', 'payment_method', 'reference_number', 'destination_account_id', 'received_date', 'notes',
         'payment_id', 'online_payment_id', 'billing_id', 'idempotency_key', 'created_by',
+        'cash_account_id', 'receipt_group', 'proof_path',
     ];
 
     protected $casts = [
@@ -46,6 +48,12 @@ class CustomerDeposit extends Model
     public function destinationAccount(): BelongsTo
     {
         return $this->belongsTo(CompanyBankAccount::class, 'destination_account_id');
+    }
+
+    /** Kas penerima uang tunai (null untuk non-tunai / data lama). */
+    public function cashAccount(): BelongsTo
+    {
+        return $this->belongsTo(CashAccount::class);
     }
 
     public function customer(): BelongsTo

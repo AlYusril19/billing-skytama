@@ -77,6 +77,9 @@ class AppServiceProvider extends ServiceProvider
         // Sinkronisasi PWA petugas kolektif: satu request per transaksi, antrean bisa puluhan item.
         RateLimiter::for('collection-sync', fn (Request $request) => Limit::perMinute(180)->by($perRoute($request)));
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by($actor($request)));
+        // API finance: kunci sendiri per klien API, tidak berbagi jatah dengan endpoint lain.
+        RateLimiter::for('finance-api', fn (Request $request) => Limit::perMinute((int) config('services.finance_api.per_minute', 120))
+            ->by('finance|'.($request->attributes->get('api_client')?->id ?? $actor($request))));
         RateLimiter::for('public-pay', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
         // Phase 13: API publik baca-saja & landing page.
         RateLimiter::for('public-api', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));

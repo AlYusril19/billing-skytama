@@ -42,7 +42,7 @@ Semua tabel baru. Tidak ada tabel Billing yang diubah.
 | `collection_assignments` | Penugasan customer per periode: petugas (null = belum ada), sumber `individual`/`village`/`unassigned`, snapshot desa dan tim, **`responsibility_amount`** (snapshot outstanding), status kunjungan terakhir, `assigned_at`/`ended_at`/`end_reason` |
 | `collection_assignment_billings` | Billing yang tercakup beserta `outstanding_snapshot` |
 | `collection_visits` | Hasil kunjungan: status, catatan, alasan, janji bayar |
-| `collection_receipts` | Setoran: nominal, billing, tanggal terima, metode, referensi, foto bukti (disk privat), status `pending`/`approved`/`rejected`, `payment_id` (unik) |
+| `collection_receipts` | Setoran: nominal, billing, tanggal terima, metode, referensi, foto bukti (disk privat), status `pending`/`approved`/`rejected`/`cancelled` (disahkan lalu dibatalkan karena salah catat, tidak dihitung), `payment_id` (unik) |
 | `collection_collector_targets` | Target per petugas (`user_id`) atau tim (`team_id`) per periode. `is_custom=false` adalah snapshot saat daftar dibuat. |
 
 ## 4. Aturan penugasan

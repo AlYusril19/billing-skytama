@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMoneySource;
 use Illuminate\Database\Eloquent\Model;
 
 /** Antrian refund pelanggan saat layanan diputus (dibayar admin). */
 class ServiceRefund extends Model
 {
+    use HasMoneySource;
+
     protected $table = 'service_refunds';
 
     public const STATUS_PENDING = 'pending';
@@ -25,6 +28,7 @@ class ServiceRefund extends Model
         'refund_number', 'customer_id', 'customer_service_id', 'amount', 'reason', 'status', 'details',
         'paid_date', 'payment_method', 'reference_number', 'paid_by', 'paid_at',
         'cancel_reason', 'cancelled_by', 'cancelled_at', 'created_by',
+        'source_account_id', 'source_cash_id', 'recipient_bank', 'recipient_account_number', 'recipient_account_name', 'proof_path',
     ];
 
     protected $casts = [
@@ -48,6 +52,11 @@ class ServiceRefund extends Model
     public function payer()
     {
         return $this->belongsTo(User::class, 'paid_by');
+    }
+
+    public function canceller()
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 
     public function isPending(): bool

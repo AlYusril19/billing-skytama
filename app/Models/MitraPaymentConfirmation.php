@@ -20,11 +20,15 @@ class MitraPaymentConfirmation extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
+    /** Sudah diterima, lalu pembayarannya dibatalkan admin karena salah catat. */
+    public const STATUS_VOIDED = 'voided';
+
     public const STATUSES = [
         self::STATUS_PENDING => 'Menunggu dicek',
         self::STATUS_APPROVED => 'Diterima',
         self::STATUS_REJECTED => 'Ditolak',
         self::STATUS_CANCELLED => 'Dibatalkan mitra',
+        self::STATUS_VOIDED => 'Dibatalkan admin',
     ];
 
     public const STATUS_COLORS = [
@@ -32,6 +36,7 @@ class MitraPaymentConfirmation extends Model
         self::STATUS_APPROVED => 'success',
         self::STATUS_REJECTED => 'danger',
         self::STATUS_CANCELLED => 'secondary',
+        self::STATUS_VOIDED => 'danger',
     ];
 
     protected $fillable = [

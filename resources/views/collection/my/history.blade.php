@@ -37,7 +37,7 @@
                     <div class="mt-1 d-flex flex-wrap gap-1">
                         <span class="badge bg-label-{{ $k->status === 'collected' ? 'success' : 'warning' }}">{{ $k->status === 'collected' ? 'Lunas' : 'Sebagian' }}</span>
                         <span class="badge bg-label-{{ $states->contains('pending') ? 'warning' : ($states->contains('approved') ? 'success' : 'danger') }}">
-                            {{ $states->contains('pending') ? 'Menunggu pengesahan' : ($states->contains('approved') ? 'Disahkan' : 'Ditolak') }}
+                            {{ $states->contains('pending') ? 'Menunggu pengesahan' : ($states->contains('approved') ? 'Disahkan' : ($states->contains('cancelled') ? 'Dibatalkan' : 'Ditolak')) }}
                         </span>
                     </div>
                 </div>
@@ -59,7 +59,7 @@
     @forelse($receipts as $r)
         <li class="list-group-item d-flex justify-content-between small">
             <span>{{ $r->billing?->customer_name }} · {{ $r->billing?->invoice_number }}<span class="d-block text-muted">{{ $r->received_at->format('d/m/Y') }}</span></span>
-            <span class="text-end">@rupiah($r->amount)<span class="d-block badge bg-label-{{ ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'danger'][$r->status] }}">{{ \App\Models\CollectionReceipt::STATUSES[$r->status] }}</span></span>
+            <span class="text-end">@rupiah($r->amount)<span class="d-block badge bg-label-{{ \App\Models\CollectionReceipt::STATUS_COLORS[$r->status] }}">{{ \App\Models\CollectionReceipt::STATUSES[$r->status] }}</span></span>
         </li>
     @empty
         <li class="list-group-item small text-muted">Belum ada setoran.</li>

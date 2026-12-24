@@ -4,6 +4,7 @@
 
 | Tanggal | Perintah | Hasil |
 |---|---|---|
+| 24 Des 2026 (setelah pembatalan semua transaksi) | `php artisan test`, dibagi beberapa proses | **755 test lulus**, satu di antaranya (`PortalPaymentTest`, lihat [TROUBLESHOOTING.md](../TROUBLESHOOTING.md) §6 B1) baru lulus saat diulang. Setelah perubahan kecil terakhir hanya test terkait yang dijalankan ulang: 69 passed. |
 | 3 Des 2026 (setelah balas, bahas data, pesan suara) | `php artisan test` | **511 passed, 3.705 assertions, 0 failed**. Durasi 307 detik. Tampilan balasan, kartu data, pemutar, dan bar balas diperiksa di browser (desktop dan 375 px). Perekam diuji dengan sumber audio sintetis: Opus 16 kbps menghasilkan 14 kbps (±105 KB/menit), header WebM sesuai pemeriksaan server. |
 | 3 Des 2026 (setelah status online & enkripsi chat) | `php artisan test` | **506 passed, 3.652 assertions, 0 failed**. Durasi 167 detik. Status online diperiksa di browser (desktop dan 375 px). Migration enkripsi dijalankan di DB dev: 36 pesan & 3 gambar lama terenkripsi dan tetap terbaca lewat aplikasi. |
 | 3 Des 2026 (setelah gambar di chat) | `php artisan test` | **502 passed, 3.621 assertions, 0 failed**. Durasi 180 detik. Kompresi di browser dicek manual: foto 10,7 MB (noise, kasus terburuk) → 232 KB, foto 8,8 MB → 12 KB; pratinjau di 375 px rapi. |
@@ -37,6 +38,7 @@ vendor/bin/pint --dirty                            # format kode yang berubah
   - Gudang dipalsukan lewat `tests/Feature/Concerns/FakesGudang.php`.
   - Duitku, Fonnte, dan Telegram dipalsukan dengan `Http::fake`.
   - RouterOS dipalsukan lewat `RouterOsClient` palsu di `tests/Feature/Network/NetworkTestCase.php`.
+- Menjalankan beberapa proses test sekaligus: beri `TEST_TOKEN` berbeda per proses. Tanpa itu folder `Storage::fake` dipakai bersama dan test unggah berkas gagal 404 secara acak.
 - Perbedaan SQLite dan MariaDB:
   - Trigger `audit_logs` dan beberapa query khusus MySQL tidak diuji persis sama.
   - Perubahan skema atau query mentah (`DB::raw`, `selectRaw`) harus dicoba juga di MariaDB dev.
@@ -54,6 +56,7 @@ Jumlah dihitung dari method `test_*`.
 | Tagihan | `BillingAutomationTest`, `BillingStatsTest`, `ReportTest`, `Api/BillingApiTest`, `Finance/ProrateTest` | 13 + 4 + 4 + 6 + 10 |
 | Pembayaran | `PaymentTest`, `OnlinePaymentTest` | 6 + 16 |
 | Keuangan | `Finance/DepositTest`, `Finance/CompensationTest`, `Finance/CollectionTargetTest`, `Finance/BillingTermRefundTest`, `Finance/FinanceApiTest` | 8 + 5 + 3 + 9 + 4 |
+| API finance & pembatalan transaksi | `Finance/FinanceFeedTest`, `Finance/TransactionCancellationTest` | 20 + 12 |
 | Saldo awal (migrasi) | `Finance/OpeningBalanceTest` | 10 |
 | Notifikasi | `NotificationTest` | 12 |
 | Jaringan | `Network/NetworkActionTest`, `Network/NetworkRouterTest`, `Unit/RouterOsApiClientTest` | 16 + 7 + 4 |

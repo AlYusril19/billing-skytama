@@ -148,6 +148,7 @@ class CashierController extends Controller
                 'deposit_amount' => (float) $r->deposit_amount,
                 'cash_received' => (float) $r->cash_received,
                 'change_amount' => (float) $r->change_amount,
+                'cancelled_at' => $r->cancelled_at?->toIso8601String(),
             ])->values(),
         ]])->header('Cache-Control', 'no-store, private');
     }
@@ -168,6 +169,7 @@ class CashierController extends Controller
             'change_amount' => (float) $r->change_amount,
             'paid_off' => $r->paidOff(),
             'notes' => $r->notes,
+            'cancelled_at' => $r->cancelled_at?->toIso8601String(),
             'unpaid_after' => collect(app(UnpaidBillingsSummary::class)->forCustomer($r->customer_id))
                 ->only('total', 'count')->all(),
         ];

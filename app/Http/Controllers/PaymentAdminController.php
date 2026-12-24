@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Payment;
 use App\Services\Audit\AuditLogger;
+use App\Services\Finance\MoneyTrail;
 use App\Services\Payment\PaymentService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -74,10 +75,10 @@ class PaymentAdminController extends Controller
             'payment_method' => ['required', Rule::in(array_keys(Payment::METHODS))],
             'reference_number' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
-        ] + PaymentService::bankRules(keepDestinationId: $payment->destination_account_id), PaymentService::bankMessages());
+        ] + PaymentService::bankRules(keepDestinationId: $payment->destination_account_id) + MoneyTrail::incomingRules($payment->cash_account_id), PaymentService::bankMessages());
 
         try {
-            $this->payments->updateInfo($payment, $data, $request->user());
+            MoneyTrail::withProof($data, fn (array $data) => $this->payments->updateInfo($payment, $data, $request->user()));
         } catch (DomainException $e) {
             return back()->with('error', $e->getMessage());
         }

@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\CustomerDeposit;
 use App\Models\OnlinePayment;
 use App\Services\Deposit\DepositService;
+use App\Services\Finance\MoneyTrail;
 use App\Services\PaymentGateway\DuitkuException;
 use App\Services\PaymentGateway\OnlinePaymentService;
 use App\Services\Refund\ServiceRefundService;
@@ -46,12 +47,12 @@ class DepositController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate(['customer_id' => ['required', 'integer', 'exists:customers,id']] + DepositService::rules());
+        $data = $request->validate(['customer_id' => ['required', 'integer', 'exists:customers,id']] + DepositService::rules(), MoneyTrail::messages());
         $customer = Customer::findOrFail($data['customer_id']);
 
         $data['idempotency_key'] = $request->input('form_token') ? 'form:'.substr((string) $request->input('form_token'), 0, 64) : null;
 
-        $deposit = $this->deposits->record($customer, $data, $request->user()->id);
+        $deposit = MoneyTrail::withProof($data, fn (array $data) => $this->deposits->record($customer, $data, $request->user()->id));
 
         return redirect()
             ->route('customers.deposits', $customer)
@@ -85,8 +86,8 @@ class DepositController extends Controller
 
     public function refund(Request $request, CustomerDeposit $deposit)
     {
-        $data = $request->validate(DepositService::refundRules());
-        $this->deposits->refund($deposit, $data, $request->user()->id);
+        $data = $request->validate(DepositService::refundRules(strict: true), MoneyTrail::messages());
+        MoneyTrail::withProof($data, fn (array $data) => $this->deposits->refund($deposit, $data, $request->user()->id));
 
         return back()->with('success', 'Refund Rp '.number_format((float) $data['amount'], 0, ',', '.').' dicatat.');
     }

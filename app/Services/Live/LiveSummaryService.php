@@ -52,7 +52,7 @@ class LiveSummaryService
                 fn () => CustomerCompensation::where('status', CustomerCompensation::STATUS_PENDING)->count()],
             'mitra_takedowns' => [['mitras.invoices.takedown'], 'take down invoice mitra menunggu persetujuan', 'mitras.index',
                 fn () => MitraInvoiceTakedown::where('status', MitraInvoiceTakedown::STATUS_PENDING)->count()],
-            'payment_cancellations' => [['payments.cancel-approve'], 'pembatalan pembayaran menunggu persetujuan', 'payment-cancellations.index',
+            'payment_cancellations' => [['payments.cancel-approve'], 'pembatalan transaksi menunggu persetujuan', 'payment-cancellations.index',
                 fn () => \App\Models\PaymentCancellation::where('status', \App\Models\PaymentCancellation::STATUS_PENDING)->count()],
         ];
     }

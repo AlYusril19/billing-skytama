@@ -23,6 +23,7 @@ Sistem billing dan operasional ISP untuk Skynet Media Utama.
 | Melihat semua tabel, kolom, index, FK, dan ERD | [DATABASE.md](DATABASE.md) → [database/SCHEMA.md](database/SCHEMA.md), [database/ERD.md](database/ERD.md) |
 | Mencari URL web/API, permission-nya, dan controller-nya | [ROUTES.md](ROUTES.md) |
 | Memakai API dari frontend atau aplikasi lain | [api/README.md](api/README.md) → [API.md](API.md) |
+| Menarik uang masuk & keluar ke web finance | [API-FINANCE-V1.md](API-FINANCE-V1.md) |
 | Mengetahui role dan hak akses | [permissions/README.md](permissions/README.md), [permissions/PERMISSIONS.md](permissions/PERMISSIONS.md) |
 | Mengisi `.env` dan menu Konfigurasi | [configuration/CONFIGURATION.md](configuration/CONFIGURATION.md) |
 | Memasang, meng-update, backup, restore, atau rollback server | [deployment/DEPLOYMENT.md](deployment/DEPLOYMENT.md) |
@@ -45,6 +46,7 @@ docs/
 ├─ README.md               indeks (file ini)
 ├─ AI_GUIDELINES.md        aturan untuk asisten AI
 ├─ ARCHITECTURE.md  DEVELOPMENT.md  TROUBLESHOOTING.md  DECISIONS.md  ROADMAP.md
+├─ API-FINANCE-V1.md       kontrak API untuk web finance
 ├─ API.md  ROUTES.md       kontrak API & daftar route (path dirujuk kode, jangan dipindah)
 ├─ OPERATIONS.md           operasional server (path dirujuk kode, jangan dipindah)
 ├─ DATABASE.md  PAYMENTS.md  COLLECTION.md  LANDING.md

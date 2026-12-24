@@ -27,6 +27,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnlinePaymentController;
 use App\Http\Controllers\OpeningBalanceController;
 use App\Http\Controllers\PayController;
+use App\Http\Controllers\MoneyProofController;
 use App\Http\Controllers\PaymentAdminController;
 use App\Http\Controllers\PaymentCancellationController;
 use App\Http\Controllers\PaymentController;
@@ -375,13 +376,19 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
     Route::post('payments/{payment}/verify', [PaymentAdminController::class, 'verify'])->middleware(['perm:payments.verify', 'throttle:action'])->name('payments.verify');
     Route::post('payments/{payment}/unverify', [PaymentAdminController::class, 'unverify'])->middleware(['perm:payments.verify', 'throttle:action'])->name('payments.unverify');
     Route::post('payments/verify-bulk', [PaymentAdminController::class, 'bulkVerify'])->middleware(['perm:payments.reconcile', 'throttle:action'])->name('payments.verify-bulk');
+    // Bukti uang masuk / keluar (disk privat); izin per jenis dicek di controller.
+    Route::get('money-proof/{id}', MoneyProofController::class)->where('id', '[a-z-]+-\d+')->name('money-proof');
     Route::get('payments/{payment}/edit', [PaymentAdminController::class, 'edit'])->middleware('perm:payments.manage')->name('payments.edit');
-    // Pembatalan pembayaran salah input (hanya input manual): ajukan (payments.manage), setujui superadmin / owner.
+    // Pembatalan transaksi salah catat (uang masuk & keluar): ajukan (payments.manage), setujui superadmin / owner.
     Route::get('pembatalan-pembayaran', [PaymentCancellationController::class, 'index'])
         ->middleware('perm:payments.manage,payments.cancel-approve')->name('payment-cancellations.index');
     Route::middleware(['perm:payments.manage,payments.cancel-approve'])->group(function () {
         Route::get('payments/{payment}/batalkan', [PaymentCancellationController::class, 'create'])->name('payments.cancel');
         Route::post('payments/{payment}/batalkan', [PaymentCancellationController::class, 'store'])->middleware('throttle:action')->name('payments.cancel.store');
+        Route::get('pembatalan/{jenis}/{id}', [PaymentCancellationController::class, 'createFor'])
+            ->whereIn('jenis', array_keys(PaymentCancellationController::SLUGS))->whereNumber('id')->name('cancellations.create');
+        Route::post('pembatalan/{jenis}/{id}', [PaymentCancellationController::class, 'storeFor'])
+            ->whereIn('jenis', array_keys(PaymentCancellationController::SLUGS))->whereNumber('id')->middleware('throttle:action')->name('cancellations.store');
     });
     Route::middleware(['perm:payments.cancel-approve', 'throttle:action'])->group(function () {
         Route::post('pembatalan-pembayaran/{cancellation}/setujui', [PaymentCancellationController::class, 'approve'])->name('payment-cancellations.approve');

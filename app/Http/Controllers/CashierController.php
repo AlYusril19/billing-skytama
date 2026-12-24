@@ -99,6 +99,7 @@ class CashierController extends Controller
             'change' => (float) $receipt->change_amount,
             'method' => 'Tunai',
             'paidOff' => $receipt->paidOff(),
+            'cancelled' => $receipt->isCancelled(),
             'staff' => $receipt->cashier?->name,
             'staffRole' => 'Kasir',
             'reprint' => $state['reprint'],

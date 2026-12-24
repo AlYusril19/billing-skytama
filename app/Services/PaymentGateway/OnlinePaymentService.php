@@ -168,6 +168,7 @@ class OnlinePaymentService
             'amount' => $amount,
             'payment_url' => $result['payment_url'],
             'status' => OnlinePayment::STATUS_PENDING,
+            'is_sandbox' => $this->gateway->sandbox(),
             'expires_at' => now()->addMinutes($expiry),
             'created_by' => $userId,
         ]);
@@ -237,6 +238,7 @@ class OnlinePaymentService
             'amount' => $amount,
             'payment_url' => $result['payment_url'],
             'status' => OnlinePayment::STATUS_PENDING,
+            'is_sandbox' => $this->gateway->sandbox(),
             'expires_at' => now()->addMinutes($expiry),
             'created_by' => $userId,
         ]);
@@ -419,6 +421,7 @@ class OnlinePaymentService
             ->update(array_filter([
                 'status' => OnlinePayment::STATUS_PAID,
                 'paid_at' => now(),
+                'is_sandbox' => $online->is_sandbox ?? $this->gateway->sandbox(),
                 'reference' => $info['reference'] ?? null,
                 'payment_code' => $info['payment_code'] ?? null,
                 'settlement_date' => GatewayFeeService::settlementDateFrom($info['payload'] ?? null),
@@ -476,6 +479,7 @@ class OnlinePaymentService
                     'payment_method' => 'duitku',
                     'reference_number' => $online->reference ?: $online->merchant_order_id,
                     'notes' => 'Duitku '.$online->paymentCodeLabel().' · '.$online->merchant_order_id,
+                    'online_payment_id' => $online->id,
                 ], $online->created_by);
 
                 $online->update(['payment_id' => $payment->id]);
@@ -530,6 +534,8 @@ class OnlinePaymentService
                 'notes' => 'Isi saldo Duitku '.$online->paymentCodeLabel().' · '.$online->merchant_order_id,
                 'idempotency_key' => 'online:'.$online->id,
             ], $online->created_by);
+            // Rincian transaksi baru lengkap di sini: API finance (diubah_sejak) harus mengirimnya ulang.
+            $online->touch();
         }
 
         if ($review) {
@@ -562,6 +568,7 @@ class OnlinePaymentService
                 'payment_date' => today()->toDateString(),
                 'payment_method' => 'duitku',
                 'reference_number' => $online->reference ?: $online->merchant_order_id,
+                'online_payment_id' => $online->id,
             ], $online->created_by, 'Duitku '.$online->merchant_order_id.' (kelebihan)');
 
             $parts = array_map(fn ($o) => $o['invoice_number'].' Rp '.number_format($o['amount'], 0, ',', '.'), $others);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Billing;
+use App\Services\Finance\MoneyTrail;
 use App\Services\Payment\PaymentService;
 use Illuminate\Http\Request;
 
@@ -50,13 +51,13 @@ class PaymentController extends Controller
         );
 
         if (! $allowExcess) {
-            $payment = $this->paymentService->record($billing, $validated, $request->user()?->id);
+            $payment = MoneyTrail::withProof($validated, fn (array $data) => $this->paymentService->record($billing, $data, $request->user()?->id));
 
             return redirect()->route('billings.show', $billing)->with('success', 'Pembayaran berhasil dicatat.')
                 ->with('receipt_payment_id', $payment->id);
         }
 
-        $result = $this->paymentService->recordWithExcess($billing, $validated, $request->user()?->id, (bool) $request->user()?->can('deposits.create'));
+        $result = MoneyTrail::withProof($validated, fn (array $data) => $this->paymentService->recordWithExcess($billing, $data, $request->user()?->id, (bool) $request->user()?->can('deposits.create')));
         $rupiah = fn (float $v) => 'Rp '.number_format($v, 0, ',', '.');
         $parts = array_map(fn ($o) => $o['invoice_number'].' '.$rupiah($o['amount']).($o['paid_off'] ? ' (lunas)' : ' (sebagian)'), $result['others']);
 
