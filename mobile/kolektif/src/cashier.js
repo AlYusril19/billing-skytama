@@ -444,13 +444,15 @@
 
     // ───────────── layar: kwitansi ─────────────
     async function renderReceipt(id) {
+        // Data dari hasil bayar hanya dipakai sekali; dibuka lagi → ambil ulang (bisa saja sudah dibatalkan).
         var rc = state.lastReceipt && state.lastReceipt.id === id ? state.lastReceipt : null;
+        state.lastReceipt = null;
         if (!rc) {
             main.innerHTML = '<div class="text-center text-muted py-5"><div class="spinner-border text-primary"></div></div>';
             try {
                 var r = await call('GET', '/api/v1/cashier/receipts/' + id);
                 if (r.status !== 200) throw new Error(A.firstError(r.data));
-                rc = r.data.data; state.lastReceipt = rc;
+                rc = r.data.data;
             } catch (e) {
                 main.innerHTML = '<div class="alert alert-danger">' + h(e.message) + '</div><a href="#/" class="btn btn-outline-secondary">Kembali</a>';
                 return;
@@ -458,10 +460,12 @@
         }
         var c = rc.customer || {};
         main.innerHTML = '<div class="card mb-3"><div class="card-body">'
-            + '<div class="text-center mb-2"><i class="bx bx-check-circle text-success" style="font-size:3rem"></i><h1 class="h5 mb-0">Pembayaran sah</h1><div class="text-muted small">' + h(rc.receipt_number) + ' · ' + fmtDT(rc.received_at) + '</div></div>'
+            + '<div class="text-center mb-2">' + (rc.cancelled_at
+                ? '<i class="bx bx-x-circle text-danger" style="font-size:3rem"></i><h1 class="h5 mb-0">Pembayaran dibatalkan</h1><div class="small text-danger">Tidak dihitung di kas. Dibatalkan ' + fmtDT(rc.cancelled_at) + '</div>'
+                : '<i class="bx bx-check-circle text-success" style="font-size:3rem"></i><h1 class="h5 mb-0">Pembayaran sah</h1>') + '<div class="text-muted small">' + h(rc.receipt_number) + ' · ' + fmtDT(rc.received_at) + '</div></div>'
             + '<div class="fw-semibold">' + h(c.name) + '</div><div class="small text-muted mb-2">' + h(c.customer_code) + '</div>'
             + '<ul class="list-group mb-2">' + (rc.items || []).map(function (it) {
-                return '<li class="list-group-item small d-flex justify-content-between"><span>' + h(it.period || it.invoice_number) + '<span class="d-block text-muted">' + h(it.invoice_number) + (it.paid_off ? ' · LUNAS' : ' · sisa ' + rupiah(it.outstanding_after)) + '</span></span><strong>' + rupiah(it.amount) + '</strong></li>';
+                return '<li class="list-group-item small d-flex justify-content-between"><span>' + h(it.period || it.invoice_number) + '<span class="d-block text-muted">' + h(it.invoice_number) + (rc.cancelled_at ? '' : it.paid_off ? ' · LUNAS' : ' · sisa ' + rupiah(it.outstanding_after)) + '</span></span><strong>' + rupiah(it.amount) + '</strong></li>';
             }).join('') + '</ul>'
             + '<div class="d-flex justify-content-between"><span>Total bayar</span><strong>' + rupiah(rc.total_paid) + '</strong></div>'
             + (rc.deposit_amount > 0 ? '<div class="d-flex justify-content-between"><span>Deposit</span><strong>' + rupiah(rc.deposit_amount) + '</strong></div>' : '')
@@ -471,7 +475,20 @@
             + '</div></div>'
             + '<button class="btn btn-outline-primary btn-lg w-100 mb-2" id="kc-print" data-needs-online><i class="bx bx-printer me-1"></i>Cetak kwitansi</button>'
             + '<a href="#/" class="btn btn-primary btn-lg w-100">Transaksi baru</a>';
-        document.getElementById('kc-print').addEventListener('click', function () { printReceipt(rc, false); });
+        document.getElementById('kc-print').addEventListener('click', async function () {
+            // Status terbaru dulu, supaya kwitansi yang baru dibatalkan tidak tercetak [ LUNAS ].
+            var btn = this, fresh;
+            btn.disabled = true;
+            try {
+                var r = await call('GET', '/api/v1/cashier/receipts/' + id);
+                if (r.status !== 200) throw new Error(A.firstError(r.data));
+                fresh = r.data.data;
+            } catch (e) { toast('Gagal memeriksa kwitansi: ' + e.message, 'danger'); }
+            btn.disabled = !state.online;
+            if (!fresh) return;
+            await printReceipt(fresh, false);
+            if (!!fresh.cancelled_at !== !!rc.cancelled_at && location.hash === '#/r/' + id) renderReceipt(id);
+        });
         setOnline(state.online);
     }
 
@@ -489,7 +506,7 @@
                 + '<div class="d-flex justify-content-between fs-6 mt-1"><span>Uang di laci</span><strong class="text-success">' + rupiah(s.cash_kept) + '</strong></div>'
                 + (d.full ? '<div class="text-muted mt-1">Semua kasir</div>' : '') + '</div></div>'
                 + '<div class="list-group mb-3">' + (d.receipts.length ? d.receipts.map(function (x) {
-                    return '<a class="list-group-item list-group-item-action small d-flex justify-content-between" href="#/r/' + x.id + '"><span><strong>' + h(x.receipt_number) + '</strong><span class="d-block text-muted">' + h(x.customer ? x.customer.name : '') + ' · ' + fmtDT(x.received_at).slice(11) + (d.full ? ' · ' + h(x.cashier) : '') + '</span></span><strong>' + rupiah(x.total_paid + x.deposit_amount) + '</strong></a>';
+                    return '<a class="list-group-item list-group-item-action small d-flex justify-content-between" href="#/r/' + x.id + '"><span><strong>' + h(x.receipt_number) + '</strong><span class="d-block text-muted">' + h(x.customer ? x.customer.name : '') + ' · ' + fmtDT(x.received_at).slice(11) + (d.full ? ' · ' + h(x.cashier) : '') + '</span>' + (x.cancelled_at ? '<span class="badge bg-label-danger">Dibatalkan</span>' : '') + '</span><strong' + (x.cancelled_at ? ' class="text-muted text-decoration-line-through"' : '') + '>' + rupiah(x.total_paid + x.deposit_amount) + '</strong></a>';
                 }).join('') : '<div class="list-group-item small text-muted">Belum ada transaksi hari ini.</div>') + '</div>';
         } catch (e) {
             var el = document.getElementById('kc-rep');
