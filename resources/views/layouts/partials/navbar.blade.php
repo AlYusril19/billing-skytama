@@ -14,25 +14,34 @@
 
   <div class="navbar-nav-right d-flex align-items-center" id="navbar-collapse">
 
-    {{-- Pencarian cepat customer (hanya untuk yang boleh melihat customer; kasir & petugas tidak). --}}
-    @can('customers.view')
-    <form class="navbar-nav align-items-center flex-grow-1" action="{{ route('customers.index') }}" method="GET" role="search">
+    {{-- Pencarian menyeluruh: menu dicari di browser, data & panduan di GlobalSearchService. JS: public/assets/js/search.js --}}
+    @if($authUser)
+    <form class="navbar-nav align-items-center flex-grow-1 global-search" action="{{ route('search') }}" method="GET" role="search" data-global-search>
       <div class="nav-item d-flex align-items-center w-100">
-        <label for="navbar-search" class="visually-hidden">Cari customer</label>
+        <label for="navbar-search" class="visually-hidden">Cari menu, pelanggan, tagihan, dan lainnya</label>
         <i class="bx bx-search fs-4 lh-0" aria-hidden="true"></i>
         <input
           id="navbar-search"
           type="search"
-          name="search"
-          value="{{ request()->routeIs('customers.index') ? request('search') : '' }}"
+          name="q"
+          value="{{ request()->routeIs('search') ? request('q') : '' }}"
           class="form-control border-0 shadow-none"
-          placeholder="Cari customer (kode, nama, alias, no. HP)…"
+          placeholder="Cari menu, pelanggan, tagihan…"
+          maxlength="100"
+          autocomplete="off"
+          role="combobox"
+          aria-expanded="false"
+          aria-autocomplete="list"
+          aria-controls="search-results"
         />
+        <kbd class="search-hint d-none d-lg-block" aria-hidden="true">Ctrl K</kbd>
       </div>
+      <div class="search-results" id="search-results" role="listbox" aria-label="Hasil pencarian" hidden></div>
+      <span class="visually-hidden" role="status" data-search-status></span>
     </form>
     @else
     <div class="flex-grow-1"></div>
-    @endcan
+    @endif
 
     <ul class="navbar-nav flex-row align-items-center ms-auto">
       {{-- Pesan privat: badge = pesan masuk belum dibaca (diperbarui lewat polling /live/summary). --}}
@@ -135,4 +144,5 @@
     </ul>
   </div>
 </nav>
+<button type="button" class="sidebar-toggle d-print-none" id="sidebar-toggle" aria-controls="layout-menu" aria-label="Ciutkan menu samping"><i class="bx bx-chevron-left" aria-hidden="true"></i></button>
 <!-- / Navbar -->

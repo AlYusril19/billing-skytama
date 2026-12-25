@@ -112,6 +112,7 @@ $modules = [
         'landing_promo_package' => 'Pivot promo ↔ paket.',
     ],
     'User & hak akses' => [
+        'user_themes' => 'Tema tampilan pilihan pengguna (JSON); tidak ada baris = tampilan bawaan.',
         'users' => 'User Billing (salinan user Gudang: master_user_id, role Gudang, status).',
         'roles' => 'Role spatie (superadmin, admin, operator, kolektif + role kustom).',
         'permissions' => 'Permission spatie (daftar resmi di App\\Support\\Permissions).',

@@ -1,9 +1,9 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-23 19:48.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-25 03:55.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
-Total **85 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+Total **86 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
 
 > ⚠️ Tabel tanpa deskripsi di generator (tambahkan ke `$modules`): cash_accounts
 
@@ -17,7 +17,7 @@ Total **85 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-inde
 - **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs), [network_monitor_events](#network_monitor_events), [revenue_shares](#revenue_shares), [mitra_bandwidth_changes](#mitra_bandwidth_changes), [mitra_invoice_takedowns](#mitra_invoice_takedowns), [mitra_payment_confirmations](#mitra_payment_confirmations)
 - **Notifikasi, konfigurasi & audit**: [notification_logs](#notification_logs), [user_notifications](#user_notifications), [comments](#comments), [comment_mentions](#comment_mentions), [chat_conversations](#chat_conversations), [chat_messages](#chat_messages), [configurations](#configurations), [audit_logs](#audit_logs), [integration_settings](#integration_settings), [api_clients](#api_clients)
 - **Landing page**: [landing_settings](#landing_settings), [landing_banners](#landing_banners), [landing_addon_services](#landing_addon_services), [landing_posts](#landing_posts), [landing_gallery_items](#landing_gallery_items), [landing_package_displays](#landing_package_displays), [landing_promos](#landing_promos), [landing_promo_package](#landing_promo_package)
-- **User & hak akses**: [users](#users), [roles](#roles), [permissions](#permissions), [role_has_permissions](#role_has_permissions), [model_has_roles](#model_has_roles), [model_has_permissions](#model_has_permissions), [password_reset_tokens](#password_reset_tokens)
+- **User & hak akses**: [user_themes](#user_themes), [users](#users), [roles](#roles), [permissions](#permissions), [role_has_permissions](#role_has_permissions), [model_has_roles](#model_has_roles), [model_has_permissions](#model_has_permissions), [password_reset_tokens](#password_reset_tokens)
 - **Infrastruktur Laravel**: [sessions](#sessions), [cache](#cache), [cache_locks](#cache_locks), [jobs](#jobs), [job_batches](#job_batches), [failed_jobs](#failed_jobs), [migrations](#migrations)
 
 ## Pelanggan & layanan
@@ -2019,6 +2019,21 @@ Pivot promo ↔ paket.
 **Index:** `landing_promo_package_service_package_id_foreign` (service_package_id)
 
 ## User & hak akses
+
+### user_themes
+
+Tema tampilan pilihan pengguna (JSON); tidak ada baris = tampilan bawaan.
+
+Model: `App\Models\UserTheme`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `user_id` | bigint(20) unsigned |  |  | PRI |
+| `settings` | longtext |  |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `user_id` → `users.id` (on delete cascade)
 
 ### users
 

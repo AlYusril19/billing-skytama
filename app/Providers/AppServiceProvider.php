@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\Appearance\ThemeService;
 use App\Services\Chat\ChatService;
 use App\Services\Network\RouterOs\RouterOsApiClient;
 use App\Services\Network\RouterOs\RouterOsClient;
@@ -36,6 +37,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(ApprovalSources::class);
         // Chat: cache ringkasan data tertaut per request (di-reset antar request / job).
         $this->app->scoped(ChatService::class);
+        // Tema tampilan: pilihan pengguna cukup dibaca sekali per request.
+        $this->app->scoped(ThemeService::class);
 
         // Phase 11: client RouterOS dipakai bersama dalam satu request / job
         // (scoped = di-reset antar job pada queue worker).
@@ -72,6 +75,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('sensitive', fn (Request $request) => Limit::perMinute(10)->by($perRoute($request)));
         RateLimiter::for('notify', fn (Request $request) => Limit::perMinute(20)->by($perRoute($request)));
         RateLimiter::for('action', fn (Request $request) => Limit::perMinute(30)->by($perRoute($request)));
+        // Tema tampilan: menggeser pemilih warna menyimpan beberapa kali berturut-turut.
+        RateLimiter::for('theme', fn (Request $request) => Limit::perMinute(120)->by($perRoute($request)));
+        // Pencarian di bar atas: satu permintaan setiap jeda mengetik.
+        RateLimiter::for('search', fn (Request $request) => Limit::perMinute(120)->by($perRoute($request)));
         // Panduan: pencarian & indeks (indeks diambil sekali per halaman, hasil dicari di browser).
         RateLimiter::for('guide', fn (Request $request) => Limit::perMinute(120)->by($perRoute($request)));
         // Sinkronisasi PWA petugas kolektif: satu request per transaksi, antrean bisa puluhan item.

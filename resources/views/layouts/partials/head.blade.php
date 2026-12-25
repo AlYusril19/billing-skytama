@@ -47,6 +47,8 @@
   </style>
   <link rel="stylesheet" href="{{ asset('assets/css/live.css') }}?v={{ @filemtime(public_path('assets/css/live.css')) }}" />
   @stack('styles')
+  @include('layouts.partials.theme-head')
+  <script>try { if (localStorage.getItem('sidebarCollapsed') === '1') document.documentElement.setAttribute('data-collapsed', ''); } catch (e) {}</script>
   <!-- Helpers -->
   <script src="{{ asset('assets/vendor/js/helpers.js') }}"></script>
   <!--! Template customizer & Theme config files MUST be included after core stylesheets and helpers.js in the <head> section -->

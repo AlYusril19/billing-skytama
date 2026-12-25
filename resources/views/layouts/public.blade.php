@@ -13,6 +13,7 @@
         body { background: #f5f5f9; }
         .pay-wrapper { max-width: 520px; margin: 0 auto; padding: 2rem 1rem; }
     </style>
+    @include('layouts.partials.theme-head')
 </head>
 <body>
     <main class="pay-wrapper">

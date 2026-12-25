@@ -753,3 +753,27 @@ Rancangan: [superpowers/specs/2026-12-24-pembatalan-transaksi-design.md](superpo
 **Keputusan.** `APP_TIMEZONE` tidak diganti, karena semua jam lama akan bergeser 7 jam. Hanya tanggal buku kasir yang dihitung dalam WIB: `payments.book_date` untuk pembayaran dan `received_date` untuk titipan. `payment_date`, laporan kas kasir, dan data lama tidak berubah.
 
 Usulan asal: `finance-by-claude/docs/USULAN-BILLING.md` K2 pilihan A.
+
+## Tema tampilan per pengguna (2026-12-25)
+
+**Masalah.** Owner meminta tampilan Billing diperbarui dan bisa dikustom seperti web teknisi.
+
+**Keputusan.**
+
+- Pilihan dan cara kerjanya mengikuti web teknisi: disimpan per akun di server (`user_themes`), ditulis ke atribut `<html>` supaya halaman tidak berkedip. Hanya lebar menu samping yang disimpan per perangkat.
+- Berbeda dari web teknisi, tidak ada saklar di pengaturan: tampilan baru berlaku untuk semua, dan setiap pengguna boleh mengatur temanya.
+- Mode gelap tidak ditulis per halaman. `php artisan theme:css` menyalin deklarasi warna dari CSS sumber dan menghitung pasangan gelapnya.
+- CSS tema hanya untuk layar (`media="screen"`). Invoice dan pratinjau struk tetap kertas putih di mode gelap.
+- Portal pelanggan, halaman bayar, dan login memakai tampilan dasar yang sama tanpa pilihan tema. Landing page dan app kolektif tidak diubah.
+- Pengaturnya dibuka dari satu tombol mengambang di tepi kanan (seperti Sneat Pro), atas permintaan owner; tidak ada lagi di bar atas atau menu akun.
+
+## Pencarian menyeluruh di bar atas (2026-12-25)
+
+**Masalah.** Kotak cari di bar atas hanya mencari customer dan tidak tampil untuk kasir, petugas kolektif, dan akun mitra.
+
+**Keputusan.**
+
+- Satu endpoint `GET /cari` untuk semua peran, tanpa permission sendiri. Setiap kelompok hasil hanya dicari bila user punya permission halamannya, jadi pencarian tidak membuka data baru.
+- Query memakai service halaman daftar, supaya hasil dan tautan "Lihat semua" selalu sama dengan daftarnya.
+- Kasir mendapat pelanggan untuk halaman loket (sama dengan pencarian di loket). Petugas kolektif hanya pelanggan tugasnya. Akun mitra hanya invoice miliknya.
+- Pesan privat tidak ikut dicari.

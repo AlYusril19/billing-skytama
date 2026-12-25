@@ -19,10 +19,28 @@ Kalau setelah masuk muncul tulisan *"Belum ada akses"*, artinya akun Anda belum 
 | Bagian | Gunanya |
 |---|---|
 | **Menu kiri** | Semua halaman yang boleh Anda buka. Di HP, buka dengan tombol ☰ di kiri atas. Susunannya dijelaskan di bawah. |
-| **Kotak cari di atas** | Ketik kode, nama, alias, atau no. HP pelanggan, lalu tekan Enter. Cara tercepat menemukan pelanggan. (Tidak tampil untuk kasir dan petugas kolektif.) |
+| **Kotak cari di atas** | Mencari ke semua bagian Billing sekaligus: menu, pelanggan, tagihan, pembayaran, jaringan, panduan, dan lainnya. Lihat *Mencari apa saja* di bawah. |
 | **Lonceng & ikon Pesan** | Notifikasi, approval yang menunggu, dan chat dengan rekan. Lihat panduan *Notifikasi, diskusi & pesan*. |
+| **Tombol ⚙ di tepi kanan layar** | Membuka **Atur tampilan**: warna, mode gelap, dan tata letak. |
 | **Foto profil di kanan atas** | **Profil & Password**, Konfigurasi (bila Anda berhak), dan tombol **Log Out**. |
 | **Panduan Pengguna** | Halaman yang sedang Anda baca. Ada di bagian paling bawah menu kiri, di bawah judul *Bantuan*. |
+
+## Mencari apa saja
+
+Pakai **kotak cari di atas** dari halaman mana pun. Klik kotaknya atau tekan **Ctrl + K**, lalu ketik minimal 2 huruf. Hasil muncul langsung, dikelompokkan menurut jenisnya.
+
+| Ketik | Yang ditemukan |
+|---|---|
+| Nama halaman, misalnya *piutang* | Menunya |
+| Nama, alias, kode, atau no. HP | Pelanggan, layanan, tagihan, dan pembayarannya |
+| No. invoice, no. deposit, atau no. referensi transfer | Tagihan, deposit, atau pembayaran itu |
+| Nama PPPoE, alamat IP, atau nama router | Data jaringannya |
+| Pertanyaan, misalnya *jatuh tempo* | Bagian panduan yang membahasnya |
+
+- Pilih hasil dengan **panah atas/bawah** lalu **Enter**, atau klik hasilnya. **Lihat semua** membuka halaman daftar yang sudah tersaring.
+- Tekan **Enter** tanpa memilih hasil untuk membuka halaman berisi hasil yang lebih lengkap.
+- Yang dicari hanya data yang boleh Anda buka. Kasir mendapat pelanggan untuk dilayani di loket, dan petugas kolektif hanya pelanggan tugasnya.
+- Di halaman Panduan Pengguna, **Ctrl + K** membuka kotak cari panduan.
 
 ## Menu kiri disusun per tugas
 
@@ -55,6 +73,25 @@ Klik foto profil di kanan atas, lalu pilih **Profil & Password**. Halaman ini pu
 Untuk mengganti foto, klik **Ganti foto** di kartu atas. Foto ukuran apa pun otomatis dipotong persegi dan dikecilkan. Klik foto untuk melihatnya lebih besar.
 
 > Perubahan profil disimpan ke akun Gudang, jadi ikut berubah di aplikasi Gudang dan Teknisi.
+
+## Mengatur tampilan
+
+Warna dan tata letak Billing bisa Anda sesuaikan sendiri. Klik tombol **⚙** yang mengambang di tepi kanan layar. Panel **Atur tampilan** muncul di sisi kanan, dan setiap pilihan langsung terlihat hasilnya.
+
+| Pilihan | Gunanya |
+|---|---|
+| **Warna utama** | Warna tombol, tautan, dan menu aktif. Pilih salah satu dari lima warna, atau klik ikon palet untuk warna sendiri. Warna yang terlalu muda digelapkan otomatis supaya tulisannya tetap terbaca. |
+| **Mode** | **Terang**, **Gelap**, atau **Ikut perangkat** (mengikuti pengaturan HP atau laptop Anda). |
+| **Gaya kartu** | **Berbayang** atau **Bergaris**. |
+| **Lebar menu samping** | **Lebar** atau **Ciut** (hanya ikon; arahkan kursor ke menu untuk melebarkannya sementara). Bisa juga lewat tombol panah bulat di tepi menu. |
+| **Bar atas** | **Menempel** di atas, **Ikut bergulir**, atau **Tersembunyi** (muncul saat kursor diarahkan ke tepi atas layar). |
+| **Lebar isi halaman** | **Ringkas** atau **Lebar** (memakai seluruh lebar layar, cocok untuk tabel besar). |
+| **Menu samping gelap** | Menu kiri tetap gelap walau halamannya terang. |
+
+- Pilihan tersimpan di **akun Anda**, jadi sama di laptop dan HP. Pengguna lain tidak terpengaruh. Hanya lebar menu samping yang diingat per perangkat.
+- Pilihan yang hanya berguna di layar lebar tidak ditampilkan di HP.
+- Tombol **⟲** di panel mengembalikan semuanya ke tampilan bawaan.
+- Invoice, kwitansi, dan laporan yang dicetak **tidak ikut berubah warna**.
 
 ## Mencari di panduan
 

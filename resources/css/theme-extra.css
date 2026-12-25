@@ -1,0 +1,75 @@
+/* Bagian tulisan tangan dari public/assets/css/theme.css. Setelah mengubah: php artisan theme:css
+   Atribut di <html> diisi App\Services\Appearance\ThemeService: data-mode, data-card, data-sidebar, data-navbar,
+   data-width, dan variabel --th-p, --th-pd, --th-pt, --th-ptd. */
+
+/* ---- variabel ---- */
+/* Dokumen (invoice, struk) tetap berupa kertas putih di mode gelap, jadi memakai variabel terang. */
+html, .card:has(.inv), .inv, .rd-paper {
+  --th-card: #fff; --th-bg: #f5f5f9; --th-line: #e4e6e8; --th-text: #5d6874; --th-heading: #384551; --th-muted: #66717d;
+  --th-primary-text: rgb(var(--th-pt));
+  --th-success: #3b7a12; --th-warning: #8f5b00; --th-danger: #c42b0f; --th-info: #03718a;
+  /*LIGHT*/
+}
+html[data-mode=dark], html[data-sidebar=dark] #layout-menu {
+  --th-card: #2b2f42; --th-bg: #202434; --th-line: #434960; --th-text: #b4bed0; --th-heading: #d9dfec; --th-muted: #9aa6bb;
+  --th-primary-text: rgb(var(--th-ptd));
+  --th-success: #8be35a; --th-warning: #ffc14d; --th-danger: #ff8f7a; --th-info: #4fd6f3;
+  /*DARK*/
+}
+@media (prefers-color-scheme: dark) {
+  html[data-mode=system] {
+    --th-card: #2b2f42; --th-bg: #202434; --th-line: #434960; --th-text: #b4bed0; --th-heading: #d9dfec; --th-muted: #9aa6bb;
+    --th-primary-text: rgb(var(--th-ptd));
+    --th-success: #8be35a; --th-warning: #ffc14d; --th-danger: #ff8f7a; --th-info: #4fd6f3;
+    color-scheme: dark;
+    /*DARK*/
+  }
+}
+html[data-mode=dark] { color-scheme: dark; }
+@split;
+
+/* ---- kelas bantu yang nilainya lewat --bs-* ---- */
+html { --bs-body-color: var(--th-text); --bs-body-bg: var(--th-bg); --bs-primary: rgb(var(--th-p)); --bs-border-color: var(--th-line);
+  --bs-gray-100: var(--th-bg); --bs-secondary-color: var(--th-muted); }
+body { background-color: var(--th-bg); color: var(--th-text); }
+.bg-white { background-color: var(--th-card) !important; }
+.bg-body, .bg-light { background-color: var(--th-bg) !important; }
+.text-primary, a.text-primary:hover { color: var(--th-primary-text) !important; }
+.text-dark, .text-black, .text-body { color: var(--th-heading) !important; }
+.btn-primary, .btn-primary:hover, .bg-primary .text-white { color: #fff; }
+.badge.bg-white { background-color: #fff !important; }
+.badge.bg-white.text-primary { color: rgb(var(--th-pt)) !important; }
+:is(.table-danger, .table-warning, .table-success, .table-info) .text-muted { color: var(--th-text) !important; }
+.alert-primary, .bg-label-primary { color: var(--th-primary-text) !important; }
+.menu-vertical .menu-header .menu-header-text { color: var(--th-muted); }
+.app-brand-text, .modal-title { color: var(--th-heading) !important; }
+.app-brand-logo use[fill="#696cff"] { fill: rgb(var(--th-p)); }
+.table-light { --bs-table-bg: var(--th-bg); --bs-table-color: var(--th-heading); color: var(--th-heading); border-color: var(--th-line); }
+
+/* dokumen putih */
+.card:has(.inv), .inv { background-color: #fff; color: var(--th-text); color-scheme: light; }
+
+/* grafik (warna tulisannya ditulis langsung oleh ApexCharts) */
+.apexcharts-text, .apexcharts-legend-text { fill: var(--th-text) !important; color: var(--th-text) !important; }
+.apexcharts-gridline, .apexcharts-xaxis line { stroke: var(--th-line); }
+.apexcharts-tooltip.apexcharts-theme-light, .apexcharts-tooltip.apexcharts-theme-light .apexcharts-tooltip-title, .apexcharts-menu { background: var(--th-card) !important; border-color: var(--th-line) !important; color: var(--th-heading); }
+.apexcharts-canvas path[stroke="#fff"], .apexcharts-canvas path[stroke="#ffffff"] { stroke: var(--th-card); }
+::selection { background: rgba(var(--th-p), .3); }
+
+/* ikon bawaan Bootstrap berupa gambar gelap */
+html[data-mode=dark] :is(.btn-close:not(.btn-close-white), .accordion-button::after) { filter: invert(1) grayscale(1) brightness(1.6); }
+html[data-mode=dark] .modal .btn-close:not(.btn-close-white) { background-color: #dcdcdc !important; box-shadow: none; }
+html[data-mode=dark] .form-select:not([multiple]):not([size]) { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23b4bed0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M2 5l6 6 6-6'/%3e%3c/svg%3e"); }
+@media (prefers-color-scheme: dark) {
+  html[data-mode=system] :is(.btn-close:not(.btn-close-white), .accordion-button::after) { filter: invert(1) grayscale(1) brightness(1.6); }
+  html[data-mode=system] .modal .btn-close:not(.btn-close-white) { background-color: #dcdcdc !important; box-shadow: none; }
+  html[data-mode=system] .form-select:not([multiple]):not([size]) { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23b4bed0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M2 5l6 6 6-6'/%3e%3c/svg%3e"); }
+}
+
+/* ---- menu samping gelap, kartu bergaris, lebar isi ---- */
+html[data-sidebar=dark] #layout-menu { color: var(--th-text); }
+html[data-card=border] :is(.card, #layout-menu), html[data-card=border] .layout-navbar.navbar-detached { box-shadow: none; }
+html[data-card=border] :is(.card, .layout-navbar.navbar-detached) { border: 1px solid var(--th-line); }
+html[data-card=border] #layout-menu { border-right: 1px solid var(--th-line); }
+html[data-width=wide] .container-xxl { max-width: 100%; }
+html[data-width=wide] .layout-navbar.navbar-detached { width: calc(100% - 2 * 1.625rem); max-width: none; }

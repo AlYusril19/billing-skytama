@@ -36,6 +36,7 @@
         @media print { .no-print, .portal-topbar, .portal-bottom-nav { display: none !important; } body { background: #fff; } .portal-main { padding: 0; max-width: none; } }
     </style>
     @stack('head')
+    @include('layouts.partials.theme-head')
 </head>
 <body>
     <a href="#portal-content" class="visually-hidden-focusable btn btn-primary position-absolute m-2">Lewati ke konten</a>

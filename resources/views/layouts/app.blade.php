@@ -2,14 +2,19 @@
 @if(request()->headers->has('X-Live-Refresh'))
 <!DOCTYPE html><html lang="id"><body>@yield('content')</body></html>
 @else
+@inject('themes', 'App\Services\Appearance\ThemeService')
 <!DOCTYPE html>
 <html
     lang="id"
     class="light-style layout-menu-fixed"
     dir="ltr"
+    @if($themes->isCustom(auth()->user()))
+    @foreach($themes->attributes($themes->for(auth()->user())) as $name => $value) {{ $name }}="{{ $value }}"@endforeach
+
+    @endif
 >
 
-@include('layouts.partials.head')
+@include('layouts.partials.head', ['themed' => $themes->isCustom(auth()->user())])
 
 <body>
 
@@ -51,6 +56,9 @@
 
 </div>
 
+@auth
+@include('layouts.partials.theme-panel')
+@endauth
 @include('layouts.partials.profil-rekan')
 @include('layouts.partials.scripts')
 

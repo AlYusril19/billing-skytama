@@ -368,6 +368,11 @@ GET URL yang sama + header X-Live-Refresh: 1
 | `public/assets/js/live.js` | Halaman live, waktu relatif (`<x-time>`), badge menu dan toast (`GET /live/summary` tiap 60 detik), UX form (spinner submit, `data-auto-submit`, alert sukses hilang sendiri), aksi cepat `data-live-action` (POST AJAX) |
 | `public/assets/js/live-charts.js` | Grafik ApexCharts (lokal). Data JSON ada di region kecil sendiri, jadi grafik diperbarui halus tanpa berkedip. |
 | `public/assets/css/live.css` | Indikator, toast, sorotan perubahan, kartu router |
+| `public/assets/css/appearance.css` | Tampilan dasar semua layout (kartu, tabel, tombol, bar atas, menu samping, panel Atur tampilan). Warna lewat variabel `--th-*`. Dimuat `media="screen"`, jadi cetakan tidak berubah |
+| `public/assets/css/theme.css` | Tema pilihan pengguna, **dibuat otomatis** oleh `php artisan theme:css`. Hanya dimuat pengguna yang memilih selain bawaan |
+| `public/assets/js/theme.js` | Tombol mengambang dan panel Atur tampilan (`PUT /theme`), serta tombol ciutkan menu samping. Event `theme:changed` menggambar ulang grafik |
+| `app/Services/Appearance/ThemeService.php` | Pilihan tema per pengguna (tabel `user_themes`), atribut `<html>`, dan warna turunan yang dijamin terbaca |
+| `App\Services\Search\GlobalSearchService` + `GlobalSearchController` | Pencarian menyeluruh di bar atas (`GET /cari`, JSON atau halaman). Tiap kelompok dicek permission-nya dan memakai query halaman daftarnya. Menu dicari di browser oleh `public/assets/js/search.js` dari menu samping |
 | `App\Services\Live\LiveSummaryService` | Angka "perlu perhatian" per permission: tindakan jaringan, router offline, setoran pending, konflik sinkron, pembayaran online pending, permintaan portal, kompensasi pending. `approvals()` = subset approval yang bisa ditindak (Notification Center) |
 | `public/assets/js/notifications.js` | Lonceng Notification Center: dropdown dimuat saat dibuka, badge dari `/live/summary` (`inbox.unread`, event `sky:live-summary`), polling cadangan, toast notifikasi baru; badge ikon Pesan (`chat.unread`) + toast pesan baru |
 | `public/assets/js/chat.js`, `comments.js` | Chat privat (polling `pesan/{id}/baru` tiap 4 detik, kirim AJAX, tanda dibaca, kompres gambar, balas, data tertaut, rekam & putar pesan suara) dan autocomplete `@mention` di form komentar |

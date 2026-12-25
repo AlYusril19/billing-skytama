@@ -64,6 +64,8 @@ vendor/bin/pint --dirty
 | Relasi Eloquent | Tulis foreign key dan owner key secara eksplisit: `belongsTo(ServiceCatalog::class, 'service_catalog_id', 'id')`. |
 | Kode otomatis | `App\Helpers\CodeGenerator`: customer `CUS000001`, layanan `SVC000001`. |
 | View | Pakai komponen Blade yang sudah ada: `x-page-header`, `x-filter`, `x-table`, `x-form.*`, `x-button.*`, `x-status-badge`, `x-empty`. Untuk tombol kembali ke tabel customer, pakai `x-button.back-to-customers`. Menu ada di `layouts/partials/sidebar.blade.php`. |
+| Warna & tema | Pakai kelas Sneat/Bootstrap atau variabel `--th-card`, `--th-bg`, `--th-line`, `--th-text`, `--th-heading`, `--th-muted`, `rgb(var(--th-p))`. Setelah mengubah `core.css`, `theme-default.css`, `live.css`, `guide.css`, `resources/css/theme-extra.css`, atau `<style>` halaman yang terdaftar di `BuildThemeCss::VIEWS`, jalankan `php artisan theme:css` dan commit hasilnya (`ThemeTest` gagal bila lupa). Halaman baru yang punya warna di `<style>` sendiri ditambahkan ke daftar itu; dokumen cetak tidak. |
+| Pencarian bar atas | Data baru yang punya halaman daftar: tambahkan satu kelompok di `GlobalSearchService::staffGroups()` dengan permission yang sama seperti route-nya, dan test di `GlobalSearchTest`. Menu baru ikut tercari otomatis. |
 | Atribut hitungan | Atribut sementara yang ditempel ke model wajib di-`syncOriginalAttributes()` supaya tidak ikut tersimpan. |
 | Tanggal & zona waktu | Aplikasi memakai Asia/Jakarta. Tanggal di API ditulis `YYYY-MM-DD`. |
 | Bahasa | Teks untuk user dalam Bahasa Indonesia. Nama kelas dan method dalam Bahasa Inggris. |

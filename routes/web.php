@@ -6,8 +6,12 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillingCorrectionController;
 use App\Http\Controllers\BillingPeriodController;
 use App\Http\Controllers\CashierController;
+use App\Http\Controllers\CashierOfficeController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\Collection\OfflineAppController;
 use App\Http\Controllers\CollectionTargetController;
+use App\Http\Controllers\CommentController;
+use App\Http\Controllers\CompanyBankAccountController;
 use App\Http\Controllers\CompensationController;
 use App\Http\Controllers\ConfigurationController;
 use App\Http\Controllers\CustomerAliasController;
@@ -15,45 +19,49 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerImportController;
 use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\CustomerServiceController;
+use App\Http\Controllers\DedicatedMonitorController;
 use App\Http\Controllers\DepositController;
+use App\Http\Controllers\GlobalSearchController;
+use App\Http\Controllers\KolektifAppController;
 use App\Http\Controllers\LiveController;
+use App\Http\Controllers\MitraController;
+use App\Http\Controllers\MitraPaymentConfirmationController;
+use App\Http\Controllers\MitraPortalController;
+use App\Http\Controllers\MoneyProofController;
 use App\Http\Controllers\NetworkActionController;
 use App\Http\Controllers\NetworkMonitoringController;
 use App\Http\Controllers\NetworkRouterController;
-use App\Http\Controllers\ChatController;
-use App\Http\Controllers\CommentController;
 use App\Http\Controllers\NotificationCenterController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnlinePaymentController;
 use App\Http\Controllers\OpeningBalanceController;
 use App\Http\Controllers\PayController;
-use App\Http\Controllers\MoneyProofController;
 use App\Http\Controllers\PaymentAdminController;
 use App\Http\Controllers\PaymentCancellationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentMatrixController;
 use App\Http\Controllers\PaymentReceiptController;
-use App\Http\Controllers\ReceiptReprintController;
-use App\Http\Controllers\ServerHealthController;
-use App\Http\Controllers\System\ApiClientController;
-use App\Http\Controllers\System\IntegrationController;
 use App\Http\Controllers\Portal\AuthController as PortalAuthController;
 use App\Http\Controllers\Portal\PortalController;
-use App\Http\Controllers\DedicatedMonitorController;
 use App\Http\Controllers\PppoeMappingController;
 use App\Http\Controllers\PppoeMatchController;
-use App\Http\Controllers\RevenueShareController;
-use App\Http\Controllers\MitraController;
-use App\Http\Controllers\MitraPaymentConfirmationController;
-use App\Http\Controllers\MitraPortalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReceiptDesignController;
+use App\Http\Controllers\ReceiptReprintController;
+use App\Http\Controllers\RevenueShareController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\ServerHealthController;
 use App\Http\Controllers\ServiceCatalogController;
 use App\Http\Controllers\ServicePackageController;
 use App\Http\Controllers\ServiceRefundController;
+use App\Http\Controllers\System\ApiClientController;
+use App\Http\Controllers\System\IntegrationController;
+use App\Http\Controllers\ThemeController;
 use App\Http\Controllers\UserAccessController;
 use App\Http\Controllers\UserGuideController;
+use App\Http\Middleware\PrivateNoStore;
+use App\Services\Discussion\CommentSubjects;
+use App\Support\Integrations;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -81,7 +89,7 @@ Route::get('kolektif/app/sw.js', [OfflineAppController::class, 'serviceWorker'])
 Route::get('kolektif/app/manifest.webmanifest', [OfflineAppController::class, 'manifest'])->name('collection.app.manifest');
 // APK Skytama Kolektif terbaru (diunggah admin di Konfigurasi → Aplikasi Kolektif). Tanpa login: petugas
 // dengan APK lama ditolak server sehingga perlu mengunduh dari sini; APK tetap butuh login akun Gudang.
-Route::get('unduh/kolektif', [\App\Http\Controllers\KolektifAppController::class, 'download'])
+Route::get('unduh/kolektif', [KolektifAppController::class, 'download'])
     ->middleware('throttle:public-api')->name('kolektif.download');
 
 // Kembali dari Duitku setelah isi saldo deposit (signature dicek di controller).
@@ -131,6 +139,9 @@ Route::middleware('auth')->group(function () {
     Route::put('/profile', [ProfileController::class, 'update'])->middleware('throttle:action')->name('profile.update');
     Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->middleware('throttle:action')->name('profile.photo');
 
+    // Tema tampilan milik pengguna sendiri (semua akun, termasuk akun mitra).
+    Route::put('/theme', [ThemeController::class, 'update'])->middleware('throttle:theme')->name('theme.update');
+
     // Akun Gudang ber-role "mitra": halaman mitranya sendiri (tanpa role Billing).
     Route::get('akun-mitra', [MitraPortalController::class, 'index'])->name('mitra-portal.index');
     Route::prefix('akun-mitra')->name('mitra-portal.')->group(function () {
@@ -154,11 +165,14 @@ Route::middleware(['auth', 'billing.access:mitra'])->group(function () {
     // Pemantauan langsung: badge menu & toast (dipanggil berkala oleh assets/js/live.js).
     Route::get('live/summary', [LiveController::class, 'summary'])->name('live.summary');
 
+    // Pencarian menyeluruh di bar atas; isinya disaring per permission di GlobalSearchService.
+    Route::get('cari', GlobalSearchController::class)->middleware('throttle:search')->name('search');
+
     // Diskusi: komentar + @mention pada tagihan, pembayaran, setoran, penugasan, kunjungan.
     // Hak akses = hak melihat objeknya (dicek di CommentController / CommentSubjects).
     Route::prefix('komentar')->name('comments.')->group(function () {
         Route::delete('hapus/{comment}', [CommentController::class, 'destroy'])->middleware('throttle:action')->name('destroy');
-        Route::whereIn('type', array_keys(\App\Services\Discussion\CommentSubjects::TYPES))->whereNumber('id')->group(function () {
+        Route::whereIn('type', array_keys(CommentSubjects::TYPES))->whereNumber('id')->group(function () {
             Route::get('{type}/{id}', [CommentController::class, 'show'])->name('show');
             Route::post('{type}/{id}', [CommentController::class, 'store'])->middleware('throttle:action')->name('store');
             Route::get('{type}/{id}/pengguna', [CommentController::class, 'mentionable'])->middleware('throttle:120,1')->name('mentionable');
@@ -216,7 +230,7 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
 
     // Pesan privat 1-on-1 (hanya dua peserta yang bisa membaca; polling, tanpa WebSocket).
     // PrivateNoStore: tidak di-cache browser/proxy (aman di komputer bersama), tanpa Referer.
-    Route::prefix('pesan')->name('chat.')->middleware(\App\Http\Middleware\PrivateNoStore::class)->group(function () {
+    Route::prefix('pesan')->name('chat.')->middleware(PrivateNoStore::class)->group(function () {
         Route::get('/', [ChatController::class, 'index'])->name('index');
         Route::get('cari-pengguna', [ChatController::class, 'users'])->middleware('throttle:120,1')->name('users');
         Route::post('mulai/{user}', [ChatController::class, 'start'])->whereNumber('user')->middleware('throttle:action')->name('start');
@@ -228,7 +242,6 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
             Route::get('{conversation}/suara/{message}', [ChatController::class, 'voice'])->whereNumber('message')->name('voice');
         });
     });
-
 
     // Panduan penggunaan sesuai role / permission user.
     Route::get('panduan', [UserGuideController::class, 'index'])->name('guide.index');
@@ -397,7 +410,7 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
     Route::put('payments/{payment}', [PaymentAdminController::class, 'update'])->middleware(['perm:payments.manage', 'throttle:action'])->name('payments.update');
 
     // Rekening perusahaan (rekening tujuan transfer) — dipilih saat catat pembayaran transfer.
-    Route::resource('bank-accounts', \App\Http\Controllers\CompanyBankAccountController::class)
+    Route::resource('bank-accounts', CompanyBankAccountController::class)
         ->except(['show'])->middleware('perm:bank-accounts.manage');
 
     // ── Suspend / toleransi ───────────────────────────────────────────────
@@ -609,11 +622,11 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
     Route::prefix('sistem')->name('system.')->group(function () {
         Route::get('koneksi-api', [IntegrationController::class, 'index'])->name('integrations.index');
         Route::put('koneksi-api/{service}', [IntegrationController::class, 'update'])
-            ->middleware('throttle:sensitive')->whereIn('service', \App\Support\Integrations::services())->name('integrations.update');
+            ->middleware('throttle:sensitive')->whereIn('service', Integrations::services())->name('integrations.update');
         Route::match(['post', 'put'], 'koneksi-api/{service}/tes', [IntegrationController::class, 'test'])
-            ->middleware('throttle:sensitive')->whereIn('service', \App\Support\Integrations::services())->name('integrations.test');
+            ->middleware('throttle:sensitive')->whereIn('service', Integrations::services())->name('integrations.test');
         Route::delete('koneksi-api/{service}', [IntegrationController::class, 'reset'])
-            ->middleware('throttle:sensitive')->whereIn('service', \App\Support\Integrations::services())->name('integrations.reset');
+            ->middleware('throttle:sensitive')->whereIn('service', Integrations::services())->name('integrations.reset');
 
         Route::resource('klien-api', ApiClientController::class)
             ->parameters(['klien-api' => 'apiClient'])->except('show')->names('api-clients');
@@ -633,13 +646,13 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
             Route::get('struk', [ReceiptDesignController::class, 'edit'])->name('receipt');
             Route::put('struk', [ReceiptDesignController::class, 'update'])->middleware('throttle:action')->name('receipt.update');
             // APK Skytama Kolektif: versi minimum yang boleh mengakses server & file APK terbaru.
-            Route::get('aplikasi-kolektif', [\App\Http\Controllers\KolektifAppController::class, 'edit'])->name('kolektif-app');
-            Route::put('aplikasi-kolektif', [\App\Http\Controllers\KolektifAppController::class, 'update'])->middleware('throttle:action')->name('kolektif-app.update');
+            Route::get('aplikasi-kolektif', [KolektifAppController::class, 'edit'])->name('kolektif-app');
+            Route::put('aplikasi-kolektif', [KolektifAppController::class, 'update'])->middleware('throttle:action')->name('kolektif-app.update');
             // Kantor kasir: kasir hanya bisa melayani pembayaran tunai di dalam radius kantor aktif.
-            Route::get('kantor-kasir', [\App\Http\Controllers\CashierOfficeController::class, 'index'])->name('cashier-offices');
-            Route::post('kantor-kasir', [\App\Http\Controllers\CashierOfficeController::class, 'store'])->middleware('throttle:action')->name('cashier-offices.store');
-            Route::put('kantor-kasir/{office}', [\App\Http\Controllers\CashierOfficeController::class, 'update'])->middleware('throttle:action')->name('cashier-offices.update');
-            Route::delete('kantor-kasir/{office}', [\App\Http\Controllers\CashierOfficeController::class, 'destroy'])->middleware('throttle:action')->name('cashier-offices.destroy');
+            Route::get('kantor-kasir', [CashierOfficeController::class, 'index'])->name('cashier-offices');
+            Route::post('kantor-kasir', [CashierOfficeController::class, 'store'])->middleware('throttle:action')->name('cashier-offices.store');
+            Route::put('kantor-kasir/{office}', [CashierOfficeController::class, 'update'])->middleware('throttle:action')->name('cashier-offices.update');
+            Route::delete('kantor-kasir/{office}', [CashierOfficeController::class, 'destroy'])->middleware('throttle:action')->name('cashier-offices.destroy');
         });
 
     // ── Hak akses & audit (Phase 10) ──────────────────────────────────────

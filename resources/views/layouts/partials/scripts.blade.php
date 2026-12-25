@@ -13,6 +13,8 @@
 <script src="{{ asset('assets/js/live.js') }}?v={{ @filemtime(public_path('assets/js/live.js')) }}"></script>
 <script src="{{ asset('assets/js/notifications.js') }}?v={{ @filemtime(public_path('assets/js/notifications.js')) }}"></script>
 <script src="{{ asset('assets/js/comments.js') }}?v={{ @filemtime(public_path('assets/js/comments.js')) }}"></script>
+<script src="{{ asset('assets/js/theme.js') }}?v={{ @filemtime(public_path('assets/js/theme.js')) }}"></script>
+<script src="{{ asset('assets/js/search.js') }}?v={{ @filemtime(public_path('assets/js/search.js')) }}"></script>
 <script src="{{ asset('assets/js/idle.js') }}?v={{ @filemtime(public_path('assets/js/idle.js')) }}"></script>
 <script src="{{ asset('assets/js/print-frame.js') }}?v={{ @filemtime(public_path('assets/js/print-frame.js')) }}"></script>
 <script src="{{ asset('assets/js/proof-upload.js') }}?v={{ @filemtime(public_path('assets/js/proof-upload.js')) }}"></script>

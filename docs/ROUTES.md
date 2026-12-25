@@ -378,6 +378,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/billings/{billing}/koreksi` | billings.correction.store | billings.takedown | action | BillingCorrection@store |
 | POST | `/billings/{billing}/koreksi/pratinjau` | billings.correction.preview | billings.takedown |  | BillingCorrection@preview |
 | GET | `/billings/{billing}/kwitansi` | billings.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@latest |
+| GET | `/cari` | search | _login_ | search | GlobalSearch |
 | GET | `/configurations/aplikasi-kolektif` | configurations.kolektif-app | configurations.manage |  | KolektifApp@edit |
 | PUT | `/configurations/aplikasi-kolektif` | configurations.kolektif-app.update | configurations.manage | action | KolektifApp@update |
 | GET | `/configurations/kantor-kasir` | configurations.cashier-offices | configurations.manage |  | CashierOffice@index |
@@ -476,6 +477,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | PUT | `/sistem/koneksi-api/{service}` | system.integrations.update | _login + role Billing_ | sensitive | Integration@update |
 | DELETE | `/sistem/koneksi-api/{service}` | system.integrations.reset | _login + role Billing_ | sensitive | Integration@reset |
 | POST/PUT | `/sistem/koneksi-api/{service}/tes` | system.integrations.test | _login + role Billing_ | sensitive | Integration@test |
+| PUT | `/theme` | theme.update | _login_ | theme | Theme@update |
 | GET | `/unduh/kolektif` | kolektif.download | _publik_ | public-api | KolektifApp@download |
 
 ## Web — Portal pelanggan
