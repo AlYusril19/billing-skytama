@@ -58,7 +58,7 @@ class CheckFinanceFeed extends Command
         }
 
         if (config('app.timezone') !== FinanceFeed::TIMEZONE) {
-            $this->warn('APP_TIMEZONE = '.config('app.timezone').': tanggal otomatis antara 00.00 dan 07.00 WIB tercatat sebagai hari sebelumnya. Jangan langsung diganti; jam yang sudah tersimpan akan bergeser.');
+            $this->warn('APP_TIMEZONE = '.config('app.timezone').': transaksi kasir, setoran tunai kolektor, dan Duitku tetap dikirim dengan tanggal WIB. Tetapi sebelum pukul 07.00 WIB, form pembayaran manual masih mengisi tanggal kemarin. Jangan langsung diganti; jam yang sudah tersimpan akan bergeser.');
         }
 
         if ($errors > 0) {

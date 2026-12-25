@@ -745,3 +745,11 @@ Detail: [modules/CUSTOMER-RATING.md](modules/CUSTOMER-RATING.md).
 - Duitku tetap tidak bisa dibatalkan. Data lama yang rinciannya tidak lengkap tetap ditolak.
 
 Rancangan: [superpowers/specs/2026-12-24-pembatalan-transaksi-design.md](superpowers/specs/2026-12-24-pembatalan-transaksi-design.md).
+
+## Tanggal transaksi kasir dalam WIB (2026-12-25)
+
+**Masalah.** Dengan `APP_TIMEZONE=UTC`, transaksi kasir pukul 00.00-07.00 WIB mendapat tanggal kemarin. Pada tanggal 1, uangnya masuk bulan sebelumnya di web finance.
+
+**Keputusan.** `APP_TIMEZONE` tidak diganti, karena semua jam lama akan bergeser 7 jam. Hanya tanggal buku kasir yang dihitung dalam WIB: `payments.book_date` untuk pembayaran dan `received_date` untuk titipan. `payment_date`, laporan kas kasir, dan data lama tidak berubah.
+
+Usulan asal: `finance-by-claude/docs/USULAN-BILLING.md` K2 pilihan A.

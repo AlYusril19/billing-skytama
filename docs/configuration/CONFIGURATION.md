@@ -24,7 +24,7 @@ Kolom "Wajib" menandai variabel yang harus diisi agar fitur inti berjalan.
 |---|---|---|---|
 | `APP_KEY` | – | ya | Kunci enkripsi (session, password router). Buat dengan `php artisan key:generate`, **sekali** saja per server. |
 | `APP_URL` | – | ya | URL publik aplikasi. Dipakai untuk callback Duitku dan link bayar. |
-| `APP_TIMEZONE` | `UTC` | disarankan | Isi `Asia/Jakarta`. Mempengaruhi jatuh tempo, overdue, dan jadwal. Lihat OPERATIONS.md bagian Zona waktu. |
+| `APP_TIMEZONE` | `UTC` | disarankan | Isi `Asia/Jakarta` di server baru; jangan diganti di server yang sudah berisi data. Mempengaruhi jatuh tempo, overdue, dan jadwal. Lihat OPERATIONS.md bagian Zona waktu. |
 | `APP_URL_API` | – | ya | Base URL Gudang untuk login (tanpa `/api`). Lihat bagian Gudang di bawah. |
 | `DB_*` | – | ya | `.env.example` menyediakan tiga pilihan siap pakai: **A** MySQL/MariaDB XAMPP (aktif), **B** MySQL/MariaDB Debian dengan user khusus, **C** SQLite (hanya demo satu komputer). Aktifkan satu, beri `#` pada yang lain. |
 | `SESSION_ENCRYPT` | `true` di example | disarankan | Mengenkripsi isi session, termasuk token Gudang. |

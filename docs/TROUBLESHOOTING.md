@@ -158,18 +158,14 @@ Kodenya selesai (v1.8.0). Aturan lengkap: [PAYMENTS.md](PAYMENTS.md) §5b dan [A
 | A1 | ~~Commit API finance dan pembatalan transaksi.~~ Selesai: rilis v1.8.0. | `docs/Doc Billing.zip` (salinan lama folder docs, 17 Des) sengaja tidak ikut di-commit. |
 | A2 | Backup database, lalu `php artisan migrate`. | Migration `2026_12_24_100000` dan `2026_12_24_110000` baru jalan di `by_claude_billing`. |
 | A3 | Coba lewat web dengan login: admin mengajukan, superadmin / owner menyetujui dan menolak, minimal satu untuk tiap jenis. | Baru diuji lewat test otomatis, transaksi yang digulung balik di MariaDB dev, dan tampilan halaman. Alur klik setelah login belum dicoba. |
-| A4 | Putuskan zona waktu, lalu jalankan `php artisan finance:cek` di server. | `APP_TIMEZONE=UTC` membuat transaksi kasir pukul 00.00-07.00 WIB tercatat sehari sebelumnya. Mengganti ke `Asia/Jakarta` menggeser jam data lama 7 jam, jadi jangan langsung diganti di server yang sudah berisi data. Perlu keputusan pemilik. |
-| A5 | Buat ulang APK kolektif (`mobile/kolektif`) dan bagikan ke petugas. | `app.js` dan `escpos.js` berubah. APK lama belum menampilkan label "Dibatalkan" dengan benar; versi web sudah benar. |
+| A4 | Jalankan `php artisan finance:cek` di server, lalu bereskan galatnya. | Kode zona waktu selesai 25 Des 2026: transaksi kasir pukul 00.00-07.00 WIB kini dikirim ke finance dengan tanggal WIB walau `APP_TIMEZONE=UTC`. Jangan mengganti `APP_TIMEZONE` di server yang sudah berisi data; jam lama bergeser 7 jam. |
+| A5 | Setelah billing terpasang di server, buat APK kolektif rilis **1.6.2** (`mobile/kolektif/README.md` bagian Build), uji di satu HP, lalu bagikan. | Versi sudah dinaikkan dan build debug berhasil; build rilis menunggu alamat server dari pemilik. APK 1.6.1 masih mencetak `[ LUNAS ]` untuk kwitansi yang dibatalkan. |
 
-**Perbaikan kode yang tersisa**
-
-| # | Masalah | Saran |
-|---|---|---|
-| B1 | `PortalPaymentTest::test_portal_api_login_billing_pay_and_isolation` tidak memalsukan Gudang. Token portal yang dipakai ke `/api/v1/billings` diteruskan ke Gudang sungguhan, sehingga kadang gagal (503, seharusnya 401) bila Gudang lambat. | Palsukan Gudang (balasan 401) di test itu, seperti `AuthApiTest`. |
-| B2 | 9 test di `OfflineSyncTest` dan 1 di `LocationAndNotificationTest` gagal bila dijalankan sekitar 1 jam setelah 00.00 UTC (07.00-08.00 WIB): data uji memakai "30 menit / 1 jam lalu" yang jatuh ke hari kemarin. Di luar jam itu lulus. | Kunci waktu uji dengan `$this->travelTo(...)` ke siang hari. |
+**Perbaikan kode**: B1 (test portal menghubungi Gudang sungguhan) dan B2 (test kolektif gagal sekitar pukul 07.00 WIB) selesai 25 Des 2026.
 
 **Batasan yang disengaja (bukan bug)**
 
 - Tidak bisa dibatalkan: Duitku, saldo awal / penyesuaian, pembayaran tagihan yang pernah disesuaikan dan uangnya sudah dipindah ke saldo, kelebihan bayar lama tanpa `receipt_group`, refund layanan lama tanpa rincian.
 - Pembatalan hanya bisa diajukan lewat web, belum ada endpoint API.
 - Data lama yang kas / rekeningnya kosong tidak dilengkapi (keputusan pemilik); `finance:cek` tetap menampilkannya sebagai peringatan.
+- Sebelum pukul 07.00 WIB, selama server memakai UTC: form pembayaran, deposit, dan refund masih mengisi tanggal kemarin dan menolak tanggal hari ini. Jatuh tempo dan laporan harian billing juga baru berganti hari pukul 07.00.

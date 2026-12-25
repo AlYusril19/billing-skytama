@@ -122,7 +122,7 @@ class ServerHealthService
             $this->item('max_execution_time', $exec === 0 || $exec >= 60 ? 'ok' : 'warn', $exec === 0 ? 'tanpa batas' : $exec.' detik',
                 'Impor & ekspor Excel atau sinkronisasi router bisa terputus di tengah jalan. Disarankan 60–120 detik.', 'Ubah php.ini: max_execution_time = 120.'),
             $this->item('Zona waktu', config('app.timezone') === 'Asia/Jakarta' ? 'ok' : 'warn', (string) config('app.timezone'),
-                'Jatuh tempo, laporan kas harian & batas cetak ulang kwitansi mengikuti zona waktu aplikasi.', 'Set APP_TIMEZONE=Asia/Jakarta di .env, lalu php artisan config:cache.'),
+                'Jatuh tempo & laporan kas harian mengikuti zona waktu aplikasi.', 'Server baru yang masih kosong: set APP_TIMEZONE=Asia/Jakarta di .env, lalu php artisan config:cache. Server yang sudah berisi data: jangan langsung diganti, jam lama bergeser 7 jam (docs/OPERATIONS.md).'),
         ];
     }
 

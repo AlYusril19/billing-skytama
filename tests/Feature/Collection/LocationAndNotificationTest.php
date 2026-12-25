@@ -24,6 +24,8 @@ class LocationAndNotificationTest extends CollectionTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Siang hari: "30 menit lalu" tidak boleh jatuh ke hari kemarin.
+        $this->travelTo(today()->setTime(12, 0));
         $this->budi = $this->collector('Budi');
         config(['services.gudang.url' => 'http://gudang.test']);
         Http::fake(['http://gudang.test/api/auth/me' => function ($request) {

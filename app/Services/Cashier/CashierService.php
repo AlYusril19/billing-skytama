@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Deposit\DepositService;
 use App\Services\Payment\PaymentService;
+use App\Services\Receipts\ReceiptPrintGuard;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -166,6 +167,10 @@ class CashierService
                 'notes' => $notes,
             ]);
 
+            // Tanggal uang masuk kas untuk finance, dalam WIB: server UTC baru berganti hari pukul 07.00 WIB.
+            // payment_date tetap memakai hari server (laporan billing).
+            $bookDate = now(ReceiptPrintGuard::OFFICE_TIMEZONE)->toDateString();
+
             $items = [];
             $remaining = $toBills;
             foreach ($bills as $bill) {
@@ -178,6 +183,7 @@ class CashierService
                 $payment = $this->payments->record($bill, [
                     'amount' => $amount,
                     'payment_date' => today()->toDateString(),
+                    'book_date' => $bookDate,
                     'payment_method' => 'cash',
                     'reference_number' => $receipt->receipt_number,
                     'notes' => 'Loket kasir '.$receipt->receipt_number,
@@ -209,7 +215,7 @@ class CashierService
                     'source' => 'manual',
                     'payment_method' => 'cash',
                     'reference_number' => $receipt->receipt_number,
-                    'received_date' => today()->toDateString(),
+                    'received_date' => $bookDate,
                     'notes' => 'Titipan di loket kasir '.$receipt->receipt_number,
                     'receipt_group' => 'kasir-'.$receipt->id,
                 ], $cashier->id);

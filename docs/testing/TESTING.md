@@ -4,7 +4,8 @@
 
 | Tanggal | Perintah | Hasil |
 |---|---|---|
-| 24 Des 2026 (setelah pembatalan semua transaksi) | `php artisan test`, dibagi beberapa proses | **755 test lulus**, satu di antaranya (`PortalPaymentTest`, lihat [TROUBLESHOOTING.md](../TROUBLESHOOTING.md) §6 B1) baru lulus saat diulang. Setelah perubahan kecil terakhir hanya test terkait yang dijalankan ulang: 69 passed. |
+| 25 Des 2026 (setelah tanggal kasir WIB) | `php artisan test`, dibagi 3 proses | **759 passed, 6.602 assertions, 0 failed**. Kasir pukul 00.30 WIB tanggal 1 juga dicoba di MariaDB dev dalam transaksi yang digulung balik. |
+| 24 Des 2026 (setelah pembatalan semua transaksi) | `php artisan test`, dibagi beberapa proses | **755 test lulus**, satu di antaranya (`PortalPaymentTest`, sudah diperbaiki 25 Des) baru lulus saat diulang. Setelah perubahan kecil terakhir hanya test terkait yang dijalankan ulang: 69 passed. |
 | 3 Des 2026 (setelah balas, bahas data, pesan suara) | `php artisan test` | **511 passed, 3.705 assertions, 0 failed**. Durasi 307 detik. Tampilan balasan, kartu data, pemutar, dan bar balas diperiksa di browser (desktop dan 375 px). Perekam diuji dengan sumber audio sintetis: Opus 16 kbps menghasilkan 14 kbps (±105 KB/menit), header WebM sesuai pemeriksaan server. |
 | 3 Des 2026 (setelah status online & enkripsi chat) | `php artisan test` | **506 passed, 3.652 assertions, 0 failed**. Durasi 167 detik. Status online diperiksa di browser (desktop dan 375 px). Migration enkripsi dijalankan di DB dev: 36 pesan & 3 gambar lama terenkripsi dan tetap terbaca lewat aplikasi. |
 | 3 Des 2026 (setelah gambar di chat) | `php artisan test` | **502 passed, 3.621 assertions, 0 failed**. Durasi 180 detik. Kompresi di browser dicek manual: foto 10,7 MB (noise, kasus terburuk) → 232 KB, foto 8,8 MB → 12 KB; pratinjau di 375 px rapi. |
@@ -56,7 +57,7 @@ Jumlah dihitung dari method `test_*`.
 | Tagihan | `BillingAutomationTest`, `BillingStatsTest`, `ReportTest`, `Api/BillingApiTest`, `Finance/ProrateTest` | 13 + 4 + 4 + 6 + 10 |
 | Pembayaran | `PaymentTest`, `OnlinePaymentTest` | 6 + 16 |
 | Keuangan | `Finance/DepositTest`, `Finance/CompensationTest`, `Finance/CollectionTargetTest`, `Finance/BillingTermRefundTest`, `Finance/FinanceApiTest` | 8 + 5 + 3 + 9 + 4 |
-| API finance & pembatalan transaksi | `Finance/FinanceFeedTest`, `Finance/TransactionCancellationTest` | 20 + 12 |
+| API finance & pembatalan transaksi | `Finance/FinanceFeedTest`, `Finance/TransactionCancellationTest` | 21 + 12 |
 | Saldo awal (migrasi) | `Finance/OpeningBalanceTest` | 10 |
 | Notifikasi | `NotificationTest` | 12 |
 | Jaringan | `Network/NetworkActionTest`, `Network/NetworkRouterTest`, `Unit/RouterOsApiClientTest` | 16 + 7 + 4 |

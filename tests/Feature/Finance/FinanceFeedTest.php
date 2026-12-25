@@ -30,6 +30,7 @@ use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * API finance (docs/API-FINANCE-V1.md): setiap uang masuk / keluar tepat satu baris, yang dibatalkan tetap terkirim,
@@ -323,6 +324,46 @@ class FinanceFeedTest extends FinanceTestCase
     }
 
     // ── Uang keluar ──
+
+    /**
+     * Server UTC berganti hari pukul 07.00 WIB; tanggal ke finance tetap tanggal WIB, termasuk pada tanggal 1.
+     *
+     * @return array<string, array{0: string, 1: string}> waktu WIB, tanggal di finance
+     */
+    public static function officeHours(): array
+    {
+        return [
+            'sebelum tengah malam' => ['2026-11-30 23:59', '2026-11-30'],
+            '00.30 tanggal 1' => ['2026-12-01 00:30', '2026-12-01'],
+            '06.59 tanggal 1' => ['2026-12-01 06:59', '2026-12-01'],
+            '07.01 tanggal 1' => ['2026-12-01 07:01', '2026-12-01'],
+        ];
+    }
+
+    #[DataProvider('officeHours')]
+    public function test_cashier_money_uses_the_jakarta_date(string $jakarta, string $expected): void
+    {
+        [$customer, [$billing]] = $this->customerWithBills();
+        $this->travelTo(Carbon::parse($jakarta, 'Asia/Jakarta')->setTimezone(config('app.timezone')));
+        $cashier = app(CashierService::class);
+        $receipt = $cashier->pay($customer, [$billing->id], 200000, true, $this->user);
+
+        $payment = Payment::sole();
+        $rows = collect($this->rows('uang-masuk', ['dari' => $expected, 'sampai' => $expected]));
+        $this->assertSame(['bayar-'.$payment->id => $expected, 'deposit-'.$receipt->customer_deposit_id => $expected], $rows->pluck('tanggal_bayar', 'id')->sortKeys()->all());
+        $this->assertSame(200000, $this->getJson("/api/v1/finance/ringkasan?dari={$expected}&sampai={$expected}", self::KEY)->assertOk()->json('data.uang_masuk.jumlah'));
+
+        // Laporan kas dan tanggal bayar di billing tetap mengikuti hari server.
+        $this->assertSame(today()->toDateString(), $payment->payment_date->toDateString());
+        $this->assertSame(1, $cashier->report(today())['summary']['count']);
+
+        // Setelah dibatalkan, tanggalnya tidak berubah.
+        $owner = User::factory()->withBillingRole(Permissions::SUPERADMIN)->create();
+        app(PaymentCancellationService::class)->request($receipt->fresh(), 'Salah pelanggan', $owner);
+        $rows = collect($this->rows('uang-masuk', ['dari' => $expected, 'sampai' => $expected]));
+        $this->assertSame(['dibatalkan'], $rows->pluck('status')->unique()->values()->all());
+        $this->assertCount(2, $rows);
+    }
 
     public function test_service_refund_from_several_deposits_is_one_row(): void
     {

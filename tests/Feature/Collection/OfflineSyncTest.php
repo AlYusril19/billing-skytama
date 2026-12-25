@@ -32,6 +32,8 @@ class OfflineSyncTest extends CollectionTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Siang hari: "30 menit lalu" tidak boleh jatuh ke hari kemarin.
+        $this->travelTo(today()->setTime(12, 0));
 
         $customer = $this->customerIn('Kalikatir');
         $this->generateBillings($this->nov);

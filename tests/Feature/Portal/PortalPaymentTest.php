@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Services\Billing\BillingService;
 use App\Services\Payment\PaymentService;
 use App\Services\PaymentGateway\OnlinePaymentService;
+use Illuminate\Support\Facades\Http;
 
 /**
  * Pembayaran online dari portal (Duitku sandbox palsu): pembuatan transaksi,
@@ -294,7 +295,9 @@ class PortalPaymentTest extends PortalTestCase
         $this->assertSame('https://app-sandbox.duitku.com/lib/js/duitku.js', $tx['checkout_script']);
         $this->assertArrayNotHasKey('callback_payload', $tx);
 
-        // Token portal tidak berlaku di API admin.
+        // Token portal tidak berlaku di API admin (diteruskan ke Gudang, yang menolaknya).
+        config(['services.gudang.url' => 'http://gudang.test']);
+        Http::fake(['http://gudang.test/api/auth/me' => Http::response(['message' => 'Unauthenticated'], 401)]);
         $this->getJson('/api/v1/billings', $headers)->assertUnauthorized();
 
         $this->postJson('/api/v1/portal/auth/logout', [], $headers)->assertOk();

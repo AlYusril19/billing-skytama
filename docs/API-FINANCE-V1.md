@@ -164,5 +164,5 @@ Baris tetap dikirim dan dihitung, tetapi datanya kurang lengkap.
 - Beda dari teknisi: `id` berupa teks, key lewat `X-API-Key`, dan `rekening_tujuan` bisa berupa kas.
 - Endpoint lama (`/payments`, `/payments/gateway`, `/payments/transfers`, `/deposits`) saling tumpang tindih. Jangan dijumlahkan
   untuk pembukuan.
-- `APP_TIMEZONE` yang masih UTC membuat tanggal otomatis (kasir) antara 00.00 dan 07.00 WIB tercatat sebagai hari sebelumnya.
-  Duitku dan revenue share dihitung dalam WIB.
+- Kasir loket, setoran tunai kolektor, Duitku, dan revenue share memakai tanggal WIB, walau server masih `APP_TIMEZONE=UTC`. Yang tanggalnya
+  diisi orang lewat form dikirim apa adanya; di server UTC, form itu mengisi tanggal kemarin sampai pukul 07.00 WIB.

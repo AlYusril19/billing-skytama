@@ -53,7 +53,8 @@ Migration Phase 7 (`2026_11_24_100000_add_billing_automation`):
 dan status overdue memakai tanggal "hari ini" menurut zona waktu ini. Dengan nilai default `UTC`,
 hari baru dimulai pukul 07:00 WIB.
 
-Catatan: mengubah zona waktu juga menggeser tampilan jam data lama (`created_at` dsb.) sebesar 7 jam.
+Catatan: mengubah zona waktu juga menggeser tampilan jam data lama (`created_at` dsb.) sebesar 7 jam. Karena itu isi hanya di
+server baru yang masih kosong; server yang sudah berisi data dibiarkan. Tanggal transaksi otomatis ke web finance tetap WIB di keduanya.
 
 ## Scheduler (generate billing otomatis)
 
