@@ -211,7 +211,7 @@ Catatan: deposit yang diterima lewat transfer belum menyimpan bank pengirim, ber
   2. sisanya ke tagihan berikutnya.
 
   Kompensasi tidak dijadikan deposit, supaya tidak terhitung sebagai uang terkumpul.
-- Kompensasi yang sudah disetujui hanya bisa dibatalkan dengan alasan, dan hanya selama potongannya belum dipakai di tagihan yang sudah lunas.
+- Kompensasi yang sudah disetujui hanya bisa dibatalkan dengan alasan, lalu diajukan ulang. Bila potongannya sudah dipakai di tagihan **lunas**, hanya pemegang `compensations.cancel-paid` (superadmin, 2026-12-28): total tagihan naik sebesar potongan, statusnya kembali belum lunas, pembayaran tidak diubah, dan saldo deposit otomatis dipakai untuk kekurangannya. Ditolak bila revenue share tagihan itu sudah dicairkan.
 
 ---
 

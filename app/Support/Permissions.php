@@ -98,6 +98,7 @@ final class Permissions
             'compensations.view' => 'Lihat kompensasi & laporannya',
             'compensations.create' => 'Ajukan kompensasi',
             'compensations.approve' => 'Setujui & batalkan kompensasi',
+            'compensations.cancel-paid' => 'Batalkan kompensasi yang sudah memotong tagihan lunas (untuk superadmin)',
         ]],
         'collection' => ['label' => 'Target Penagihan', 'permissions' => [
             'collection-target.view' => 'Lihat target & realisasi penagihan',
@@ -242,6 +243,7 @@ final class Permissions
         'collection.target-manage' => ['collection.report'],
         'billings.takedown' => ['billings.view'],
         'billings.takedown-request' => ['billings.view'],
+        'compensations.cancel-paid' => ['compensations.view', 'compensations.approve'],
         'payments.verify' => ['payments.view'],
         'payments.manage' => ['payments.view'],
         'payments.cancel-approve' => ['payments.view'],

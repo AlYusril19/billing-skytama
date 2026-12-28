@@ -73,6 +73,8 @@ class CompensationController extends Controller
             'related' => $compensation->group_key
                 ? CustomerCompensation::where('group_key', $compensation->group_key)->whereKeyNot($compensation->id)->get()
                 : collect(),
+            'effects' => $compensation->status === CustomerCompensation::STATUS_CANCELLED ? [] : $this->compensations->cancelEffects($compensation),
+            'canCancelPaid' => CompensationService::canCancelPaid(request()->user()),
         ]);
     }
 
@@ -97,6 +99,6 @@ class CompensationController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', "Kompensasi {$compensation->compensation_number} dibatalkan.");
+        return back()->with('success', "Kompensasi {$compensation->compensation_number} dibatalkan. Tagihan yang dipotongnya sudah dihitung ulang.");
     }
 }

@@ -89,12 +89,30 @@
         @can('compensations.approve')
         @if($compensation->status !== 'cancelled')
             <x-card title="Batalkan Kompensasi">
-                <p class="small text-muted">Koreksi kompensasi yang sudah disetujui dilakukan dengan membatalkan lalu mengajukan ulang. Tidak bisa bila potongannya sudah dipakai di tagihan lunas.</p>
-                <form action="{{ route('compensations.cancel', $compensation) }}" method="POST" novalidate>
+                @php($reopens = collect($effects)->where('paid', true)->isNotEmpty())
+                @if($reopens && ! $canCancelPaid)
+                    <p class="small mb-0"><i class="bx bx-lock-alt me-1" aria-hidden="true"></i>Potongannya sudah dipakai di tagihan yang <strong>lunas</strong>. Hanya superadmin yang bisa membatalkannya.</p>
+                @else
+                <p class="small text-muted">Kompensasi yang salah dibatalkan dulu, lalu diajukan ulang dengan data yang benar.</p>
+                @if($effects)
+                    <div class="alert alert-warning small" role="status">
+                        <strong>Setelah dibatalkan:</strong>
+                        <ul class="mb-0 ps-3">
+                            @foreach($effects as $effect)
+                                <li>Tagihan {{ $effect['billing']->invoice_number }}: @rupiah($effect['before']) → <strong>@rupiah($effect['after'])</strong>@if($effect['paid']), kembali belum lunas dengan kekurangan <strong>@rupiah($effect['outstanding'])</strong> (jatuh tempo {{ $effect['billing']->due_date->format('d/m/Y') }})@endif.</li>
+                            @endforeach
+                            <li>Saldo deposit pelanggan, bila ada, otomatis dipakai untuk kekurangannya.</li>
+                            @if($reopens)<li>Pembayaran yang sudah masuk tidak berubah.</li>@endif
+                        </ul>
+                    </div>
+                @endif
+                <form action="{{ route('compensations.cancel', $compensation) }}" method="POST" novalidate
+                      @if($reopens) onsubmit="return confirm('Batalkan kompensasi ini? Tagihan yang sudah lunas akan kembali belum lunas.')" @endif>
                     @csrf
                     <x-form.textarea name="cancel_reason" label="Alasan pembatalan" required rows="2"></x-form.textarea>
                     <button type="submit" class="btn btn-outline-danger">Batalkan</button>
                 </form>
+                @endif
             </x-card>
         @endif
         @endcan

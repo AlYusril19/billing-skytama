@@ -5,8 +5,12 @@ namespace Tests\Feature\Finance;
 use App\Models\AuditLog;
 use App\Models\Billing;
 use App\Models\CustomerCompensation;
+use App\Models\RevenueShare;
+use App\Models\User;
 use App\Services\Billing\BillingService;
 use App\Services\Compensation\CompensationService;
+use App\Services\Deposit\DepositService;
+use App\Support\Permissions;
 use DomainException;
 use Illuminate\Validation\ValidationException;
 
@@ -93,7 +97,7 @@ class CompensationTest extends FinanceTestCase
         $this->assertSame(CustomerCompensation::STATUS_APPLIED, $compensation->fresh()->status);
     }
 
-    public function test_cancel_restores_unpaid_billing_but_is_blocked_after_billing_is_paid(): void
+    public function test_cancel_restores_unpaid_billing_and_only_superadmin_can_reopen_a_paid_one(): void
     {
         $this->travelTo('2026-11-15');
         $service = $this->activeService('2026-06-01');
@@ -109,8 +113,61 @@ class CompensationTest extends FinanceTestCase
         app(CompensationService::class)->approve($second);
         $this->post(route('billings.payments.store', Billing::sole()), ['amount' => 140000, 'payment_date' => '2026-11-15', 'payment_method' => 'cash']);
 
-        $this->expectException(DomainException::class);
-        app(CompensationService::class)->cancel($second->fresh(), 'Terlambat');
+        // Tagihan sudah lunas: admin & API key ditolak, tidak ada yang berubah.
+        $billing = Billing::sole();
+        $this->assertSame(Billing::STATUS_PAID, $billing->status);
+        $admin = User::factory()->withBillingRole(Permissions::ADMIN)->create();
+        $this->actingAs($admin)->get(route('compensations.show', $second))->assertOk()->assertSee('Hanya superadmin')
+            ->assertDontSee(route('compensations.cancel', $second), false);
+        $this->post(route('compensations.cancel', $second), ['cancel_reason' => 'Salah input'])->assertSessionHas('error');
+        $this->assertSame([CustomerCompensation::STATUS_APPLIED, Billing::STATUS_PAID], [$second->fresh()->status, $billing->fresh()->status]);
+
+        // Superadmin: dampak ditampilkan, tagihan terbuka lagi sebesar potongannya, pembayaran tetap.
+        $superadmin = User::factory()->withBillingRole(Permissions::SUPERADMIN)->create();
+        $this->actingAs($superadmin)->get(route('compensations.show', $second))->assertOk()
+            ->assertSee('kembali belum lunas')->assertSee('Rp 10.000');
+        $this->post(route('compensations.cancel', $second), ['cancel_reason' => ''])->assertSessionHasErrors('cancel_reason');
+        $this->post(route('compensations.cancel', $second), ['cancel_reason' => 'Salah input'])->assertSessionHas('success');
+
+        $billing->refresh();
+        $this->assertSame([CustomerCompensation::STATUS_CANCELLED, $superadmin->id], [$second->fresh()->status, $second->fresh()->cancelled_by]);
+        $this->assertSame([Billing::STATUS_UNPAID, null], [$billing->status, $billing->paid_at]);
+        $this->assertEquals([150000, 0, 10000], [$billing->total_amount, $billing->discount, $billing->outstandingAmount()]);
+        $this->assertEquals(140000, $billing->payments()->sum('amount'));
+        $this->post(route('compensations.cancel', $second), ['cancel_reason' => 'Lagi'])->assertSessionHas('error');
+
+        // Bisa diajukan ulang dengan data yang benar.
+        $this->downtime($service, '2026-11-10 08:00', '2026-11-11 08:00');
+        $this->assertSame(1, CustomerCompensation::where('status', 'pending')->count());
+    }
+
+    public function test_cancelling_uses_the_balance_and_waits_for_a_paid_out_revenue_share(): void
+    {
+        $this->travelTo('2026-11-15');
+        $service = $this->activeService('2026-06-01');
+        app(BillingService::class)->generate($this->period(2026, 11));
+        $billing = Billing::sole();
+        [$compensation] = $this->downtime($service, '2026-11-10 08:00', '2026-11-12 08:00');
+        app(CompensationService::class)->approve($compensation);
+        $this->post(route('billings.payments.store', $billing), ['amount' => 140000, 'payment_date' => '2026-11-15', 'payment_method' => 'cash']);
+        app(DepositService::class)->record($service->customer, ['amount' => 25000, 'received_date' => '2026-11-15', 'payment_method' => 'cash'], $this->user->id);
+
+        $share = RevenueShare::create(['number' => 'RS-1', 'customer_id' => $service->customer_id, 'customer_service_id' => $service->id, 'billing_id' => $billing->id,
+            'customer_name' => 'x', 'service_number' => 'x', 'invoice_number' => $billing->invoice_number, 'billing_total' => 140000, 'amount' => 1000, 'status' => 'paid', 'payout_date' => '2026-11-15']);
+        try {
+            app(CompensationService::class)->cancel($compensation->fresh(), 'Salah input');
+            $this->fail('Seharusnya ditolak.');
+        } catch (DomainException $e) {
+            $this->assertStringContainsString('batalkan pencairannya dulu', $e->getMessage());
+        }
+        $this->assertSame(CustomerCompensation::STATUS_APPLIED, $compensation->fresh()->status);
+        $share->delete();
+
+        app(CompensationService::class)->cancel($compensation->fresh(), 'Salah input');
+        $billing->refresh();
+        $this->assertSame(Billing::STATUS_PAID, $billing->status); // kekurangan 10.000 langsung dari saldo
+        $this->assertEquals(150000, $billing->total_amount);
+        $this->assertEquals(15000, app(DepositService::class)->balance($service->customer)['total']);
     }
 
     public function test_compensation_pages_render(): void

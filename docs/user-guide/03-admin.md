@@ -119,6 +119,8 @@ Ada gangguan yang membuat internet mati lama? Buka **Penagihan â†’ Kompensasi â†
 
 Klik **Hitung** untuk melihat nominalnya, lalu **Ajukan**. Potongan baru berlaku setelah **disetujui**, dan masuk ke tagihan pelanggan tersebut (atau tagihan berikutnya bila tagihan bulan itu sudah lunas).
 
+**Kompensasi salah?** Buka detailnya, isi alasan di **Batalkan Kompensasi**, lalu ajukan ulang yang benar. Tagihannya otomatis kembali ke nominal semula. Bila tagihannya sudah **lunas**, hanya **superadmin** yang bisa membatalkan; tagihan itu kembali belum lunas sebesar potongannya, dan pembayaran yang sudah masuk tetap tercatat.
+
 ## 6. Ubah paket
 
 Dari detail pelanggan, klik tombol **ubah paket** di layanan:

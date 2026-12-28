@@ -1267,7 +1267,7 @@ layanan itu dulu, lalu deposit umum, dari yang paling lama diterima.
 | `POST /compensations` → `201`, array | `compensations.create` |
 | `GET /compensations/{id}` | `compensations.view` |
 | `POST /compensations/{id}/approve` (harus user, bukan API key) | `compensations.approve` |
-| `POST /compensations/{id}/cancel` (`reason` wajib) | `compensations.approve` |
+| `POST /compensations/{id}/cancel` (`reason` wajib; bila sudah memotong tagihan lunas harus user dengan `compensations.cancel-paid`, selain itu `409`) | `compensations.approve` |
 
 Body pengajuan: `customer_service_id`, `method` (`downtime` \| `percentage`), `reason`, lalu
 - downtime: `downtime_start`, `downtime_end` (tidak di masa depan). Nominal = harga × menit

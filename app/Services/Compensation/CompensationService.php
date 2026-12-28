@@ -7,8 +7,11 @@ use App\Events\NotificationCenter\ApprovalRequested;
 use App\Models\Billing;
 use App\Models\BillingPeriod;
 use App\Models\CompensationApplication;
+use App\Models\Customer;
 use App\Models\CustomerCompensation;
 use App\Models\CustomerService;
+use App\Models\RevenueShare;
+use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Billing\BillingAdjustmentService;
 use App\Services\Billing\BillingCycleService;
@@ -33,11 +36,14 @@ use Illuminate\Validation\ValidationException;
  *   agar tidak terhitung sebagai uang terkumpul).
  * - Cegah ganda: downtime tumpang tindih ditolak; persentase maks. satu per
  *   layanan per periode.
- * - Yang sudah disetujui hanya bisa dibatalkan (beralasan), selama potongannya
- *   belum dipakai di tagihan lunas.
+ * - Yang sudah disetujui hanya bisa dibatalkan (beralasan). Bila potongannya sudah
+ *   dipakai di tagihan lunas, hanya superadmin; tagihannya terbuka lagi.
  */
 class CompensationService
 {
+    /** Batalkan kompensasi yang potongannya sudah dipakai di tagihan lunas (superadmin). */
+    public const CANCEL_PAID_PERMISSION = 'compensations.cancel-paid';
+
     public function __construct(
         private AuditLogger $audit,
         private BillingCycleService $cycles,
@@ -208,13 +214,44 @@ class CompensationService
         return $compensation->fresh();
     }
 
-    /** Batalkan (pending: langsung; disetujui: hanya bila potongannya belum dipakai di tagihan lunas). */
+    public static function canCancelPaid(?User $user): bool
+    {
+        return (bool) $user?->can(self::CANCEL_PAID_PERMISSION);
+    }
+
+    /**
+     * Tagihan yang dihitung ulang bila kompensasi ini dibatalkan.
+     *
+     * @return list<array{billing: Billing, before: float, after: float, outstanding: float, paid: bool}>
+     */
+    public function cancelEffects(CustomerCompensation $compensation): array
+    {
+        return $compensation->applications()->with('billing')->get()
+            ->filter(fn (CompensationApplication $a) => $a->billing && ! $a->billing->trashed() && $a->billing->status !== Billing::STATUS_CANCELLED)
+            ->map(function (CompensationApplication $a) {
+                $after = round((float) $a->billing->total_amount + (float) $a->amount, 2);
+
+                return [
+                    'billing' => $a->billing,
+                    'before' => (float) $a->billing->total_amount,
+                    'after' => $after,
+                    'outstanding' => max(0, round($after - (float) $a->billing->payments()->sum('amount'), 2)),
+                    'paid' => $a->billing->status === Billing::STATUS_PAID,
+                ];
+            })->values()->all();
+    }
+
+    /**
+     * Batalkan beserta potongannya di tagihan. Bila tagihannya sudah lunas, hanya pemegang CANCEL_PAID_PERMISSION
+     * (superadmin): tagihan itu terbuka lagi sebesar potongannya. Pembayaran yang sudah masuk tidak diubah.
+     */
     public function cancel(CustomerCompensation $compensation, string $reason, ?int $userId = null): CustomerCompensation
     {
         $userId ??= Auth::id();
-        $billingIds = [];
 
-        DB::transaction(function () use ($compensation, $reason, $userId, &$billingIds) {
+        DB::transaction(function () use ($compensation, $reason, $userId) {
+            // Urutan kunci sama dengan potongan & pembayaran: pelanggan dulu.
+            Customer::withTrashed()->whereKey($compensation->customer_id)->lockForUpdate()->first();
             $locked = CustomerCompensation::query()->whereKey($compensation->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status === CustomerCompensation::STATUS_CANCELLED) {
@@ -222,9 +259,17 @@ class CompensationService
             }
 
             $applications = $locked->applications()->with('billing')->get();
+            $paidIds = $applications->filter(fn ($a) => $a->billing?->status === Billing::STATUS_PAID)->pluck('billing_id');
 
-            if ($applications->contains(fn ($a) => $a->billing?->status === Billing::STATUS_PAID)) {
-                throw new DomainException('Potongan kompensasi ini sudah dipakai di tagihan yang lunas sehingga tidak dapat dibatalkan.');
+            if ($paidIds->isNotEmpty()) {
+                if (! self::canCancelPaid($userId ? User::find($userId) : null)) {
+                    throw new DomainException('Potongan kompensasi ini sudah dipakai di tagihan yang lunas; hanya superadmin yang dapat membatalkannya.');
+                }
+
+                $share = RevenueShare::query()->whereIn('billing_id', $paidIds)->where('status', RevenueShare::STATUS_PAID)->lockForUpdate()->first();
+                if ($share) {
+                    throw new DomainException("Revenue share mitra {$share->number} untuk tagihan {$share->invoice_number} sudah dicairkan; batalkan pencairannya dulu.");
+                }
             }
 
             $old = $locked->only(['status', 'applied_amount']);
@@ -245,13 +290,15 @@ class CompensationService
             $this->audit->record('compensation.cancelled', 'compensations', $locked, $old, [
                 'status' => 'cancelled',
                 'applied_amount' => 0,
-            ], $locked->compensation_number.' — '.$reason, ['released_billing_ids' => $billingIds]);
+            ], $locked->compensation_number.' — '.$reason, ['released_billing_ids' => $billingIds, 'reopened_billing_ids' => $paidIds->values()->all()]);
+
+            // Satu transaksi: potongan tidak pernah lepas tanpa tagihannya ikut dihitung ulang.
+            foreach (Billing::query()->whereIn('id', $billingIds)->orderBy('id')->get() as $billing) {
+                app(BillingAdjustmentService::class)->recalculateNow($billing, 'Kompensasi '.$locked->compensation_number.' dibatalkan', [], $userId);
+            }
+
             ApprovalDecided::dispatch('compensation', $locked->id, 'cancelled', $userId, $reason);
         });
-
-        foreach ($billingIds as $billingId) {
-            app(BillingAdjustmentService::class)->recalculateNow(Billing::findOrFail($billingId), 'Kompensasi dibatalkan', [], $userId);
-        }
 
         return $compensation->fresh();
     }

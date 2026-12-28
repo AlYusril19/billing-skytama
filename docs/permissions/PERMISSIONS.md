@@ -1,9 +1,9 @@
 # Matriks Role & Permission (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-28 07:40 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-28 08:28 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
-Total **82 permission** dalam 24 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`, `kasir-magang`.
+Total **83 permission** dalam 24 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`, `kasir-magang`.
 
 Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk role sistem (`Permissions::DEFAULTS`). Superadmin juga lolos semua pengecekan lewat `Gate::before` (user dengan role Gudang `superadmin` atau role Billing `superadmin`).
 
@@ -96,6 +96,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `compensations.view` | Lihat kompensasi & laporannya | ✓ | ✓ D | ✓ D |  |  |  | 4 route |
 | `compensations.create` | Ajukan kompensasi | ✓ | ✓ D | ✓ D |  |  |  | 5 route |
 | `compensations.approve` | Setujui & batalkan kompensasi | ✓ | ✓ D |  |  |  |  | 4 route |
+| `compensations.cancel-paid` | Batalkan kompensasi yang sudah memotong tagihan lunas (untuk superadmin) | ✓ |  |  |  |  |  | ⚠️ tidak dipakai di route (dicek di controller/view) |
 
 ## Target Penagihan
 
@@ -221,6 +222,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `collection.target-manage` | `collection.report` |
 | `billings.takedown` | `billings.view` |
 | `billings.takedown-request` | `billings.view` |
+| `compensations.cancel-paid` | `compensations.view`, `compensations.approve` |
 | `payments.verify` | `payments.view` |
 | `payments.manage` | `payments.view` |
 | `payments.cancel-approve` | `payments.view` |
@@ -249,5 +251,5 @@ Default hanya baca: semua `*.view` kecuali `audit.view`. Bisa diganti lewat env 
 
 ## Pemeriksaan konsistensi
 
-- Permission tanpa route `perm:` (dipakai via `@can`, `can()`, atau tidak dipakai): `services.first-billing`, `billing.prorate`.
+- Permission tanpa route `perm:` (dipakai via `@can`, `can()`, atau tidak dipakai): `services.first-billing`, `billing.prorate`, `compensations.cancel-paid`.
 - Middleware `perm:` yang memakai nama di luar daftar resmi: tidak ada.
