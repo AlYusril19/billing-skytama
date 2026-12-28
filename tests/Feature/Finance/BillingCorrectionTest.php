@@ -5,10 +5,12 @@ namespace Tests\Feature\Finance;
 use App\Models\AuditLog;
 use App\Models\Billing;
 use App\Models\BillingPeriod;
+use App\Models\BillingTakedownRequest;
 use App\Models\CustomerService;
 use App\Models\ServicePackage;
 use App\Models\ServicePackageChange;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Services\Billing\BillingService;
 use App\Services\BillingPeriod\BillingPeriodService;
 use App\Services\Configuration\ConfigurationService;
@@ -189,9 +191,9 @@ class BillingCorrectionTest extends TestCase
     public function test_paid_closed_and_unauthorized_corrections_are_refused(): void
     {
         [$nov, $dec] = [$this->bill(11), $this->bill(12)];
-        $operator = User::factory()->withBillingRole(Permissions::OPERATOR)->create();
-        $this->actingAs($operator)->get(route('billings.correction', $nov))->assertForbidden();
-        $this->actingAs($operator)->post(route('billings.correction.store', $nov), $this->input(['action' => 'cancel']))->assertForbidden();
+        $cashier = User::factory()->withBillingRole(Permissions::CASHIER)->create();
+        $this->actingAs($cashier)->get(route('billings.correction', $nov))->assertForbidden();
+        $this->actingAs($cashier)->post(route('billings.correction.store', $nov), $this->input(['action' => 'cancel']))->assertForbidden();
         $this->actingAs($this->admin);
 
         $this->correct($nov)->assertSessionHas('error'); // data sama, tidak ada koreksi
@@ -206,6 +208,71 @@ class BillingCorrectionTest extends TestCase
         BillingPeriod::whereKey($nov->billing_period_id)->update(['status' => 'closed']);
         $this->correct($nov, ['action' => 'cancel'])->assertSessionHas('error');
         $this->assertSame('unpaid', $nov->fresh()->status);
+    }
+
+    public function test_operator_requests_takedown_and_admin_approves(): void
+    {
+        $dec = $this->bill(12);
+        $operator = User::factory()->withBillingRole(Permissions::OPERATOR)->create(['name' => 'Opi']);
+        $other = User::factory()->withBillingRole(Permissions::OPERATOR)->create();
+
+        $this->actingAs($operator)->get(route('billings.show', $dec))->assertOk()->assertSee('Ajukan Take Down');
+        $this->get(route('billings.correction', $dec))->assertOk()->assertSee('belum berubah');
+        $this->correct($dec, ['action' => 'cancel', 'reason' => ''])->assertSessionHasErrors('reason');
+        $this->correct($dec, ['action' => 'cancel'])->assertRedirect(route('billings.show', $dec))->assertSessionHas('success');
+
+        // Diajukan saja: tagihan belum berubah, tidak bisa dobel, operator tidak bisa menyetujui.
+        $request = BillingTakedownRequest::sole();
+        $this->assertSame(['pending', 'unpaid'], [$request->status, $dec->fresh()->status]);
+        $this->assertEquals([150000, 0], [$request->total_before, $request->total_after]);
+        $this->correct($dec, ['action' => 'cancel'])->assertSessionHas('error');
+        $this->get(route('billings.show', $dec))->assertDontSee('Ajukan Take Down')->assertSee('menunggu persetujuan admin');
+        $this->post(route('billing-takedowns.approve', $request), ['expected_after' => 0])->assertForbidden();
+        $this->post(route('billing-takedowns.reject', $request), ['decision_note' => 'coba'])->assertForbidden();
+        $this->get(route('billing-takedowns.index'))->assertOk()->assertSee($dec->invoice_number);
+        $this->actingAs($other)->get(route('billing-takedowns.index'))->assertOk()->assertDontSee($dec->invoice_number);
+
+        $this->assertTrue(UserNotification::where('user_id', $this->admin->id)->where('subject_type', BillingTakedownRequest::class)->exists());
+        $this->actingAs($this->admin)->getJson(route('live.summary'))->assertJsonPath('items.billing_takedowns.count', 1);
+        $this->get(route('billing-takedowns.index'))->assertOk()->assertSee('Opi')->assertSee('Salah input layanan')->assertSee('dibatalkan');
+        $this->post(route('billing-takedowns.approve', $request), ['expected_after' => 0])->assertSessionHas('success');
+
+        $this->assertSame(['approved', $this->admin->id], [$request->fresh()->status, $request->fresh()->decided_by]);
+        $this->assertSame('cancelled', $dec->fresh()->status);
+        $this->assertStringContainsString('diajukan Opi', $dec->fresh()->prorate_snapshot['takedown']['reason']);
+        $this->assertTrue(UserNotification::where('user_id', $operator->id)->where('title', 'like', '%disetujui%')->exists());
+        $this->post(route('billing-takedowns.approve', $request), ['expected_after' => 0])->assertSessionHas('error');
+        $this->actingAs($operator)->get(route('billings.correction', $dec))->assertOk()->assertSee('Hubungi admin');
+    }
+
+    public function test_requested_correction_runs_with_latest_data_and_can_be_rejected(): void
+    {
+        [$nov, $dec] = [$this->bill(11), $this->bill(12)];
+        $operator = User::factory()->withBillingRole(Permissions::OPERATOR)->create();
+        $this->actingAs($operator);
+        $this->correct($nov, ['service_package_id' => $this->cheap->id, 'monthly_price' => ''])->assertSessionHas('success');
+        $request = BillingTakedownRequest::sole();
+        $this->assertEquals([195000, 130000], [$request->total_before, $request->total_after]);
+        $this->assertEquals(150000, $this->service->fresh()->monthly_price);
+
+        // Angka yang dilihat admin sudah basi: tidak dijalankan.
+        $this->actingAs($this->admin)->post(route('billing-takedowns.approve', $request), ['expected_after' => 120000])->assertSessionHas('error');
+        $this->assertSame('pending', $request->fresh()->status);
+        $this->get(route('billing-takedowns.index'))->assertOk()->assertSee('Paket Hemat')->assertSee('value="130000"', false);
+        $this->post(route('billing-takedowns.approve', $request), ['expected_after' => 130000])->assertSessionHas('success');
+        $this->assertEquals([30000, 100000], [$nov->fresh()->total_amount, $dec->fresh()->total_amount]);
+
+        // Dibayar setelah diajukan: tidak bisa disetujui, hanya ditolak dengan alasan.
+        $this->actingAs($operator);
+        $this->correct($dec, ['action' => 'cancel'])->assertSessionHas('success');
+        $second = BillingTakedownRequest::latest('id')->first();
+        app(PaymentService::class)->record($dec->fresh(), ['amount' => 50000, 'payment_date' => '2026-12-06', 'payment_method' => 'cash'], $this->admin->id);
+        $this->actingAs($this->admin)->get(route('billing-takedowns.index'))->assertOk()->assertSee('sudah ada pembayaran');
+        $this->post(route('billing-takedowns.approve', $second), ['expected_after' => 0])->assertSessionHas('error');
+        $this->post(route('billing-takedowns.reject', $second), [])->assertSessionHasErrors('decision_note');
+        $this->post(route('billing-takedowns.reject', $second), ['decision_note' => 'Sudah dibayar'])->assertSessionHas('success');
+        $this->assertSame(['rejected', 'unpaid'], [$second->fresh()->status, $dec->fresh()->status]);
+        $this->actingAs($operator)->get(route('billing-takedowns.index', ['status' => 'rejected']))->assertSee('Sudah dibayar');
     }
 
     public function test_deleted_service_bill_can_only_be_cancelled(): void

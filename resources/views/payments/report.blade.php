@@ -94,22 +94,24 @@
 <x-card title="Rekap Transfer Bank" subtitle="Untuk dicocokkan dengan mutasi rekening. Mengikuti filter yang aktif." class="mb-4">
     <div class="row g-3 mb-3">
         <div class="col-6 col-md-3"><x-stat label="Transaksi transfer" :value="$transfer['count']" icon="bx-transfer" color="info" /></div>
-        <div class="col-6 col-md-3"><x-stat label="Nominal transfer" :value="$transfer['total']" money icon="bx-wallet" color="info" /></div>
-        <div class="col-6 col-md-3"><x-stat label="Sudah diverifikasi" :value="$transfer['verified']['total']" money icon="bx-check-shield" color="success" :hint="$transfer['verified']['count'].' transaksi'" /></div>
-        <div class="col-6 col-md-3"><x-stat label="Belum diverifikasi" :value="$transfer['unverified']['total']" money icon="bx-time" color="warning" :hint="$transfer['unverified']['count'].' transaksi'"
+        <div class="col-6 col-md-3"><x-stat label="Uang masuk transfer" :value="$transfer['received']" money icon="bx-wallet" color="info" :hint="$transfer['excess'] > 0 ? 'termasuk Rp '.number_format($transfer['excess'], 0, ',', '.').' ke deposit' : null" /></div>
+        <div class="col-6 col-md-3"><x-stat label="Sudah diverifikasi" :value="$transfer['verified']['received']" money icon="bx-check-shield" color="success" :hint="$transfer['verified']['count'].' transaksi'" /></div>
+        <div class="col-6 col-md-3"><x-stat label="Belum diverifikasi" :value="$transfer['unverified']['received']" money icon="bx-time" color="warning" :hint="$transfer['unverified']['count'].' transaksi'"
                     :href="$transfer['unverified']['count'] ? $q(['verification' => 'unverified', 'payment_method' => 'transfer']) : null" /></div>
     </div>
     @if($transfer['per_bank']->isNotEmpty())
         <div class="table-responsive">
             <table class="table table-sm mb-0">
                 <caption class="visually-hidden">Rekap per bank</caption>
-                <thead><tr><th>Bank</th><th class="text-end">Transaksi</th><th class="text-end">Nominal</th></tr></thead>
+                <thead><tr><th>Bank</th><th class="text-end">Transaksi</th><th class="text-end">Tagihan</th><th class="text-end">Kelebihan ke deposit</th><th class="text-end">Uang masuk</th></tr></thead>
                 <tbody>
                     @foreach($transfer['per_bank'] as $row)
                         <tr>
                             <td>@if($row['code'])<a href="{{ $q(['bank' => $row['code']]) }}">{{ $row['label'] }}</a>@else <span class="text-muted">{{ $row['label'] }}</span>@endif</td>
                             <td class="text-end">{{ $row['count'] }}</td>
                             <td class="text-end text-nowrap">@rupiah($row['total'])</td>
+                            <td class="text-end text-nowrap">@if($row['excess'] > 0)@rupiah($row['excess'])@else<span class="text-muted">-</span>@endif</td>
+                            <td class="text-end text-nowrap fw-semibold">@rupiah($row['received'])</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -119,13 +121,15 @@
             <div class="table-responsive mt-3">
                 <table class="table table-sm mb-0">
                     <caption class="visually-hidden">Rekap per rekening tujuan</caption>
-                    <thead><tr><th>Rekening tujuan</th><th class="text-end">Transaksi</th><th class="text-end">Nominal</th></tr></thead>
+                    <thead><tr><th>Rekening tujuan</th><th class="text-end">Transaksi</th><th class="text-end">Tagihan</th><th class="text-end">Kelebihan ke deposit</th><th class="text-end">Uang masuk</th></tr></thead>
                     <tbody>
                         @foreach($transfer['per_destination'] as $row)
                             <tr>
                                 <td><a href="{{ $q(['destination_account_id' => $row['account_id'] ?? 'none']) }}" @class(['text-muted' => ! $row['account_id']])>{{ $row['label'] }}</a></td>
                                 <td class="text-end">{{ $row['count'] }}</td>
                                 <td class="text-end text-nowrap">@rupiah($row['total'])</td>
+                                <td class="text-end text-nowrap">@if($row['excess'] > 0)@rupiah($row['excess'])@else<span class="text-muted">-</span>@endif</td>
+                                <td class="text-end text-nowrap fw-semibold">@rupiah($row['received'])</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -169,6 +173,12 @@
         <x-stat label="Total Pembayaran (filter)" :value="$totalAmount" money icon="bx-wallet" color="success"
                 hint="{{ number_format($totalTransactions, 0, ',', '.') }} transaksi" />
     </div>
+    @if($excess > 0 || $fromBalance > 0)
+        <div class="col-sm-6 col-xl-3">
+            <x-stat label="Uang Diterima (filter)" :value="$received" money icon="bx-coin-stack" color="success"
+                    hint="termasuk kelebihan ke deposit, tanpa pemakaian saldo" />
+        </div>
+    @endif
     @foreach($byMethod as $row)
         <div class="col-sm-6 col-xl-3">
             <x-stat :label="$row['label']" :value="$row['total']" money icon="bx-money" color="info"
@@ -239,7 +249,16 @@
                         @endif
                     </td>
                     <td class="small">{{ $payment->reference_number ?: '-' }}</td>
-                    <td class="text-end text-nowrap fw-semibold">@rupiah($payment->amount)</td>
+                    <td class="text-end text-nowrap fw-semibold">
+                        @rupiah($payment->amount)
+                        @if($receipt = $receipts[$payment->id] ?? null)
+                            <small class="d-block text-success">Uang diterima @rupiah($receipt['total'])</small>
+                            @foreach($receipt['others'] as $part)
+                                @php($partUrl = $part['type'] === 'deposit' ? (auth()->user()->can('deposits.view') ? route('deposits.show', $part['id']) : null) : route('billings.show', $part['id']))
+                                <small class="d-block text-muted fw-normal">+ @rupiah($part['amount']) ke {{ $part['type'] === 'deposit' ? 'deposit' : '' }} @if($partUrl)<a href="{{ $partUrl }}">{{ $part['number'] }}</a>@else{{ $part['number'] }}@endif</small>
+                            @endforeach
+                        @endif
+                    </td>
                     <td class="small">
                         @if($payment->isVerified())
                             <span class="badge bg-label-success">Terverifikasi</span>
@@ -273,6 +292,20 @@
                     <th class="text-end text-nowrap">@rupiah($totalAmount)</th>
                     <th colspan="3"></th>
                 </tr>
+                @if($excess > 0 || $fromBalance > 0)
+                    @foreach(array_filter(['+ Kelebihan bayar masuk deposit' => $excess, '− Dibayar dari saldo deposit (uangnya sudah masuk sebelumnya)' => $fromBalance]) as $label => $value)
+                        <tr>
+                            <td colspan="{{ $canReconcile ? 6 : 5 }}" class="text-end">{{ $label }}</td>
+                            <td class="text-end text-nowrap">@rupiah($value)</td>
+                            <td colspan="3"></td>
+                        </tr>
+                    @endforeach
+                    <tr>
+                        <th scope="row" colspan="{{ $canReconcile ? 6 : 5 }}" class="text-end">= Uang diterima</th>
+                        <th class="text-end text-nowrap text-success">@rupiah($received)</th>
+                        <th colspan="3"></th>
+                    </tr>
+                @endif
             </tfoot>
         @endif
     </x-table>

@@ -19,6 +19,8 @@
     </x-slot:actions>
 </x-page-header>
 
+@include('payments._receipt-alert')
+
 @if($customer->trashed())
     <div class="alert alert-secondary" role="note">
         Pelanggan ini <strong>diarsipkan</strong> sejak {{ $customer->deleted_at->format('d/m/Y') }}. Histori tagihan tetap dapat dilihat.

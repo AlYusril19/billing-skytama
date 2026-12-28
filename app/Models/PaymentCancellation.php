@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Permintaan pembatalan transaksi yang salah catat (uang masuk maupun keluar).
- * Diajukan admin (payments.manage), dijalankan saat disetujui pemegang payments.cancel-approve (superadmin / owner).
+ * Pelanggan biasa langsung dijalankan admin (payments.manage); transaksi mitra menunggu payments.cancel-approve (superadmin / owner).
  * payment_snapshot = salinan transaksi utamanya; semua baris yang dihapus ada di cancelled_transactions.
  * invoice_number = nomor rujukan (tagihan, kwitansi, deposit, refund, atau revenue share).
  */

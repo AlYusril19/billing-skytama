@@ -21,6 +21,7 @@ use App\Services\Network\NetworkQueryService;
 use App\Services\Notification\NotificationSettings;
 use App\Services\Payment\PaymentQueryService;
 use App\Services\PaymentGateway\OnlinePaymentService;
+use App\Support\BillingListReturn;
 use Illuminate\Http\Request;
 
 class BillingController extends Controller
@@ -41,8 +42,13 @@ class BillingController extends Controller
             'due_to' => ['nullable', 'date'],
         ]);
 
+        $billings = $queryService->filter($filters + ['per_page' => 20]);
+        if ($redirect = BillingListReturn::remember($request, $billings)) {
+            return $redirect;
+        }
+
         return view('billings.index', [
-            'billings' => $queryService->filter($filters + ['per_page' => 20]),
+            'billings' => $billings,
             'billingPeriods' => BillingPeriod::query()->latest('year')->latest('month')->get(),
         ]);
     }
@@ -79,6 +85,7 @@ class BillingController extends Controller
             'payLink' => app(OnlinePaymentService::class)->publicUrlIfPayable($billing),
             'canCancelPayments' => \App\Services\Payment\PaymentCancellationService::canRequest(auth()->user()),
             'pendingCancellations' => app(\App\Services\Payment\PaymentCancellationService::class)->pendingForBilling($billing),
+            'pendingTakedown' => app(\App\Services\Billing\BillingTakedownRequestService::class)->pendingFor($billing),
             'onlineTestMode' => app(OnlinePaymentService::class)->testModeInProduction(),
             'availableDeposit' => $billing->status === Billing::STATUS_UNPAID
                 ? app(DepositService::class)->availableFor($billing->customer_id, $billing->customer_service_id)
@@ -272,8 +279,13 @@ class BillingController extends Controller
 
         $summary = app(BillingStatsService::class)->summary($query);
 
+        $billings = $query->orderBy('due_date')->orderBy('id')->paginate(20)->withQueryString();
+        if ($redirect = BillingListReturn::remember($request, $billings)) {
+            return $redirect;
+        }
+
         return view('billings.receivables', [
-            'billings' => $query->orderBy('due_date')->orderBy('id')->paginate(20)->withQueryString(),
+            'billings' => $billings,
             'billingPeriods' => BillingPeriod::query()->latest('year')->latest('month')->get(),
             'summary' => [
                 'count' => $summary['unpaid_count'],
@@ -307,8 +319,17 @@ class BillingController extends Controller
             ->when($end, fn ($q, $date) => $q->whereDate('payment_date', '<=', $date))
             ->sum('amount');
 
+        // Uang yang benar-benar diterima pada filter ini: kelebihan bayar ikut, pemakaian saldo tidak (uangnya sudah masuk dulu).
+        $page = $payments->paginate($filters);
+        $excess = round((float) $payments->excess($filters)->sum('total'), 2);
+        $fromBalance = round((float) $byMethod->where('method', Payment::METHOD_DEPOSIT)->sum('total'), 2);
+
         return view('payments.report', [
-            'payments' => $payments->paginate($filters),
+            'payments' => $page,
+            'receipts' => $payments->receipts($page->getCollection()),
+            'excess' => $excess,
+            'fromBalance' => $fromBalance,
+            'received' => round($byMethod->sum('total') + $excess - $fromBalance, 2),
             'filters' => $filters,
             'billingPeriods' => BillingPeriod::query()->latest('year')->latest('month')->get(),
             'methods' => Payment::METHODS + Payment::ONLINE_METHODS + Payment::SYSTEM_METHODS,
@@ -495,6 +516,10 @@ class BillingController extends Controller
             ->paginate(25)
             ->withQueryString();
 
+        if ($redirect = BillingListReturn::remember($request, $list)) {
+            return $redirect;
+        }
+
         $list->getCollection()->each(function (Billing $billing) {
             $days = $billing->daysPastDue();
             $billing->aging_days = max(0, $days);
@@ -586,6 +611,10 @@ class BillingController extends Controller
             ->latest('year')
             ->latest('month')
             ->get();
+
+        if ($redirect = BillingListReturn::remember($request, $billings)) {
+            return $redirect;
+        }
 
         return view('billings.customer-history', [
             'customer' => $customer,
@@ -684,6 +713,10 @@ class BillingController extends Controller
             ->latest('year')
             ->latest('month')
             ->get();
+
+        if ($redirect = BillingListReturn::remember($request, $billings)) {
+            return $redirect;
+        }
 
         return view('billings.customer-outstanding', [
             'customer' => $customer,

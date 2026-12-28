@@ -48,7 +48,7 @@ Invoice memakai desain baru: status (Lunas / Belum Lunas / Lewat Jatuh Tempo / D
 
 ## 2b. Membatalkan pembayaran yang salah input
 
-Untuk transaksi yang **salah dicatat** (salah tagihan, salah nominal, tercatat dobel). Harus disetujui **superadmin / owner**. Bila uangnya benar diterima lalu dikembalikan ke pelanggan, jangan dibatalkan; catat sebagai **refund**.
+Untuk transaksi yang **salah dicatat** (salah tagihan, salah nominal, tercatat dobel). Untuk **pelanggan biasa** cukup admin, langsung dibatalkan. Untuk **mitra** dan **revenue share** harus disetujui **superadmin / owner**. Bila uangnya benar diterima lalu dikembalikan ke pelanggan, jangan dibatalkan; catat sebagai **refund**.
 
 | Yang salah | Tombol Batalkan ada di |
 |---|---|
@@ -61,9 +61,9 @@ Untuk transaksi yang **salah dicatat** (salah tagihan, salah nominal, tercatat d
 | Revenue share yang sudah dicairkan | Detail revenue share |
 
 1. Klik **Batalkan**. Halaman berikutnya menampilkan isi transaksi dan dampaknya: tagihan yang terbuka lagi dan saldo yang berubah.
-2. Tulis alasannya, lalu klik **Ajukan pembatalan**.
-3. Superadmin / owner menerima tugas di lonceng, lalu memutuskan di **Penagihan → Pembatalan Transaksi**: **Setujui** atau **Tolak** (wajib alasan).
-4. Setelah disetujui, saldo dan status tagihan kembali sendiri dan transaksinya tidak dihitung lagi di laporan. Catat ulang transaksi yang benar seperti biasa.
+2. Tulis alasannya, lalu klik **Batalkan transaksi**. Untuk mitra tombolnya **Ajukan pembatalan**.
+3. Khusus mitra dan revenue share: superadmin / owner menerima tugas di lonceng, lalu memutuskan di **Penagihan → Pembatalan Transaksi**: **Setujui** atau **Tolak** (wajib alasan).
+4. Setelah dibatalkan, saldo dan status tagihan kembali sendiri dan transaksinya tidak dihitung lagi di laporan. Catat ulang transaksi yang benar seperti biasa.
 
 Yang perlu diingat:
 
@@ -76,7 +76,7 @@ Yang perlu diingat:
 
 ## 2c. Membetulkan tagihan karena salah input layanan
 
-Untuk layanan pelanggan biasa yang **salah diinput** (paket, harga, tanggal aktivasi, atau aturan bayar) dan tagihannya terlanjur terbit. Cukup admin, tidak perlu persetujuan.
+Untuk layanan pelanggan biasa yang **salah diinput** (paket, harga, tanggal aktivasi, atau aturan bayar) dan tagihannya terlanjur terbit. Admin bisa langsung mengerjakannya; operator mengajukan dan admin menyetujui.
 
 1. Buka detail tagihan yang salah, lalu klik **Take Down & Koreksi**. Bila beberapa tagihan salah, mulai dari yang **paling lama**.
 2. Pilih salah satu:
@@ -87,6 +87,13 @@ Untuk layanan pelanggan biasa yang **salah diinput** (paket, harga, tanggal akti
 Tagihan yang dibatalkan bisa ditagih lagi dengan tombol **Terbitkan Ulang** di detailnya. Bila paketnya berganti, sesuaikan profile PPPoE di router.
 
 **Tidak bisa** bila tagihan (atau tagihan sesudahnya) sudah ada pembayaran, ada setoran kolektif yang menunggu, periodenya sudah ditutup, atau sudah dihitung ulang karena suspend / restore. Pembayaran input manual yang salah bisa [dibatalkan dulu](#2b-membatalkan-pembayaran-yang-salah-input). Tanggal aktivasi dan aturan bayar hanya bisa dibetulkan dari tagihan paling lama. Invoice mitra tetap lewat menu Mitra Reseller.
+
+**Menyetujui pengajuan operator.** Pengajuan masuk ke lonceng notifikasi dan menu **Penagihan → Pengajuan Take Down**.
+
+1. Baca alasan dan dampaknya. Angkanya dihitung dari data terbaru setiap halaman dibuka.
+2. Klik **Setujui** untuk menjalankannya, atau tulis alasan lalu klik **Tolak**. Operator mendapat kabar keputusannya.
+
+Pengajuan yang tagihannya sudah telanjur dibayar tidak bisa disetujui; tolak saja.
 
 Pelanggan yang memang **pindah paket** (bukan salah input) tetap memakai **Ubah Paket**.
 

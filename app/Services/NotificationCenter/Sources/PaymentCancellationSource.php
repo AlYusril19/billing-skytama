@@ -6,7 +6,7 @@ use App\Models\PaymentCancellation;
 use App\Services\Payment\PaymentCancellationService;
 use Illuminate\Database\Eloquent\Model;
 
-/** Pembatalan transaksi salah catat (uang masuk & keluar) — disetujui superadmin / owner. */
+/** Pembatalan transaksi mitra yang salah catat (uang masuk & keluar) — disetujui superadmin / owner. */
 class PaymentCancellationSource extends ApprovalSource
 {
     public function key(): string

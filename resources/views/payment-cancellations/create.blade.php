@@ -41,7 +41,7 @@
 @elseif($pending)
     <div class="alert alert-warning mt-3" role="status">
         Pembatalan transaksi ini sudah diajukan oleh {{ $pending->requester?->name ?? '-' }} pada {{ $pending->created_at->format('d/m/Y H:i') }}
-        dan menunggu persetujuan superadmin / owner. Alasan: {{ $pending->reason }}
+        dan menunggu persetujuan. Alasan: {{ $pending->reason }}
         @if($canApprove)
             <a href="{{ route('payment-cancellations.index') }}" class="alert-link d-block mt-1">Buka daftar persetujuan</a>
         @endif

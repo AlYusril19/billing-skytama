@@ -11,7 +11,7 @@
     <div class="alert alert-success" role="status">{{ session('status') }}</div>
 @endif
 
-<form id="formAuthentication" class="mb-3" method="POST" action="{{ route('login') }}" novalidate>
+<form id="formAuthentication" class="mb-3" method="POST" action="{{ route('login') }}" novalidate data-login-segar>
     @csrf
 
     <div class="mb-3">
@@ -60,6 +60,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('assets/js/login-segar.js') }}?v={{ @filemtime(public_path('assets/js/login-segar.js')) }}"></script>
 <script>
     (function () {
         const input = document.getElementById('password');

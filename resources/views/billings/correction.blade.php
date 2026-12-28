@@ -11,19 +11,29 @@
     $dedicated = (bool) $packages->firstWhere('id', $selectedPackage)?->catalog?->isDedicated();
 @endphp
 
-<x-page-header :title="$cancelled ? 'Terbitkan Ulang Tagihan' : 'Take Down & Koreksi Tagihan'"
+<x-page-header :title="$requestOnly ? 'Ajukan Take Down Tagihan' : ($cancelled ? 'Terbitkan Ulang Tagihan' : 'Take Down & Koreksi Tagihan')"
                subtitle="{{ $billing->invoice_number }} · {{ $billing->customer_name }}">
     <x-slot:actions>
         <x-button.cancel :href="route('billings.show', $billing)">Kembali</x-button.cancel>
     </x-slot:actions>
 </x-page-header>
 
-@if($block || ($cancelled && $correctionBlock))
+@if($pending)
+    <div class="alert alert-warning" role="status">
+        <i class="bx bx-time me-1" aria-hidden="true"></i>Take down tagihan ini sudah diajukan {{ $pending->requester?->name }} dan menunggu persetujuan admin.
+        <a href="{{ route('billing-takedowns.index') }}" class="alert-link">Lihat pengajuan</a>
+    </div>
+@endif
+@if($pending && $requestOnly)
+@elseif($block || ($cancelled && $correctionBlock))
     <div class="alert alert-secondary" role="alert">
         <i class="bx bx-block me-1" aria-hidden="true"></i><strong>Tagihan ini tidak bisa dikoreksi.</strong> {{ $block ?? $correctionBlock }}
     </div>
 @else
-<form action="{{ route('billings.correction.store', $billing) }}" method="POST" id="correction-form" novalidate
+@if($requestOnly)
+    <div class="alert alert-info" role="status">Pengajuan dikirim ke admin. Tagihan dan layanan <strong>belum berubah</strong> sampai disetujui.</div>
+@endif
+<form action="{{ route('billings.correction.store', $billing) }}" data-request="{{ $requestOnly ? 1 : 0 }}" method="POST" id="correction-form" novalidate
       data-pristine="{{ ! $cancelled && ! old('action') ? 1 : 0 }}" data-preview="{{ route('billings.correction.preview', $billing) }}">
     @csrf
     <div class="row g-4">
@@ -156,7 +166,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function toggle() {
         const cancel = action() === 'cancel';
-        submit.textContent = cancel ? 'Batalkan Tagihan' : 'Simpan & Terbitkan Ulang';
+        submit.textContent = form.dataset.request === '1' ? 'Ajukan ke Admin' : cancel ? 'Batalkan Tagihan' : 'Simpan & Terbitkan Ulang';
         if (notify) notify.hidden = cancel;
         if (!fields) return;
         fields.hidden = cancel;
@@ -211,7 +221,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     form.addEventListener('input', e => { if (e.target.type === 'number') schedule(); });
     form.addEventListener('submit', function (e) {
-        const text = action() === 'cancel' ? 'Batalkan tagihan ini?' : 'Simpan koreksi layanan dan terbitkan ulang tagihannya?';
+        const text = form.dataset.request === '1' ? 'Kirim pengajuan ini ke admin?' : action() === 'cancel' ? 'Batalkan tagihan ini?' : 'Simpan koreksi layanan dan terbitkan ulang tagihannya?';
         if (!confirm(text)) e.preventDefault();
     });
     toggle();

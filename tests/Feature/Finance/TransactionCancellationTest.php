@@ -44,6 +44,9 @@ class TransactionCancellationTest extends FinanceTestCase
 
     private User $admin;
 
+    /** Nama yang membatalkan pada cancel() terakhir. */
+    private string $cancelledBy = '';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -79,15 +82,18 @@ class TransactionCancellationTest extends FinanceTestCase
         return app(DepositService::class)->record($customer, $data + ['amount' => $amount, 'received_date' => '2026-11-18', 'payment_method' => 'cash'], $this->user->id);
     }
 
-    /** Diajukan admin lalu disetujui owner, 1 hari setelah transaksinya. */
+    /** Dibatalkan admin (revenue share & mitra: disetujui owner), 1 hari setelah transaksinya. */
     private function cancel(Model $transaction): PaymentCancellation
     {
         $this->travelTo('2026-11-21 09:00:00');
         $service = app(PaymentCancellationService::class);
         $request = $service->request($transaction, 'Salah catat', $this->admin);
-        $this->assertSame('pending', $request->status);
+        $needsOwner = PaymentCancellationService::needsOwner($request->kind, $request->customer_id);
+        $this->assertSame($needsOwner ? 'pending' : 'approved', $request->status);
 
-        return $service->approve($request, $this->owner);
+        $this->cancelledBy = $needsOwner ? 'Owner' : 'Admin Kantor';
+
+        return $needsOwner ? $service->approve($request, $this->owner) : $request;
     }
 
     private function assertBlocked(Model $transaction, string $message): void
@@ -117,7 +123,7 @@ class TransactionCancellationTest extends FinanceTestCase
             $this->assertContains($old['id'], array_column($changed, 'id'));
             $new = $matches[0];
             $this->assertSame('dibatalkan', $new['status']);
-            $this->assertSame(['Owner', 'Salah catat'], [$new['dibatalkan']['oleh'], $new['dibatalkan']['alasan']]);
+            $this->assertSame([$this->cancelledBy, 'Salah catat'], [$new['dibatalkan']['oleh'], $new['dibatalkan']['alasan']]);
             $this->assertSame('2026-11-21T16:00:00+07:00', $new['diubah_at']);
             $strip = fn (array $r) => array_diff_key($r, array_flip(['status', 'dibatalkan', 'diubah_at']));
             $this->assertSame($strip($old), $strip($new));
@@ -162,7 +168,7 @@ class TransactionCancellationTest extends FinanceTestCase
 
         $this->assertSame(['cashier', $receipt->id, $receipt->receipt_number], [$done->kind, $done->subject_id, $done->invoice_number]);
         $this->assertEquals(350000, $done->amount);
-        $this->assertSame([$this->admin->id, $this->owner->id], [$done->requested_by, $done->decided_by]);
+        $this->assertSame([$this->admin->id, $this->admin->id], [$done->requested_by, $done->decided_by]);
         $this->assertSame([0, 0], [Payment::count(), CustomerDeposit::count()]);
         foreach ($bills as $bill) {
             $this->assertSame(Billing::STATUS_UNPAID, $bill->fresh()->status);
@@ -209,7 +215,8 @@ class TransactionCancellationTest extends FinanceTestCase
 
     public function test_mitra_transfer_confirmation(): void
     {
-        [, [$billing]] = $this->customerWithBills();
+        [$customer, [$billing]] = $this->customerWithBills();
+        $this->makeMitra($customer);
         $mitra = $this->makeUser();
         $confirmation = MitraPaymentConfirmation::create(['billing_id' => $billing->id, 'customer_service_id' => $billing->customer_service_id, 'amount' => 150000,
             'transfer_date' => '2026-11-19', 'sender_bank' => 'bca', 'sender_account_name' => 'Mitra', 'proof_path' => 'mitra-payments/a.jpg', 'status' => 'pending', 'submitted_by' => $mitra->id]);
@@ -288,8 +295,9 @@ class TransactionCancellationTest extends FinanceTestCase
 
     public function test_one_request_per_money_received_and_changed_transactions_are_not_executed(): void
     {
-        [, $bills] = $this->customerWithBills(2);
+        [$customer, $bills] = $this->customerWithBills(2);
         $this->pay($bills[0], 300000);
+        $this->makeMitra($customer);
         [$first, $second] = Payment::orderBy('id')->get()->all();
         $service = app(PaymentCancellationService::class);
         $request = $service->request($second, 'Salah catat', $this->admin);
@@ -349,7 +357,7 @@ class TransactionCancellationTest extends FinanceTestCase
         $this->actingAs($this->owner)->get(route('refunds.index'))->assertOk()->assertSee(route('cancellations.create', ['refund-layanan', $refund->id]), false);
         $this->cancel(DepositRefund::first()); // dari rincian saldonya pun tetap satu refund utuh
 
-        $this->assertSame(['cancelled', $this->owner->id], [$refund->fresh()->status, $refund->fresh()->cancelled_by]);
+        $this->assertSame(['cancelled', $this->admin->id], [$refund->fresh()->status, $refund->fresh()->cancelled_by]);
         $this->assertSame([0, 100000.0], [DepositRefund::count(), $this->balance($customer)]);
         $new = ServiceRefund::where('status', 'pending')->sole();
         $this->assertNotSame($refund->refund_number, $new->refund_number);
@@ -409,6 +417,8 @@ class TransactionCancellationTest extends FinanceTestCase
     public function test_pages_and_permissions_for_every_kind(): void
     {
         $customer = $this->makeCustomer();
+        $this->activeService('2026-01-01', customer: $customer);
+        $this->makeMitra($customer);
         $deposit = $this->deposit($customer, 100000);
         $refund = app(DepositService::class)->refund($deposit, ['amount' => 10000, 'refund_date' => '2026-11-20', 'payment_method' => 'cash', 'reason' => 'x'], $this->user->id);
 

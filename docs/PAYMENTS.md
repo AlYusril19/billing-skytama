@@ -114,7 +114,7 @@ Role bawaan:
   - Ubah info (`payments.manage`).
 - Filter hanya membaca data, tidak mengubah apa pun.
 - **API:**
-  - `GET /api/v1/payments`: filter sama, plus `meta_summary` (per metode, bank, rekap transfer).
+  - `GET /api/v1/payments`: filter sama, plus `meta_summary` (per metode, bank, rekap transfer). Di rekap transfer, `total` = pembayaran tagihan, `excess` = kelebihan yang masuk deposit, `received` = uang masuk rekening.
   - `POST /api/v1/payments/{id}/verify`: `verified=false` untuk membatalkan, dengan catatan wajib.
   - `PUT /api/v1/payments/{id}`: ubah info.
 
@@ -179,7 +179,8 @@ Hanya untuk transaksi yang salah catat. Uang yang benar diterima lalu dikembalik
 | Refund layanan (`service_refund`) | Menu Refund | Saldo kembali, refund lama `cancelled`, antrean bayar baru dibuat |
 | Revenue share (`revenue_share`) | Detail revenue share | Yang lama `cancelled`, pengganti `...-U2` pending. "Dijadikan saldo": saldonya ditarik |
 
-- **Alur**: admin (`payments.manage`) mengajukan dengan alasan → approval `payment_cancellation` untuk pemegang `payments.cancel-approve` (superadmin / owner) → setujui / tolak (tolak wajib alasan). Penyetuju yang mengajukan sendiri langsung dijalankan. Satu penerimaan uang hanya punya satu permintaan yang menunggu.
+- **Pelanggan biasa** (2026-12-28): admin (`payments.manage`) langsung membatalkan dengan alasan, tanpa persetujuan; tetap tercatat di menu Pembatalan Transaksi dan audit.
+- **Mitra** (pelanggan yang punya layanan mitra) **dan revenue share**: admin mengajukan dengan alasan → approval `payment_cancellation` untuk pemegang `payments.cancel-approve` (superadmin / owner) → setujui / tolak (tolak wajib alasan). Penyetuju yang mengajukan sendiri langsung dijalankan. Satu penerimaan uang hanya punya satu permintaan yang menunggu.
 - **Dampak** ditampilkan sebelum diputuskan, lalu dihitung ulang dengan baris terkunci saat disetujui. Bila isinya berubah sejak diajukan, permintaan harus ditolak dan diajukan ulang.
 - **Urutan wajib**: saldo yang sudah di-refund → batalkan refund-nya dulu; tagihan yang revenue share-nya sudah dicairkan → batalkan pencairannya dulu.
 - **Ditolak**: Duitku, pembayaran dari saldo (batalkan depositnya), saldo awal / penyesuaian, tagihan yang pernah disesuaikan dan uangnya sudah dipindah ke saldo, kelebihan bayar lama tanpa `receipt_group`, refund layanan lama tanpa rincian.

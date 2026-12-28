@@ -12,6 +12,8 @@
     </x-slot:actions>
 </x-page-header>
 
+@include('payments._receipt-alert')
+
 <x-filter :action="route('billings.index')">
     <x-form.search label="Cari" placeholder="Invoice, pelanggan, atau no. layanan" col="col-md-3" />
 

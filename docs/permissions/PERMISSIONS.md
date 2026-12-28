@@ -1,9 +1,9 @@
 # Matriks Role & Permission (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-23 19:48 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-28 07:40 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
-Total **81 permission** dalam 24 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`, `kasir-magang`.
+Total **82 permission** dalam 24 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`, `kasir-magang`.
 
 Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk role sistem (`Permissions::DEFAULTS`). Superadmin juga lolos semua pengecekan lewat `Gate::before` (user dengan role Gudang `superadmin` atau role Billing `superadmin`).
 
@@ -48,7 +48,8 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `billing-periods.view` | Lihat periode billing | ✓ | ✓ D | ✓ D |  |  |  | 3 route |
 | `billing-periods.manage` | Buat periode & generate tagihan | ✓ | ✓ D | ✓ |  |  |  | 8 route |
 | `billings.suspension` | Proses suspend / toleransi | ✓ | ✓ D | ✓ |  |  |  | 2 route |
-| `billings.takedown` | Take down & koreksi tagihan pelanggan biasa yang salah input (tanpa persetujuan) | ✓ | ✓ D |  |  |  |  | 3 route |
+| `billings.takedown` | Take down & koreksi tagihan pelanggan biasa yang salah input (tanpa persetujuan), dan setujui pengajuan operator | ✓ | ✓ D |  |  |  |  | 6 route |
+| `billings.takedown-request` | Ajukan take down & koreksi tagihan pelanggan biasa (menunggu persetujuan admin) | ✓ |  | ✓ D |  |  |  | 4 route |
 | `billing.prorate` | Atur konfigurasi prorata | ✓ | ✓ D |  |  |  |  | ⚠️ tidak dipakai di route (dicek di controller/view) |
 | `billing.opening-balance` | Impor & batalkan saldo awal (migrasi piutang dari pembukuan lama) | ✓ | ✓ D |  |  |  |  | 12 route |
 
@@ -61,8 +62,8 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `payments.online` | Buat link & pantau pembayaran online (Duitku) | ✓ | ✓ D | ✓ D |  |  |  | 9 route |
 | `collection.approve-payment` | Sahkan / tolak setoran petugas kolektif menjadi pembayaran | ✓ | ✓ D | ✓ D |  |  |  | 12 route |
 | `payments.verify` | Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank) | ✓ | ✓ D |  |  |  |  | 3 route |
-| `payments.manage` | Ubah info pembayaran (bank asal, referensi, catatan) & ajukan pembatalan transaksi salah catat | ✓ | ✓ D |  |  |  |  | 8 route |
-| `payments.cancel-approve` | Setujui / tolak pembatalan transaksi salah catat: pembayaran, kasir, deposit, refund, revenue share (untuk superadmin / owner) | ✓ |  |  |  |  |  | 7 route |
+| `payments.manage` | Ubah info pembayaran (bank asal, referensi, catatan) & batalkan transaksi salah catat (transaksi mitra menunggu persetujuan) | ✓ | ✓ D |  |  |  |  | 10 route |
+| `payments.cancel-approve` | Setujui / tolak pembatalan transaksi mitra yang salah catat, termasuk revenue share (untuk superadmin / owner) | ✓ |  |  |  |  |  | 7 route |
 | `payments.reconcile` | Rekonsiliasi bank (rekap per bank & verifikasi massal) | ✓ | ✓ D |  |  |  |  | 1 route |
 | `bank-accounts.manage` | Kelola rekening perusahaan (rekening tujuan transfer) | ✓ | ✓ D |  |  |  |  | 10 route |
 
@@ -219,6 +220,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `collection.collectors` | `collection.view` |
 | `collection.target-manage` | `collection.report` |
 | `billings.takedown` | `billings.view` |
+| `billings.takedown-request` | `billings.view` |
 | `payments.verify` | `payments.view` |
 | `payments.manage` | `payments.view` |
 | `payments.cancel-approve` | `payments.view` |

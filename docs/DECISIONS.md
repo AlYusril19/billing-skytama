@@ -473,6 +473,8 @@ Detail: [NOTIFICATION_CENTER.md](NOTIFICATION_CENTER.md).
 
 **Keputusan.** `App\Support\ExpiredFormRedirect` (didaftarkan di `bootstrap/app.php`) mengubah 419 pada kiriman formulir menjadi redirect: bila sesi sudah habis ke halaman login (admin atau portal) dengan pesan, lalu kembali ke halaman asal setelah login; bila masih login ke halaman formulir dengan isian dipertahankan (kecuali password/token) dan pesan agar dikirim ulang. Referer dari situs lain diabaikan. Permintaan JSON/AJAX tetap 419 karena sudah ditangani `live.js` dan `idle.js`.
 
+**Tambahan (2026-12-27).** Pengalihan itu masih membuat user login dua kali bila halaman login lama terbuka. Form login admin dan portal kini mengambil token baru tepat sebelum dikirim (`public/assets/js/login-segar.js`, atribut `data-login-segar`), jadi login langsung berhasil.
+
 ## Diskusi (komentar + @mention) dan chat privat (2026-12-03)
 
 **Masalah.** Evaluasi antar user (mis. "tolong cek pembayaran ini", "pelanggan minta ditagih tanggal 10") lewat WhatsApp pribadi, terlepas dari datanya dan tidak terarah.

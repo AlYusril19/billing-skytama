@@ -1,9 +1,9 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-25 03:55.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-28 06:01.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
-Total **86 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
+Total **87 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
 
 > ⚠️ Tabel tanpa deskripsi di generator (tambahkan ke `$modules`): cash_accounts
 
@@ -11,7 +11,7 @@ Total **86 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-inde
 
 - **Pelanggan & layanan**: [customers](#customers), [code_sequences](#code_sequences), [customer_files](#customer_files), [customer_ratings](#customer_ratings), [customer_services](#customer_services), [service_catalogs](#service_catalogs), [service_packages](#service_packages), [service_package_changes](#service_package_changes), [service_connections](#service_connections)
 - **Penagihan**: [billing_periods](#billing_periods), [billings](#billings), [collection_targets](#collection_targets), [compensation_applications](#compensation_applications), [customer_compensations](#customer_compensations), [receipt_prints](#receipt_prints), [receipt_reprint_requests](#receipt_reprint_requests), [cashier_offices](#cashier_offices), [cashier_receipts](#cashier_receipts), [opening_balance_batches](#opening_balance_batches)
-- **Pembayaran & saldo**: [payment_cancellations](#payment_cancellations), [cancelled_transactions](#cancelled_transactions), [payments](#payments), [company_bank_accounts](#company_bank_accounts), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
+- **Pembayaran & saldo**: [billing_takedown_requests](#billing_takedown_requests), [payment_cancellations](#payment_cancellations), [cancelled_transactions](#cancelled_transactions), [payments](#payments), [company_bank_accounts](#company_bank_accounts), [online_payments](#online_payments), [customer_deposits](#customer_deposits), [deposit_allocations](#deposit_allocations), [deposit_refunds](#deposit_refunds), [service_refunds](#service_refunds)
 - **Penagihan kolektif**: [collection_collectors](#collection_collectors), [collection_teams](#collection_teams), [collection_village_pics](#collection_village_pics), [collection_assignments](#collection_assignments), [collection_assignment_billings](#collection_assignment_billings), [collection_visits](#collection_visits), [collection_receipts](#collection_receipts), [collection_collector_targets](#collection_collector_targets), [collection_sync_items](#collection_sync_items), [collection_sync_states](#collection_sync_states), [collection_duty_sessions](#collection_duty_sessions), [collection_locations](#collection_locations)
 - **Portal pelanggan**: [customer_accounts](#customer_accounts), [customer_account_tokens](#customer_account_tokens), [customer_change_requests](#customer_change_requests)
 - **Jaringan MikroTik**: [network_routers](#network_routers), [network_actions](#network_actions), [network_action_logs](#network_action_logs), [network_sync_logs](#network_sync_logs), [network_monitor_events](#network_monitor_events), [revenue_shares](#revenue_shares), [mitra_bandwidth_changes](#mitra_bandwidth_changes), [mitra_invoice_takedowns](#mitra_invoice_takedowns), [mitra_payment_confirmations](#mitra_payment_confirmations)
@@ -600,6 +600,35 @@ Model: `App\Models\OpeningBalanceBatch`
 **Index:** UNIQUE `opening_balance_batches_code_unique` (code); `opening_balance_batches_file_hash_index` (file_hash); `opening_balance_batches_posted_by_foreign` (posted_by); `opening_balance_batches_reverted_by_foreign` (reverted_by)
 
 ## Pembayaran & saldo
+
+### billing_takedown_requests
+
+Pengajuan take down / koreksi tagihan pelanggan biasa oleh operator: isian form (payload), total sebelum-sesudah, dan keputusan pemegang billings.takedown.
+
+Model: `App\Models\BillingTakedownRequest`
+
+| Kolom | Tipe | Null | Default | Kunci |
+|---|---|---|---|---|
+| `id` | bigint(20) unsigned |  |  | PRI auto_increment |
+| `billing_id` | bigint(20) unsigned |  |  | MUL |
+| `customer_id` | bigint(20) unsigned | ya |  | MUL |
+| `invoice_number` | varchar(255) |  |  |  |
+| `action` | varchar(20) |  |  |  |
+| `payload` | longtext |  |  |  |
+| `total_before` | decimal(15,2) |  |  |  |
+| `total_after` | decimal(15,2) |  |  |  |
+| `reason` | varchar(500) |  |  |  |
+| `status` | varchar(20) |  | `pending` | MUL |
+| `requested_by` | bigint(20) unsigned | ya |  | MUL |
+| `decided_by` | bigint(20) unsigned | ya |  | MUL |
+| `decided_at` | timestamp | ya |  |  |
+| `decision_note` | varchar(500) | ya |  |  |
+| `created_at` | timestamp | ya |  |  |
+| `updated_at` | timestamp | ya |  |  |
+
+**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `customer_id` → `customers.id` (on delete set null); `decided_by` → `users.id` (on delete set null); `requested_by` → `users.id` (on delete set null)
+
+**Index:** `billing_takedown_requests_billing_id_foreign` (billing_id); `billing_takedown_requests_customer_id_foreign` (customer_id); `billing_takedown_requests_decided_by_foreign` (decided_by); `billing_takedown_requests_requested_by_foreign` (requested_by); `billing_takedown_requests_status_index` (status)
 
 ### payment_cancellations
 

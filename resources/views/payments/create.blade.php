@@ -8,7 +8,7 @@
 
 <x-page-header title="Catat Pembayaran" subtitle="{{ $billing->invoice_number }} · {{ $billing->customer_name }}">
     <x-slot:actions>
-        <x-button.cancel :href="route('billings.show', $billing)">Kembali</x-button.cancel>
+        <x-button.cancel :href="$returnTo ?? route('billings.show', $billing)">Kembali</x-button.cancel>
     </x-slot:actions>
 </x-page-header>
 
@@ -53,6 +53,7 @@
     <div class="col-lg-8 order-lg-1">
         <form action="{{ route('billings.payments.store', $billing) }}" method="POST" enctype="multipart/form-data" novalidate id="payment-form">
             @csrf
+            @if($returnTo)<input type="hidden" name="return_to" value="{{ $returnTo }}">@endif
 
             @if($errors->any())
                 <div class="alert alert-danger" role="alert">
@@ -110,7 +111,7 @@
 
                 <x-slot:footer>
                     <div class="d-flex justify-content-end gap-2">
-                        <x-button.cancel :href="route('billings.show', $billing)" />
+                        <x-button.cancel :href="$returnTo ?? route('billings.show', $billing)" />
                         <x-button.save>Simpan Pembayaran</x-button.save>
                     </div>
                 </x-slot:footer>

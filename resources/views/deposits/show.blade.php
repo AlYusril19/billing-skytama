@@ -44,7 +44,7 @@
         @if($deposit->remainingAmount() > 0)
         <x-card title="Refund Saldo">
             <form action="{{ route('deposits.refund', $deposit) }}" method="POST" id="deposit-refund-form" enctype="multipart/form-data" novalidate
-                  onsubmit="return confirm('Catat refund saldo ini? Bila salah catat, pembatalannya perlu persetujuan superadmin / owner.')">
+                  onsubmit="return confirm('Catat refund saldo ini? Bila salah catat, refund ini harus dibatalkan lewat tombol Batalkan.')">
                 @csrf
                 <x-form.input type="number" name="amount" label="Nominal (Rp)" required min="1" :max="$deposit->remainingAmount()" step="1" :value="(int) $deposit->remainingAmount()" />
                 <x-form.input type="date" name="refund_date" label="Tanggal Refund" required :value="now()->toDateString()" :max="now()->toDateString()" />

@@ -374,9 +374,9 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/bank-accounts/{bank_account}/edit` | bank-accounts.edit | bank-accounts.manage |  | CompanyBankAccount@edit |
 | GET | `/billings/payment-matrix` | billings.payment-matrix | reports.view / collection.view / collection.report / collection.tasks |  | PaymentMatrix@index |
 | GET | `/billings/payment-matrix/export` | billings.payment-matrix.export | reports.view / collection.view / collection.report / collection.tasks | action | PaymentMatrix@export |
-| GET | `/billings/{billing}/koreksi` | billings.correction | billings.takedown |  | BillingCorrection@create |
-| POST | `/billings/{billing}/koreksi` | billings.correction.store | billings.takedown | action | BillingCorrection@store |
-| POST | `/billings/{billing}/koreksi/pratinjau` | billings.correction.preview | billings.takedown |  | BillingCorrection@preview |
+| GET | `/billings/{billing}/koreksi` | billings.correction | billings.takedown / billings.takedown-request |  | BillingCorrection@create |
+| POST | `/billings/{billing}/koreksi` | billings.correction.store | billings.takedown / billings.takedown-request | action | BillingCorrection@store |
+| POST | `/billings/{billing}/koreksi/pratinjau` | billings.correction.preview | billings.takedown / billings.takedown-request |  | BillingCorrection@preview |
 | GET | `/billings/{billing}/kwitansi` | billings.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@latest |
 | GET | `/cari` | search | _login_ | search | GlobalSearch |
 | GET | `/configurations/aplikasi-kolektif` | configurations.kolektif-app | configurations.manage |  | KolektifApp@edit |
@@ -437,8 +437,8 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/payments/{payment}/batalkan` | payments.cancel.store | payments.manage / payments.cancel-approve | action | PaymentCancellation@store |
 | GET | `/payments/{payment}/kwitansi` | payments.receipt | billings.view / payments.view / cashier.report |  | PaymentReceipt@show |
 | GET | `/pembatalan-pembayaran` | payment-cancellations.index | payments.manage / payments.cancel-approve |  | PaymentCancellation@index |
-| POST | `/pembatalan-pembayaran/{cancellation}/setujui` | payment-cancellations.approve | payments.cancel-approve | action | PaymentCancellation@approve |
-| POST | `/pembatalan-pembayaran/{cancellation}/tolak` | payment-cancellations.reject | payments.cancel-approve | action | PaymentCancellation@reject |
+| POST | `/pembatalan-pembayaran/{cancellation}/setujui` | payment-cancellations.approve | payments.manage / payments.cancel-approve | action | PaymentCancellation@approve |
+| POST | `/pembatalan-pembayaran/{cancellation}/tolak` | payment-cancellations.reject | payments.manage / payments.cancel-approve | action | PaymentCancellation@reject |
 | GET | `/pembatalan/{jenis}/{id}` | cancellations.create | payments.manage / payments.cancel-approve |  | PaymentCancellation@createFor |
 | POST | `/pembatalan/{jenis}/{id}` | cancellations.store | payments.manage / payments.cancel-approve | action | PaymentCancellation@storeFor |
 | GET | `/pesan` | chat.index | _login + role Billing_ |  | Chat@index |
@@ -477,6 +477,9 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | PUT | `/sistem/koneksi-api/{service}` | system.integrations.update | _login + role Billing_ | sensitive | Integration@update |
 | DELETE | `/sistem/koneksi-api/{service}` | system.integrations.reset | _login + role Billing_ | sensitive | Integration@reset |
 | POST/PUT | `/sistem/koneksi-api/{service}/tes` | system.integrations.test | _login + role Billing_ | sensitive | Integration@test |
+| GET | `/take-down-tagihan` | billing-takedowns.index | billings.takedown / billings.takedown-request |  | BillingTakedownRequest@index |
+| POST | `/take-down-tagihan/{takedown}/setujui` | billing-takedowns.approve | billings.takedown | action | BillingTakedownRequest@approve |
+| POST | `/take-down-tagihan/{takedown}/tolak` | billing-takedowns.reject | billings.takedown | action | BillingTakedownRequest@reject |
 | PUT | `/theme` | theme.update | _login_ | theme | Theme@update |
 | GET | `/unduh/kolektif` | kolektif.download | _publik_ | public-api | KolektifApp@download |
 

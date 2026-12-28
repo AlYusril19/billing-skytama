@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Billing;
 use App\Services\Finance\MoneyTrail;
 use App\Services\Payment\PaymentService;
+use App\Support\BillingListReturn;
 use Illuminate\Http\Request;
 
 class PaymentController extends Controller
@@ -25,6 +26,8 @@ class PaymentController extends Controller
 
         return view('payments.create', [
             'billing' => $billing,
+            // Dibuka dari daftar tagihan: setelah simpan / batal kembali ke halaman daftar yang sama.
+            'returnTo' => BillingListReturn::valid(old('return_to', url()->previous())),
             // Untuk pratinjau: kelebihan bayar melunasi tagihan lain dulu, sisanya deposit.
             'otherUnpaid' => $this->paymentService->otherUnpaidBillings($billing),
         ]);
@@ -40,6 +43,8 @@ class PaymentController extends Controller
                 ->with('error', 'Billing ini sudah lunas atau dibatalkan.');
         }
 
+        $back = BillingListReturn::valid($request->input('return_to')) ?? route('billings.show', $billing);
+        $label = $billing->invoice_number.' ('.$billing->customer_name.')';
         $allowExcess = $request->boolean('excess_to_deposit');
 
         $validated = $request->validate(
@@ -53,7 +58,7 @@ class PaymentController extends Controller
         if (! $allowExcess) {
             $payment = MoneyTrail::withProof($validated, fn (array $data) => $this->paymentService->record($billing, $data, $request->user()?->id));
 
-            return redirect()->route('billings.show', $billing)->with('success', 'Pembayaran berhasil dicatat.')
+            return redirect()->to($back)->with('success', 'Pembayaran '.$label.' berhasil dicatat.')
                 ->with('receipt_payment_id', $payment->id);
         }
 
@@ -66,10 +71,10 @@ class PaymentController extends Controller
         }
 
         return redirect()
-            ->route('billings.show', $billing)
+            ->to($back)
             ->with('receipt_payment_id', $result['payment']->id)
             ->with('success', $parts
-                ? 'Pembayaran dicatat. Kelebihan dipakai untuk: '.implode(', ', $parts).'.'
-                : 'Pembayaran berhasil dicatat.');
+                ? 'Pembayaran '.$label.' dicatat. Kelebihan dipakai untuk: '.implode(', ', $parts).'.'
+                : 'Pembayaran '.$label.' berhasil dicatat.');
     }
 }

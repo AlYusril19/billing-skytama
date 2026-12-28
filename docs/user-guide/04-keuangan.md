@@ -19,6 +19,16 @@ Verifikasi **tidak mengubah** status tagihan. Fungsinya sebagai stempel "sudah d
 
 > Rekap di bagian atas laporan memisahkan **transfer tanpa nomor referensi**. Kelompok ini biasanya paling perlu diperhatikan.
 
+## Pelanggan bayar lebih atau langsung 2 bulan
+
+Contoh: tagihan Rp150.000, pelanggan transfer Rp300.000. Tagihannya lunas dan Rp150.000 sisanya masuk **deposit**. Di Laporan Pembayaran:
+
+- Kolom **Nominal** berisi Rp150.000 (bagian tagihan). Di bawahnya tertulis **Uang diterima Rp300.000** dan ke mana sisanya masuk. Cocokkan angka *Uang diterima* ini dengan mutasi bank.
+- **Rekap Transfer Bank** punya kolom *Uang masuk*, yaitu tagihan ditambah kelebihan ke deposit.
+- Bulan depan, tagihan yang dibayar dari saldo muncul dengan metode deposit. Itu **bukan uang baru**, jadi tidak dihitung lagi di baris **= Uang diterima**.
+
+Deposit yang dicatat tersendiri lewat menu Deposit (bukan kelebihan bayar) tidak punya baris di tabel ini. Jumlahnya ada di kartu **Uang Masuk (Kas)**.
+
 ## Membatalkan verifikasi
 
 Salah centang? Verifikasi bisa dibatalkan, tetapi **wajib menulis alasan**. Alasan ini tercatat di riwayat aktivitas.

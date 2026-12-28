@@ -9,13 +9,15 @@ Panduan ini untuk Anda yang setiap hari **melayani pelanggan di kantor**: meneri
 1. Cari pelanggan lewat **kotak cari di atas** (kode, nama, atau no. HP). Bisa juga lewat menu **Penagihan → Daftar Billing** dengan filter *Belum lunas*.
 2. Buka tagihan yang mau dibayar, lalu klik **Catat Pembayaran**.
 3. Isi formulirnya:
-   - **Nominal**: uang yang diterima.
+   - **Nominal**: uang yang diterima. Memutar roda mouse di atas kolom ini tidak mengubah angkanya, hanya menggulir halaman.
    - **Tanggal bayar**: biasanya hari ini.
    - **Metode**: Tunai, Transfer Bank, QRIS, atau Lainnya.
    - Kalau **Transfer Bank**: pilih **rekening tujuan** (rekening perusahaan yang menerima uang, wajib bila admin sudah mendaftarkan rekening) dan **bank asal** pengirim (wajib). Nomor referensi boleh dikosongkan bila tidak ada.
 4. Periksa ringkasannya, lalu klik **Ya, Simpan Pembayaran**.
 
 Setelah tersimpan, status tagihan langsung berubah, dan pelanggan otomatis menerima **bukti bayar lewat WhatsApp** (bila notifikasi diaktifkan).
+
+Bila tombol **Bayar** ditekan dari daftar (Daftar Billing, Piutang, Umur Piutang, atau tagihan per pelanggan), Anda kembali ke **halaman dan filter yang sama** setelah menyimpan atau membatalkan, jadi bisa langsung lanjut ke pelanggan berikutnya. Tombol **Cetak Kwitansi 58mm** muncul di atas daftar. Dari detail tagihan, pakai tombol **Kembali ke Daftar**.
 
 ### Pelanggan membayar lebih dari tagihannya
 
@@ -32,6 +34,16 @@ Setiap tagihan mendapat bukti pembayaran sendiri.
 Isi nominal sesuai uang yang diterima. Tagihan tetap berstatus *belum lunas*, dan sisanya terlihat di kolom **Sisa**.
 
 > **Penting:** nominal dan tanggal pembayaran yang sudah tersimpan **tidak bisa diubah** oleh kasir, demi keamanan keuangan. Kalau ada yang salah input, segera lapor ke admin. Jangan mencatat ulang untuk "menutupi" kesalahan.
+
+## Mengajukan take down tagihan yang salah
+
+Untuk operator. Dipakai bila tagihan terbit salah karena salah input layanan dan **belum dibayar sama sekali**.
+
+1. Buka detail tagihan, lalu klik **Ajukan Take Down**.
+2. Pilih **Batalkan tagihan saja**, atau **Betulkan layanan & terbitkan ulang** lalu isi data yang benar.
+3. Tulis alasannya, lalu klik **Ajukan ke Admin**.
+
+Tagihan **belum berubah** sampai admin menyetujui. Pantau di **Penagihan → Pengajuan Take Down**; keputusannya juga masuk ke lonceng notifikasi.
 
 ## Mencetak invoice
 

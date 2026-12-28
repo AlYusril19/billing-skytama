@@ -126,6 +126,7 @@ Status tagihan yang disimpan: `unpaid`, `paid`, `cancelled`.
 ### Take down & koreksi salah input (`BillingCorrectionService`, 2026-12-23)
 
 - Khusus pelanggan biasa, izin `billings.takedown` (bawaan admin), **tanpa persetujuan**. Invoice mitra tetap lewat `MitraTakedownService` dengan persetujuan.
+- Operator (`billings.takedown-request`, 2026-12-28) mengajukan lewat form yang sama: isiannya disimpan di `billing_takedown_requests` tanpa mengubah apa pun, lalu dijalankan `BillingTakedownRequestService::approve` oleh pemegang `billings.takedown`. Dampak dihitung ulang saat disetujui; bila totalnya berbeda dari yang dilihat admin, persetujuan ditolak. Satu tagihan hanya boleh punya satu pengajuan yang menunggu. Tagihan yang sudah dibatalkan hanya bisa diterbitkan ulang oleh admin.
 - *Koreksi*: layanan dibetulkan (paket, harga, aktivasi, aturan bayar), lalu tagihan terpilih dan tagihan aktif sesudahnya dihitung ulang di baris yang sama (nomor invoice tetap, karena satu layanan = satu tagihan per periode). Siklus tanpa hari layanan → `cancelled`; siklus yang terlewat setelah aktivasi / aturan bayar bergeser → tagihan baru (maks 3).
 - *Batalkan saja*: tagihan → `cancelled`, kompensasinya dilepas. Generate tidak membuatnya lagi; terbitkan ulang lewat koreksi.
 - Ditolak bila ada pembayaran / alokasi saldo / setoran menunggu, periode ditutup, saldo awal, atau sudah diprorata suspend / restore.

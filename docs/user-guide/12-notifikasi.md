@@ -22,6 +22,7 @@ Semua pemberitahuan untuk Anda ada di **lonceng** di kanan atas, di sebelah foto
 
 - Ingin menerima pesan bot Telegram? Isi **ID Telegram** di **Profil & Password → tab Notifikasi** (lihat [Mulai di sini](01-mulai.md#profil-saya)).
 - **Take down invoice mitra** yang diajukan admin masuk sebagai approval bagi superadmin / owner. Tombol **Tinjau** membuka halaman mitranya. Pengaju mendapat kabar *disetujui* atau *ditolak*.
+- **Take down tagihan pelanggan** yang diajukan operator masuk sebagai approval bagi admin. Tombol **Tinjau** membuka halaman Pengajuan Take Down.
 - Anda hanya melihat notifikasi milik Anda sendiri.
 - Notifikasi tidak menambah hak akses. Bila halaman tujuan menolak, minta superadmin mengatur hak akses Anda.
 - Approval yang masih menunggu tidak bisa diarsipkan. Setelah diputuskan, statusnya berubah (Disetujui / Ditolak / Dibatalkan / Selesai) dan baru bisa diarsipkan.

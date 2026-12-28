@@ -5,6 +5,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillingCorrectionController;
 use App\Http\Controllers\BillingPeriodController;
+use App\Http\Controllers\BillingTakedownRequestController;
 use App\Http\Controllers\CashierController;
 use App\Http\Controllers\CashierOfficeController;
 use App\Http\Controllers\ChatController;
@@ -392,7 +393,7 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
     // Bukti uang masuk / keluar (disk privat); izin per jenis dicek di controller.
     Route::get('money-proof/{id}', MoneyProofController::class)->where('id', '[a-z-]+-\d+')->name('money-proof');
     Route::get('payments/{payment}/edit', [PaymentAdminController::class, 'edit'])->middleware('perm:payments.manage')->name('payments.edit');
-    // Pembatalan transaksi salah catat (uang masuk & keluar): ajukan (payments.manage), setujui superadmin / owner.
+    // Pembatalan transaksi salah catat: pelanggan biasa langsung oleh admin (payments.manage), mitra disetujui superadmin / owner.
     Route::get('pembatalan-pembayaran', [PaymentCancellationController::class, 'index'])
         ->middleware('perm:payments.manage,payments.cancel-approve')->name('payment-cancellations.index');
     Route::middleware(['perm:payments.manage,payments.cancel-approve'])->group(function () {
@@ -403,7 +404,7 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         Route::post('pembatalan/{jenis}/{id}', [PaymentCancellationController::class, 'storeFor'])
             ->whereIn('jenis', array_keys(PaymentCancellationController::SLUGS))->whereNumber('id')->middleware('throttle:action')->name('cancellations.store');
     });
-    Route::middleware(['perm:payments.cancel-approve', 'throttle:action'])->group(function () {
+    Route::middleware(['perm:payments.manage,payments.cancel-approve', 'throttle:action'])->group(function () { // per transaksi dicek canDecide
         Route::post('pembatalan-pembayaran/{cancellation}/setujui', [PaymentCancellationController::class, 'approve'])->name('payment-cancellations.approve');
         Route::post('pembatalan-pembayaran/{cancellation}/tolak', [PaymentCancellationController::class, 'reject'])->name('payment-cancellations.reject');
     });
@@ -527,11 +528,17 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         Route::post('revenue-shares/{revenueShare}/cancel', [RevenueShareController::class, 'cancel'])->name('revenue-shares.cancel');
     });
 
-    // Take down & koreksi tagihan pelanggan biasa yang salah input layanan (admin, tanpa persetujuan).
-    Route::middleware('perm:billings.takedown')->group(function () {
+    // Take down & koreksi tagihan pelanggan biasa yang salah input layanan. Admin (billings.takedown) langsung dijalankan;
+    // operator (billings.takedown-request) mengajukan lewat form yang sama dan menunggu persetujuan admin.
+    Route::middleware('perm:billings.takedown,billings.takedown-request')->group(function () {
+        Route::get('take-down-tagihan', [BillingTakedownRequestController::class, 'index'])->name('billing-takedowns.index');
         Route::get('billings/{billing}/koreksi', [BillingCorrectionController::class, 'create'])->name('billings.correction');
         Route::post('billings/{billing}/koreksi/pratinjau', [BillingCorrectionController::class, 'preview'])->name('billings.correction.preview');
         Route::post('billings/{billing}/koreksi', [BillingCorrectionController::class, 'store'])->middleware('throttle:action')->name('billings.correction.store');
+    });
+    Route::middleware(['perm:billings.takedown', 'throttle:action'])->group(function () {
+        Route::post('take-down-tagihan/{takedown}/setujui', [BillingTakedownRequestController::class, 'approve'])->name('billing-takedowns.approve');
+        Route::post('take-down-tagihan/{takedown}/tolak', [BillingTakedownRequestController::class, 'reject'])->name('billing-takedowns.reject');
     });
 
     // ── Target penagihan ──────────────────────────────────────────────────

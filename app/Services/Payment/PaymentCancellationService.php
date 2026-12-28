@@ -10,12 +10,14 @@ use App\Models\CashierReceipt;
 use App\Models\CollectionReceipt;
 use App\Models\Customer;
 use App\Models\CustomerDeposit;
+use App\Models\CustomerService;
 use App\Models\DepositAllocation;
 use App\Models\DepositRefund;
 use App\Models\MitraPaymentConfirmation;
 use App\Models\Payment;
 use App\Models\PaymentCancellation;
 use App\Models\RevenueShare;
+use App\Models\ServiceCatalog;
 use App\Models\ServiceRefund;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -34,8 +36,9 @@ use Illuminate\Support\Str;
  * kasir, setoran kolektor yang disahkan, konfirmasi transfer mitra, deposit, refund, dan revenue share yang dibayar.
  * Uang yang benar diterima lalu dikembalikan bukan pembatalan, melainkan refund.
  *
- * - Diajukan admin (payments.manage) dengan alasan, dijalankan setelah disetujui superadmin / owner
- *   (payments.cancel-approve). Pengaju yang memegang izin persetujuan langsung dijalankan.
+ * - Pelanggan biasa: admin (payments.manage) langsung membatalkan dengan alasan, tanpa persetujuan (owner 2026-12-28).
+ * - Mitra & revenue share: diajukan admin, dijalankan setelah disetujui superadmin / owner (payments.cancel-approve).
+ *   Pengaju yang memegang izin persetujuan langsung dijalankan.
  * - Isi & dampaknya disusun CancellationPlan, dihitung ulang dengan baris terkunci saat disetujui.
  * - Baris payments, deposit, pemakaian saldo, dan refund deposit DIHAPUS setelah disalin ke cancelled_transactions, jadi
  *   semua total & laporan otomatis ikut. Refund layanan & revenue share tetap ada berstatus dibatalkan + penggantinya.
@@ -72,6 +75,24 @@ class PaymentCancellationService
     public static function canApprove(?User $user): bool
     {
         return (bool) $user?->can(self::APPROVE_PERMISSION);
+    }
+
+    /** Hanya transaksi milik mitra (termasuk pencairan revenue share) yang harus disetujui superadmin / owner. */
+    public static function needsOwner(string $kind, ?int $customerId): bool
+    {
+        return $kind === PaymentCancellation::KIND_REVENUE_SHARE
+            // Layanan / paket mitra yang sudah dihapus tetap terhitung mitra.
+            || CustomerService::withTrashed()->where('customer_id', $customerId)
+                ->whereHas('package', fn ($q) => $q->withTrashed()
+                    ->whereHas('catalog', fn ($q) => $q->withTrashed()->where('service_type', ServiceCatalog::TYPE_MITRA)))
+                ->exists();
+    }
+
+    /** Boleh membatalkan langsung / memutuskan permintaan untuk transaksi ini. */
+    public static function canDecide(?User $user, string $kind, ?int $customerId): bool
+    {
+        return self::canApprove($user)
+            || ($user?->can(self::REQUEST_PERMISSION) && ! self::needsOwner($kind, $customerId));
     }
 
     public static function canRequest(?User $user): bool
@@ -161,8 +182,8 @@ class PaymentCancellationService
             'reason' => $reason,
         ], $cancellation->kindLabel().' '.$cancellation->invoice_number, ['billing_id' => $cancellation->billing_id, 'customer_id' => $cancellation->customer_id]);
 
-        if (self::canApprove($user)) {
-            return $this->approve($cancellation, $user, 'Diajukan & disetujui sendiri.');
+        if (self::canDecide($user, $cancellation->kind, $cancellation->customer_id)) {
+            return $this->approve($cancellation, $user, 'Dibatalkan langsung oleh pengaju.');
         }
 
         // Notification Center: tugas persetujuan untuk pemegang payments.cancel-approve (superadmin / owner).
@@ -174,7 +195,7 @@ class PaymentCancellationService
     /** Setujui: isi & dampak dihitung ulang dengan baris terkunci, lalu dijalankan sekaligus. */
     public function approve(PaymentCancellation $cancellation, User $user, ?string $note = null): PaymentCancellation
     {
-        $this->ensureApprover($user);
+        $this->ensureApprover($cancellation, $user);
 
         $result = DB::transaction(function () use ($cancellation, $user, $note) {
             $locked = PaymentCancellation::query()->whereKey($cancellation->id)->lockForUpdate()->firstOrFail();
@@ -301,7 +322,7 @@ class PaymentCancellationService
 
     public function reject(PaymentCancellation $cancellation, User $user, string $note): PaymentCancellation
     {
-        $this->ensureApprover($user);
+        $this->ensureApprover($cancellation, $user);
 
         $done = DB::transaction(function () use ($cancellation, $user, $note) {
             $locked = PaymentCancellation::query()->whereKey($cancellation->id)->lockForUpdate()->firstOrFail();
@@ -327,10 +348,10 @@ class PaymentCancellationService
         return $done;
     }
 
-    private function ensureApprover(User $user): void
+    private function ensureApprover(PaymentCancellation $cancellation, User $user): void
     {
-        if (! self::canApprove($user)) {
-            throw new DomainException('Pembatalan transaksi harus disetujui superadmin / owner.');
+        if (! self::canDecide($user, $cancellation->kind, $cancellation->customer_id)) {
+            throw new DomainException('Pembatalan transaksi mitra harus disetujui superadmin / owner.');
         }
     }
 }

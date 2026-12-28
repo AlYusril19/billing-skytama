@@ -5,7 +5,7 @@
 @section('content')
 
 <x-page-header title="Pembatalan Transaksi"
-               subtitle="Uang masuk atau keluar yang salah catat. Diajukan admin dari halaman transaksinya, dijalankan setelah disetujui superadmin / owner.">
+               subtitle="Uang masuk atau keluar yang salah catat. Pelanggan biasa langsung dibatalkan admin; transaksi mitra menunggu persetujuan superadmin / owner.">
     <x-slot:actions>
         <x-live-indicator interval="20" />
     </x-slot:actions>
@@ -70,7 +70,7 @@
                     @if($req->decision_note)<small class="d-block">{{ $req->decision_note }}</small>@endif
                 </td>
                 <td class="text-end">
-                    @if($req->status === 'pending' && $canApprove)
+                    @if(in_array($req->id, $decidable, true))
                         <form action="{{ route('payment-cancellations.approve', $req) }}" method="POST" class="d-inline"
                               onsubmit="return confirm('Batalkan {{ $req->kindLabel() }} {{ addslashes((string) $req->invoice_number) }} sebesar Rp{{ number_format((float) $req->amount, 0, ',', '.') }}? Dampaknya tertulis di kolom Alasan & dampak.')">
                             @csrf

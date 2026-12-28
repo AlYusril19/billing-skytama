@@ -82,6 +82,7 @@
         </nav>
     @endif
 
+    <script src="{{ asset('assets/js/no-wheel-input.js') }}?v={{ @filemtime(public_path('assets/js/no-wheel-input.js')) }}"></script>
     @stack('scripts')
 </body>
 </html>

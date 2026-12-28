@@ -3,6 +3,7 @@
 namespace App\Services\NotificationCenter;
 
 use App\Services\NotificationCenter\Sources\ApprovalSource;
+use App\Services\NotificationCenter\Sources\BillingTakedownSource;
 use App\Services\NotificationCenter\Sources\CollectionReceiptSource;
 use App\Services\NotificationCenter\Sources\CompensationSource;
 use App\Services\NotificationCenter\Sources\MitraTakedownSource;
@@ -28,6 +29,7 @@ class ApprovalSources
         PortalActivationSource::class,
         MitraTakedownSource::class,
         PaymentCancellationSource::class,
+        BillingTakedownSource::class,
     ];
 
     /** @var array<string, ApprovalSource>|null */

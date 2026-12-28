@@ -66,6 +66,12 @@ trait CreatesBillingData
         ]);
     }
 
+    /** Jadikan semua layanan pelanggan ini layanan mitra. */
+    protected function makeMitra(Customer $customer): void
+    {
+        $customer->services->each(fn (CustomerService $s) => $s->package->catalog->update(['service_type' => ServiceCatalog::TYPE_MITRA]));
+    }
+
     protected function makePeriod(User $user): BillingPeriod
     {
         return BillingPeriod::create([

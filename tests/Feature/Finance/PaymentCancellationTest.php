@@ -20,7 +20,7 @@ use Tests\Feature\Concerns\FakesGudang;
 use Tests\TestCase;
 
 /**
- * Pembatalan pembayaran salah input: hanya input manual, diajukan admin, disetujui superadmin / owner.
+ * Pembatalan pembayaran salah input: hanya input manual. Pelanggan biasa langsung oleh admin, mitra disetujui superadmin / owner.
  */
 class PaymentCancellationTest extends TestCase
 {
@@ -57,8 +57,46 @@ class PaymentCancellationTest extends TestCase
         ], $this->admin->id);
     }
 
-    public function test_admin_requests_and_owner_approves_cancellation_reopening_bill(): void
+    public function test_admin_cancels_regular_customer_payment_without_approval(): void
     {
+        $payment = $this->pay(150000);
+
+        $this->actingAs($this->admin)->get(route('payments.cancel', $payment))->assertOk()
+            ->assertSee('Batalkan transaksi')->assertDontSee('superadmin / owner');
+        $this->post(route('payments.cancel.store', $payment), ['reason' => ''])->assertSessionHasErrors('reason');
+        $this->post(route('payments.cancel.store', $payment), ['reason' => 'Tercatat dobel'])
+            ->assertRedirect(route('billings.show', $this->billing))->assertSessionHas('success');
+
+        $request = PaymentCancellation::sole();
+        $this->assertSame(['approved', $this->admin->id], [$request->status, $request->decided_by]);
+        $this->assertNull(Payment::find($payment->id));
+        $this->assertSame(Billing::STATUS_UNPAID, $this->billing->fresh()->status);
+        $this->assertTrue(AuditLog::where('event', 'payment.cancelled')->exists());
+        $this->assertFalse(UserNotification::where('user_id', $this->owner->id)->exists());
+    }
+
+    public function test_admin_decides_old_pending_request_of_regular_customer(): void
+    {
+        $payment = $this->pay(150000);
+        $this->makeMitra($this->billing->customer); // menunggu, seperti permintaan sebelum aturan ini
+        $this->actingAs($this->admin)->post(route('payments.cancel.store', $payment), ['reason' => 'Tercatat dobel']);
+        $request = PaymentCancellation::sole();
+        $this->get(route('payment-cancellations.index'))->assertOk()->assertDontSee(route('payment-cancellations.approve', $request), false);
+
+        // Paket mitra yang sudah dihapus tetap terhitung mitra.
+        $this->billing->customerService->package->delete();
+        $this->post(route('payment-cancellations.approve', $request))->assertForbidden();
+        $this->billing->customerService->package()->withTrashed()->sole()->restore();
+
+        $this->billing->customerService->fresh()->package->catalog->update(['service_type' => 'broadband']);
+        $this->get(route('payment-cancellations.index'))->assertOk()->assertSee(route('payment-cancellations.approve', $request), false);
+        $this->post(route('payment-cancellations.approve', $request))->assertSessionHas('success');
+        $this->assertNull(Payment::find($payment->id));
+    }
+
+    public function test_admin_requests_and_owner_approves_mitra_cancellation_reopening_bill(): void
+    {
+        $this->makeMitra($this->billing->customer);
         $payment = $this->pay(150000);
         $this->assertSame(Billing::STATUS_PAID, $this->billing->fresh()->status);
 
@@ -80,6 +118,7 @@ class PaymentCancellationTest extends TestCase
 
         // Admin tidak bisa menyetujui sendiri.
         $this->post(route('payment-cancellations.approve', $request))->assertForbidden();
+        $this->post(route('payment-cancellations.reject', $request), ['decision_note' => 'coba'])->assertForbidden();
 
         // Owner diberi tugas persetujuan di Notification Center.
         $this->assertTrue(UserNotification::where('user_id', $this->owner->id)->exists());
@@ -107,6 +146,7 @@ class PaymentCancellationTest extends TestCase
 
     public function test_partial_cancel_keeps_other_payment_and_reject_keeps_payment(): void
     {
+        $this->makeMitra($this->billing->customer);
         $first = $this->pay(100000);
         $second = $this->pay(50000);
         $this->assertSame(Billing::STATUS_PAID, $this->billing->fresh()->status);

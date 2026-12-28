@@ -21,6 +21,8 @@
     </x-slot:actions>
 </x-page-header>
 
+@include('payments._receipt-alert')
+
 <x-filter :action="route('billings.receivable-aging')">
     <div class="col-md-4">
         @include('billings._period-options')

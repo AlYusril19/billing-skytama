@@ -12,6 +12,8 @@
     </x-slot:actions>
 </x-page-header>
 
+@include('payments._receipt-alert')
+
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-4">
         <x-stat label="Total Piutang" :value="$summary['outstanding']" money icon="bx-wallet" color="warning"

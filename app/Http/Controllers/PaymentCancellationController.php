@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Pembatalan transaksi salah catat: admin mengajukan dari halaman transaksinya, superadmin / owner menyetujui.
+ * Pembatalan transaksi salah catat: pelanggan biasa langsung dibatalkan admin, transaksi mitra disetujui superadmin / owner.
  * Lihat App\Services\Payment\PaymentCancellationService.
  */
 class PaymentCancellationController extends Controller
@@ -48,7 +48,9 @@ class PaymentCancellationController extends Controller
                 ->mapWithKeys(fn (PaymentCancellation $c) => [$c->id => ($subject = $c->subject()) ? CancellationPlan::for($subject) : null]),
             'status' => $status,
             'counts' => PaymentCancellation::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
-            'canApprove' => PaymentCancellationService::canApprove($request->user()),
+            // Permintaan menunggu yang boleh diputuskan user ini.
+            'decidable' => $requests->getCollection()->where('status', PaymentCancellation::STATUS_PENDING)
+                ->filter(fn (PaymentCancellation $c) => PaymentCancellationService::canDecide($request->user(), $c->kind, $c->customer_id))->modelKeys(),
         ]);
     }
 
@@ -74,6 +76,7 @@ class PaymentCancellationController extends Controller
 
     public function approve(Request $request, PaymentCancellation $cancellation): RedirectResponse
     {
+        $this->authorizeDecision($request, $cancellation);
         $data = $request->validate(PaymentCancellationService::decisionRules());
 
         try {
@@ -87,6 +90,7 @@ class PaymentCancellationController extends Controller
 
     public function reject(Request $request, PaymentCancellation $cancellation): RedirectResponse
     {
+        $this->authorizeDecision($request, $cancellation);
         $data = $request->validate(PaymentCancellationService::decisionRules(true), ['decision_note.required' => 'Alasan penolakan wajib diisi.']);
 
         try {
@@ -96,6 +100,11 @@ class PaymentCancellationController extends Controller
         }
 
         return back()->with('success', 'Pembatalan '.$cancellation->kindLabel().' '.$cancellation->invoice_number.' ditolak.');
+    }
+
+    private function authorizeDecision(Request $request, PaymentCancellation $cancellation): void
+    {
+        abort_unless(PaymentCancellationService::canDecide($request->user(), $cancellation->kind, $cancellation->customer_id), 403);
     }
 
     private function transaction(string $jenis, int $id): Model
@@ -112,7 +121,7 @@ class PaymentCancellationController extends Controller
             'action' => $action,
             'backUrl' => $this->backUrl($plan, $request->user()),
             'pending' => $this->cancellations->pendingFor($plan),
-            'canApprove' => PaymentCancellationService::canApprove($request->user()),
+            'canApprove' => PaymentCancellationService::canDecide($request->user(), $plan->kind, $plan->customerId()),
         ]);
     }
 

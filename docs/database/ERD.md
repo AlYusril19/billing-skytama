@@ -20,6 +20,8 @@ erDiagram
     BILLINGS ||--|{ PAYMENTS : "billing_id"
     CASHIER_RECEIPTS ||--o{ PAYMENTS : "cashier_receipt_id"
     ONLINE_PAYMENTS ||--o{ PAYMENTS : "online_payment_id"
+    BILLINGS ||--|{ BILLING_TAKEDOWN_REQUESTS : "billing_id"
+    CUSTOMERS ||--o{ BILLING_TAKEDOWN_REQUESTS : "customer_id"
     BILLINGS ||--o{ PAYMENT_CANCELLATIONS : "billing_id"
     CUSTOMERS ||--o{ PAYMENT_CANCELLATIONS : "customer_id"
     CUSTOMERS ||--o{ CANCELLED_TRANSACTIONS : "customer_id"

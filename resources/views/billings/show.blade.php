@@ -7,6 +7,11 @@
 <x-page-header :title="'Billing '.$billing->invoice_number"
                subtitle="{{ $billing->customer_name }} · {{ \Carbon\Carbon::create($billing->billingPeriod->year, $billing->billingPeriod->month, 1)->translatedFormat('F Y') }}">
     <x-slot:actions>
+        @if($listUrl = \App\Support\BillingListReturn::last())
+            <a href="{{ $listUrl }}" class="btn btn-secondary">
+                <i class="bx bx-arrow-back me-1" aria-hidden="true"></i>Kembali ke Daftar
+            </a>
+        @endif
         @if($billing->customer)
             <a href="{{ route('customers.billing-history', $billing->customer) }}" class="btn btn-outline-secondary">
                 <i class="bx bx-history me-1" aria-hidden="true"></i>Riwayat Pelanggan
@@ -32,6 +37,12 @@
                 <i class="bx bx-revision me-1" aria-hidden="true"></i>{{ $billing->status === 'cancelled' ? 'Terbitkan Ulang' : 'Take Down & Koreksi' }}
             </a>
         @endif
+        @elsecan('billings.takedown-request')
+        @if($billing->status === 'unpaid' && (float) $totalPaid == 0.0 && ! $pendingTakedown && ! $billing->isOpening() && ! $billing->isMitraInvoice())
+            <a href="{{ route('billings.correction', $billing) }}" class="btn btn-outline-danger">
+                <i class="bx bx-revision me-1" aria-hidden="true"></i>Ajukan Take Down
+            </a>
+        @endif
         @endcan
         @can('payments.create')
         @if($billing->status === 'unpaid')
@@ -43,12 +54,12 @@
     </x-slot:actions>
 </x-page-header>
 
-@if(session('receipt_payment_id'))
-    <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
-        <span><i class="bx bx-receipt me-1" aria-hidden="true"></i>Pembayaran tercatat. Cetak kwitansinya untuk pelanggan?</span>
-        <a href="{{ route('payments.receipt', [session('receipt_payment_id'), 'cetak' => 1]) }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">
-            <i class="bx bx-printer me-1" aria-hidden="true"></i>Cetak Kwitansi 58mm<span class="visually-hidden"> (tab baru)</span>
-        </a>
+@include('payments._receipt-alert')
+
+@if($pendingTakedown)
+    <div class="alert alert-warning" role="status">
+        <i class="bx bx-time me-1" aria-hidden="true"></i>Take down diajukan {{ $pendingTakedown->requester?->name }}, menunggu persetujuan admin: {{ $pendingTakedown->reason }}
+        @canany(['billings.takedown', 'billings.takedown-request'])<a href="{{ route('billing-takedowns.index') }}" class="alert-link">Lihat pengajuan</a>@endcanany
     </div>
 @endif
 
