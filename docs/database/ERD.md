@@ -96,6 +96,7 @@ erDiagram
     CUSTOMERS ||--|{ BILLINGS : "customer_id"
     USERS ||--o{ CUSTOMERS : "mitra_user_id"
     BILLINGS ||--|{ PAYMENTS : "billing_id"
+    USERS ||--o{ PAYMENTS : "cash_holder_id"
 ```
 
 ## Jaringan MikroTik

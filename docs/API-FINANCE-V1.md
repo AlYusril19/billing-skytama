@@ -81,7 +81,7 @@ Respons: `{"data": [...], "kursor_berikut": "..."}`; `null` berarti halaman tera
 | Field | Isi |
 |---|---|
 | `jenis` | `pembayaran` (tagihan), `deposit` (saldo pelanggan), `duitku` (online) |
-| `status` | `dikonfirmasi` atau `dibatalkan`. Hanya `dikonfirmasi` yang dihitung |
+| `status` | `dikonfirmasi`, `belum_diterima` (tunai belum diterima admin), atau `dibatalkan`. Hanya `dikonfirmasi` yang dihitung |
 | `metode` | `tunai`, `transfer`, `qris`, `lainnya`, `duitku` |
 | `rekening_tujuan` | Rekening bank (`bank-1`) atau kas tunai (`kas-1`); sama dengan id di `/rekening` |
 | `kelompok` | Kode sama = berasal dari satu penerimaan uang (kelebihan bayar, kwitansi kasir, satu kunjungan kolektor) |
@@ -108,7 +108,7 @@ dan terisi belakangan, lalu barisnya datang lagi lewat `diubah_sejak`.
 ### Ringkasan
 
 `uang_masuk` dan `uang_keluar` (`jumlah`, `banyak`, `per_rekening[]`), `dibatalkan` di keduanya (`jumlah`, `banyak`; tidak termasuk total), `duitku` (kotor, biaya, bersih,
-yang biayanya belum diketahui), dan `menunggu_pengesahan_kolektor` (keadaan saat ini, belum termasuk uang masuk). Total Duitku
+yang biayanya belum diketahui), `tunai_belum_diterima` (`jumlah`, `banyak`, `per_orang[]` menurut akun yang mencatat), dan `menunggu_pengesahan_kolektor` (keduanya keadaan saat ini, belum termasuk uang masuk). Total Duitku
 sudah termasuk di `uang_masuk`; jangan dijumlahkan lagi.
 
 ## 5. Apa yang dikirim dan tidak
@@ -116,6 +116,9 @@ sudah termasuk di `uang_masuk`; jangan dijumlahkan lagi.
 | Kejadian di billing | Di API |
 |---|---|
 | Pembayaran tagihan | `bayar-{id}` |
+| Tunai diterima operator, kasir, atau owner | `status` `belum_diterima`, `rekening_tujuan` `null` |
+| Tunai itu dicentang admin (Terima Tunai) | `id` yang sama, `dikonfirmasi`, rekening Cash Finance, `tanggal_bayar` = tanggal dicentang (WIB) |
+| Centang admin dibatalkan | `id` yang sama, kembali `belum_diterima` |
 | Transaksi apa pun dibatalkan | `id` yang sama, status `dibatalkan`, `diubah_at` baru; isi lainnya tetap |
 | Kwitansi kasir atau kelebihan bayar dibatalkan | Semua baris dengan `kelompok` yang sama ikut `dibatalkan` |
 | Deposit diterima, kelebihan bayar, titipan kasir | `deposit-{id}` |
@@ -130,7 +133,13 @@ sudah termasuk di `uang_masuk`; jangan dijumlahkan lagi.
 | Refund layanan / revenue share dibayar ulang setelah batal | Baris baru dengan `id` dan `nomor` baru; yang lama tetap `dibatalkan` |
 | Revenue share dijadikan saldo | Tidak dikirim: tidak ada uang yang berpindah |
 
-Setoran **tunai** kolektor memakai tanggal **disahkan** sebagai `tanggal_bayar`, karena saat itulah uangnya masuk kas. Laporan
+Tunai yang dicatat admin langsung `dikonfirmasi`. Barisnya selalu per pembayaran pelanggan, bukan total per hari atau per orang; admin yang
+mencentang ada di `diverifikasi`. `belum_diterima` jangan dibukukan. Kalau baris yang sudah dibukukan kembali menjadi
+`belum_diterima`, minta finance memeriksanya. Saat mengisi saldo awal, jangan hitung tunai yang belum diterima admin: barisnya
+baru `dikonfirmasi` setelah dicentang.
+
+Setoran **tunai** kolektor memakai tanggal **disahkan** sebagai `tanggal_bayar`, karena saat itulah uangnya
+masuk kas. Bila yang mengesahkan operator, uangnya menunggu centang admin dan memakai tanggal centang itu. Laporan
 pembayaran di billing tetap memakai tanggal pelanggan membayar, jadi keduanya bisa berbeda hari.
 
 ## 6. `perlu_dicek`
@@ -160,7 +169,7 @@ Baris tetap dikirim dan dihitung, tetapi datanya kurang lengkap.
   berubah; pakai `dibatalkan.pada` bila koreksinya dicatat di periode berjalan.
 - Yang tetap tidak bisa dibatalkan: kelebihan bayar lama tanpa `kelompok`, pembayaran tagihan yang pernah disesuaikan dan uangnya
   sudah dipindah ke saldo, serta refund layanan lama tanpa rincian saldo.
-- Perpindahan antar kas (mis. Cash Finance ke Brankas atau setor ke bank) tidak dicatat di billing; catat di finance.
+- Semua tunai dari billing masuk ke **satu kas**, Cash Finance. Perpindahan antar kas (mis. ke brankas owner atau setor ke bank) tidak dicatat di billing; catat di finance.
 - Beda dari teknisi: `id` berupa teks, key lewat `X-API-Key`, dan `rekening_tujuan` bisa berupa kas.
 - Endpoint lama (`/payments`, `/payments/gateway`, `/payments/transfers`, `/deposits`) saling tumpang tindih. Jangan dijumlahkan
   untuk pembukuan.

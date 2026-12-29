@@ -83,9 +83,6 @@
                         @include('collection.partials.select2')
                         @include('payments._bank-fields', ['form' => 'payment-form'])
                     </div>
-                    <div class="col-md-6">
-                        @include('finance._cash-account', ['form' => 'payment-form'])
-                    </div>
                     <div class="col-12">
                         @include('finance._proof', ['id' => 'payment-proof'])
                     </div>

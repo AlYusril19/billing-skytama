@@ -252,14 +252,14 @@ class FieldService
         }
     }
 
-    /** Sahkan setoran → Payment existing. $cashAccountId: kas penerima setoran tunai (kosong = kas bawaan). */
-    public function approve(CollectionReceipt $receipt, User $actor, ?string $note = null, ?int $cashAccountId = null): CollectionReceipt
+    /** Sahkan setoran → Payment existing. Tunainya menjadi tanggungan pengesah sampai dicentang admin (bila bukan admin). */
+    public function approve(CollectionReceipt $receipt, User $actor, ?string $note = null): CollectionReceipt
     {
         if ($receipt->collector_user_id === $actor->id) {
             throw new DomainException('Setoran tidak boleh disahkan oleh petugas yang mencatatnya.');
         }
 
-        return DB::transaction(function () use ($receipt, $actor, $note, $cashAccountId) {
+        return DB::transaction(function () use ($receipt, $actor, $note) {
             $locked = CollectionReceipt::whereKey($receipt->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== CollectionReceipt::STATUS_PENDING) {
                 throw new DomainException('Setoran ini sudah diproses ('.CollectionReceipt::STATUSES[$locked->status].').');
@@ -277,7 +277,6 @@ class FieldService
                     'sender_account_number' => $locked->sender_account_number,
                     'sender_account_name' => $locked->sender_account_name,
                     'destination_account_id' => $locked->destination_account_id,
-                    'cash_account_id' => $cashAccountId,
                     // Uang tunai kolektor baru masuk kas perusahaan saat disahkan.
                     'book_date' => $locked->payment_method === 'cash' ? now(ReceiptPrintGuard::OFFICE_TIMEZONE)->toDateString() : null,
                     'receipt_group' => $locked->visit_id ? 'kunjungan-'.$locked->visit_id : null,

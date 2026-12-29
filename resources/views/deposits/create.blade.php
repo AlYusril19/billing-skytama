@@ -64,9 +64,6 @@
             <div class="col-12">
                 @include('payments._destination-account', ['form' => 'deposit-form'])
             </div>
-            <div class="col-md-6">
-                @include('finance._cash-account', ['form' => 'deposit-form'])
-            </div>
             <div class="col-12">
                 @include('finance._proof', ['id' => 'deposit-proof'])
             </div>

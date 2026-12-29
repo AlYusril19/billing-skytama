@@ -13,7 +13,6 @@ use App\Models\User;
 use App\Services\Collection\AssignmentService;
 use App\Services\Collection\CollectionPerformanceService;
 use App\Services\Collection\FieldService;
-use App\Services\Finance\MoneyTrail;
 use App\Services\Payment\PaymentService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -212,10 +211,8 @@ class CollectionController extends Controller
 
     public function approveReceipt(Request $request, CollectionReceipt $receipt): JsonResponse
     {
-        $data = $request->validate(['cash_account_id' => MoneyTrail::incomingRules()['cash_account_id']], MoneyTrail::messages());
-
         try {
-            $receipt = $this->field->approve($receipt, $this->user($request), $request->input('review_note'), isset($data['cash_account_id']) ? (int) $data['cash_account_id'] : null);
+            $receipt = $this->field->approve($receipt, $this->user($request), $request->input('review_note'));
         } catch (DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

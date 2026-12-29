@@ -46,13 +46,8 @@
                             @if($r->collector_user_id === auth()->id())
                                 <small class="text-muted">Setoran Anda sendiri — disahkan user lain.</small>
                             @else
-                                <form action="{{ route('collection.receipts.approve', $r) }}" method="POST" class="d-inline" onsubmit="return confirm('Sahkan setoran Rp{{ number_format((float) $r->amount, 0, ',', '.') }}' + (this.cash_account_id ? ' ke ' + this.cash_account_id.selectedOptions[0].text : '') + '? Pembayaran akan dicatat ke tagihan.')">
+                                <form action="{{ route('collection.receipts.approve', $r) }}" method="POST" class="d-inline" onsubmit="return confirm('Sahkan setoran Rp{{ number_format((float) $r->amount, 0, ',', '.') }}? Pembayaran akan dicatat ke tagihan.')">
                                     @csrf
-                                    @if($r->payment_method === 'cash')
-                                        <select name="cash_account_id" class="form-select form-select-sm d-inline-block w-auto" aria-label="Kas penerima setoran {{ $r->id }}">
-                                            @foreach($cashAccounts as $cash)<option value="{{ $cash->id }}" @selected($cash->is_default)>{{ $cash->name }}</option>@endforeach
-                                        </select>
-                                    @endif
                                     <button class="btn btn-sm btn-success">Sahkan</button>
                                 </form>
                                 <form action="{{ route('collection.receipts.reject', $r) }}" method="POST" class="d-inline-flex gap-1 mt-1">

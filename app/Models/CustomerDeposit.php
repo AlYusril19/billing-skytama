@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HeldCash;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class CustomerDeposit extends Model
 {
+    use HeldCash;
+
     protected $table = 'customer_deposits';
 
     public const SOURCES = [
@@ -33,7 +37,7 @@ class CustomerDeposit extends Model
         'amount', 'allocated_amount', 'refunded_amount',
         'source', 'is_cash', 'payment_method', 'reference_number', 'destination_account_id', 'received_date', 'notes',
         'payment_id', 'online_payment_id', 'billing_id', 'idempotency_key', 'created_by',
-        'cash_account_id', 'receipt_group', 'proof_path',
+        'cash_account_id', 'cash_holder_id', 'receipt_group', 'proof_path',
     ];
 
     protected $casts = [
@@ -42,6 +46,9 @@ class CustomerDeposit extends Model
         'refunded_amount' => 'decimal:2',
         'is_cash' => 'boolean',
         'received_date' => 'date',
+        'cash_holder_id' => 'integer',
+        'cash_received_date' => 'date',
+        'verified_at' => 'datetime',
     ];
 
     /** Rekening perusahaan penerima transfer (null bila bukan transfer / data lama). */
@@ -79,6 +86,12 @@ class CustomerDeposit extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** Tanggal uang masuk kas / rekening perusahaan untuk finance. */
+    public function moneyDate(): CarbonInterface
+    {
+        return $this->cash_received_date ?? $this->received_date;
     }
 
     public function remainingAmount(): float

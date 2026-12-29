@@ -779,3 +779,16 @@ Usulan asal: `finance-by-claude/docs/USULAN-BILLING.md` K2 pilihan A.
 - Query memakai service halaman daftar, supaya hasil dan tautan "Lihat semua" selalu sama dengan daftarnya.
 - Kasir mendapat pelanggan untuk halaman loket (sama dengan pencarian di loket). Petugas kolektif hanya pelanggan tugasnya. Akun mitra hanya invoice miliknya.
 - Pesan privat tidak ikut dicari.
+
+## Terima tunai dari operator dan kasir (2026-12-29)
+
+**Masalah.** Operator bisa memilih kas penerima, dan tunai langsung dianggap masuk kas walau masih dipegang operator atau kasir.
+
+**Keputusan owner.**
+
+- Tunai tertahan di billing sampai dicentang admin, lalu masuk ke satu kas finance. Pemindahan ke brankas owner dicatat di web finance. Ini mengganti pilihan kas dari keputusan 2026-12-24.
+- Hanya admin yang mencentang, termasuk untuk tunai yang diterima owner. Karena superadmin selalu lolos `can()`, izinnya dibaca langsung dari role.
+- Satu tombol per hari untuk semua orang, dan *Terima semua* untuk beberapa hari (admin libur atau cuti). Awalnya per orang, tetapi uang bisa berpindah dulu (kasir atau owner menyerahkan ke operator), sehingga sistem tidak tahu siapa yang memegangnya.
+- Nama dan jumlah per pencatat hanya informasi untuk menelusuri. Serah terima antar orang, pengajuan setor, dan selisih tidak dicatat; kekurangan diselesaikan langsung dengan orangnya.
+- Web finance tetap menerima satu baris per pembayaran pelanggan. Tanggalnya tanggal dicentang, supaya saldo kas cocok dengan uang fisik.
+- Memakai kolom verifikasi yang sudah ada, bukan tabel setoran atau kas per orang.

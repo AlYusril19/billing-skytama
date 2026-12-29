@@ -35,6 +35,11 @@ Isi nominal sesuai uang yang diterima. Tagihan tetap berstatus *belum lunas*, da
 
 > **Penting:** nominal dan tanggal pembayaran yang sudah tersimpan **tidak bisa diubah** oleh kasir, demi keamanan keuangan. Kalau ada yang salah input, segera lapor ke admin. Jangan mencatat ulang untuk "menutupi" kesalahan.
 
+## Menyerahkan uang tunai ke admin
+
+Buka **Penagihan → Terima Tunai** untuk melihat tunai yang Anda catat dan belum diterima admin, per hari. Setelah uangnya sampai
+dan admin menekan **Terima**, jumlahnya pindah ke tab **Sudah diterima**.
+
 ## Mengajukan take down tagihan yang salah
 
 Untuk operator. Dipakai bila tagihan terbit salah karena salah input layanan dan **belum dibayar sama sekali**.

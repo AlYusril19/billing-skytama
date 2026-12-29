@@ -6,6 +6,7 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillingCorrectionController;
 use App\Http\Controllers\BillingPeriodController;
 use App\Http\Controllers\BillingTakedownRequestController;
+use App\Http\Controllers\CashHandoverController;
 use App\Http\Controllers\CashierController;
 use App\Http\Controllers\CashierOfficeController;
 use App\Http\Controllers\ChatController;
@@ -390,6 +391,12 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
     Route::post('payments/{payment}/verify', [PaymentAdminController::class, 'verify'])->middleware(['perm:payments.verify', 'throttle:action'])->name('payments.verify');
     Route::post('payments/{payment}/unverify', [PaymentAdminController::class, 'unverify'])->middleware(['perm:payments.verify', 'throttle:action'])->name('payments.unverify');
     Route::post('payments/verify-bulk', [PaymentAdminController::class, 'bulkVerify'])->middleware(['perm:payments.reconcile', 'throttle:action'])->name('payments.verify-bulk');
+    // Terima Tunai: admin mencentang tunai yang diserahkan; operator / kasir hanya melihat miliknya (dicek di service).
+    Route::middleware('perm:payments.verify,payments.create,deposits.create,collection.approve-payment,cashier.operate')->group(function () {
+        Route::get('terima-tunai', [CashHandoverController::class, 'index'])->name('cash-handover.index');
+        Route::post('terima-tunai', [CashHandoverController::class, 'receive'])->middleware('throttle:action')->name('cash-handover.receive');
+        Route::post('terima-tunai/batal', [CashHandoverController::class, 'undo'])->middleware('throttle:action')->name('cash-handover.undo');
+    });
     // Bukti uang masuk / keluar (disk privat); izin per jenis dicek di controller.
     Route::get('money-proof/{id}', MoneyProofController::class)->where('id', '[a-z-]+-\d+')->name('money-proof');
     Route::get('payments/{payment}/edit', [PaymentAdminController::class, 'edit'])->middleware('perm:payments.manage')->name('payments.edit');

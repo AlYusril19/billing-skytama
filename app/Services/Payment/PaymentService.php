@@ -3,12 +3,14 @@
 namespace App\Services\Payment;
 
 use App\Models\Billing;
+use App\Models\CashAccount;
 use App\Models\CompanyBankAccount;
 use App\Models\CustomerDeposit;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Deposit\DepositService;
+use App\Services\Finance\CashHandoverService;
 use App\Services\Finance\MoneyTrail;
 use App\Services\Notification\BillingNotifier;
 use App\Support\Banks;
@@ -84,7 +86,7 @@ class PaymentService
                 'created_by' => $userId,
                 'online_payment_id' => $data['online_payment_id'] ?? null,
                 'book_date' => $data['book_date'] ?? null,
-            ] + self::bankFields($data) + MoneyTrail::incomingFields($data));
+            ] + self::bankFields($data) + MoneyTrail::incomingFields($data, $userId));
 
             if ($amount >= $remaining) {
                 $locked->update([
@@ -167,7 +169,6 @@ class PaymentService
                     'billing_id' => $locked->id,
                     'notes' => 'Kelebihan pembayaran '.$locked->invoice_number,
                     'idempotency_key' => 'overpayment:'.$payment->id,
-                    'cash_account_id' => $payment->cash_account_id,
                     'receipt_group' => $data['receipt_group'],
                     'proof_path' => $payment->proof_path,
                 ], $userId);
@@ -224,7 +225,7 @@ class PaymentService
                 'payment_method' => $data['payment_method'] ?? null,
                 'reference_number' => $data['reference_number'] ?? null,
                 'notes' => $note,
-            ] + self::bankFields($data) + array_intersect_key($data, array_flip(['cash_account_id', 'receipt_group', 'proof_path', 'online_payment_id'])), $userId);
+            ] + self::bankFields($data) + array_intersect_key($data, array_flip(['receipt_group', 'proof_path', 'online_payment_id'])), $userId);
 
             $paid[] = [
                 'invoice_number' => $other->invoice_number,
@@ -346,15 +347,20 @@ class PaymentService
                 return $locked;
             }
 
-            $locked->forceFill($verified
-                ? ['verified_at' => now(), 'verified_by' => $actor->id, 'verification_note' => $note]
-                : ['verified_at' => null, 'verified_by' => null, 'verification_note' => $note])->save();
+            $locked->forceFill(CashHandoverService::marks($verified, $actor, $note));
+            // Tunai dari operator / kasir / owner: centang ini berarti uangnya sudah diterima finance.
+            if ($locked->cash_holder_id !== null) {
+                app(CashHandoverService::class)->ensureCanReceive($actor);
+                $locked->cash_received_date = $verified ? CashHandoverService::today() : null;
+            }
+            $locked->save();
 
             $this->audit->record($verified ? 'payment.verified' : 'payment.unverified', 'payments', $locked, $old, [
                 'verified_at' => $locked->verified_at?->toDateTimeString(),
                 'verified_by' => $locked->verified_by,
                 'note' => $note,
                 'payment_method' => $locked->payment_method,
+                'cash_holder_id' => $locked->cash_holder_id,
                 'sender_bank' => $locked->sender_bank,
                 'destination_account_id' => $locked->destination_account_id,
                 'reference_number' => $locked->reference_number,
@@ -377,7 +383,7 @@ class PaymentService
 
         return DB::transaction(function () use ($payment, $data, $actor) {
             $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
-            $fields = ['payment_method', 'reference_number', 'notes', 'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'transfer_date', 'destination_account_id', 'cash_account_id', 'proof_path'];
+            $fields = ['payment_method', 'reference_number', 'notes', 'sender_bank', 'sender_bank_name', 'sender_account_number', 'sender_account_name', 'transfer_date', 'destination_account_id', 'cash_account_id', 'cash_holder_id', 'proof_path'];
             $old = collect($locked->only($fields))->map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : $v)->all();
 
             $bank = self::bankFields($data);
@@ -391,8 +397,10 @@ class PaymentService
                 'sender_account_name' => $bank['sender_account_name'] ?? null,
                 'transfer_date' => $bank['transfer_date'] ?? null,
                 'destination_account_id' => $bank['destination_account_id'] ?? null,
-                'cash_account_id' => $data['payment_method'] !== 'cash' ? null
-                    : MoneyTrail::incomingFields(['cash_account_id' => $data['cash_account_id'] ?? $locked->cash_account_id] + $data)['cash_account_id'],
+                'cash_account_id' => $data['payment_method'] !== 'cash' ? null : ($locked->cash_account_id ?? CashAccount::defaultId()),
+                // Tetap tunai: pemegangnya tidak berubah. Baru menjadi tunai: tanggungan yang mencatatnya.
+                'cash_holder_id' => $data['payment_method'] === 'cash' && $locked->payment_method === 'cash' ? $locked->cash_holder_id
+                    : CashHandoverService::holderFor($data['payment_method'], $locked->created_by),
                 'proof_path' => $data['proof_path'] ?? $locked->proof_path,
             ]);
             $new = collect($locked->only($fields))->map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : $v)->all();
@@ -401,9 +409,11 @@ class PaymentService
                 return $locked;
             }
 
-            $wasVerified = $locked->verified_at !== null;
+            // Tunai yang sudah diterima finance tetap diterima: yang berubah hanya keterangannya.
+            $stillReceived = $locked->cash_holder_id !== null && $locked->cash_received_date !== null;
+            $wasVerified = $locked->verified_at !== null && ! $stillReceived;
             if ($wasVerified) {
-                $locked->forceFill(['verified_at' => null, 'verified_by' => null, 'verification_note' => 'Verifikasi dibatalkan karena info pembayaran diubah']);
+                $locked->forceFill(['verified_at' => null, 'verified_by' => null, 'verification_note' => 'Verifikasi dibatalkan karena info pembayaran diubah', 'cash_received_date' => null]);
             }
             $locked->save();
 

@@ -1,6 +1,6 @@
 # Matriks Role & Permission (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-28 08:28 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-29 09:42 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
 Total **83 permission** dalam 24 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`, `kasir-magang`.
@@ -58,10 +58,10 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
 |---|---|---|---|---|---|---|---|---|
 | `payments.view` | Lihat daftar & laporan seluruh pembayaran | ✓ | ✓ D | ✓ D |  |  |  | 8 route |
-| `payments.create` | Catat pembayaran langsung (tanpa persetujuan) | ✓ | ✓ D | ✓ D |  |  |  | 8 route |
+| `payments.create` | Catat pembayaran langsung (tanpa persetujuan) | ✓ | ✓ D | ✓ D |  |  |  | 11 route |
 | `payments.online` | Buat link & pantau pembayaran online (Duitku) | ✓ | ✓ D | ✓ D |  |  |  | 9 route |
-| `collection.approve-payment` | Sahkan / tolak setoran petugas kolektif menjadi pembayaran | ✓ | ✓ D | ✓ D |  |  |  | 12 route |
-| `payments.verify` | Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank) | ✓ | ✓ D |  |  |  |  | 3 route |
+| `collection.approve-payment` | Sahkan / tolak setoran petugas kolektif menjadi pembayaran | ✓ | ✓ D | ✓ D |  |  |  | 15 route |
+| `payments.verify` | Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank) | ✓ | ✓ D |  |  |  |  | 6 route |
 | `payments.manage` | Ubah info pembayaran (bank asal, referensi, catatan) & batalkan transaksi salah catat (transaksi mitra menunggu persetujuan) | ✓ | ✓ D |  |  |  |  | 10 route |
 | `payments.cancel-approve` | Setujui / tolak pembatalan transaksi mitra yang salah catat, termasuk revenue share (untuk superadmin / owner) | ✓ |  |  |  |  |  | 7 route |
 | `payments.reconcile` | Rekonsiliasi bank (rekap per bank & verifikasi massal) | ✓ | ✓ D |  |  |  |  | 1 route |
@@ -71,7 +71,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
 |---|---|---|---|---|---|---|---|---|
-| `cashier.operate` | Layani pembayaran tunai di loket, cetak kwitansi 58mm & lihat laporan kas sendiri hari ini | ✓ | ✓ D | ✓ D |  | ✓ D | ✓ D | 12 route |
+| `cashier.operate` | Layani pembayaran tunai di loket, cetak kwitansi 58mm & lihat laporan kas sendiri hari ini | ✓ | ✓ D | ✓ D |  | ✓ D | ✓ D | 15 route |
 | `cashier.report` | Lihat laporan kas semua kasir (semua tanggal) | ✓ | ✓ D |  |  |  |  | 6 route |
 
 ## Kwitansi
@@ -85,7 +85,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | Permission | Arti | superadmin | admin | operator | kolektif | kasir | kasir-magang | Dipakai di route |
 |---|---|---|---|---|---|---|---|---|
 | `deposits.view` | Lihat saldo, riwayat deposit & alokasi | ✓ | ✓ D | ✓ D |  |  |  | 8 route |
-| `deposits.create` | Catat deposit pelanggan | ✓ | ✓ D | ✓ D |  |  |  | 6 route |
+| `deposits.create` | Catat deposit pelanggan | ✓ | ✓ D | ✓ D |  |  |  | 9 route |
 | `deposits.allocate` | Alokasikan saldo ke tagihan | ✓ | ✓ D |  |  |  |  | 2 route |
 | `deposits.refund` | Refund saldo pelanggan | ✓ | ✓ D |  |  |  |  | 6 route |
 

@@ -480,6 +480,9 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | GET | `/take-down-tagihan` | billing-takedowns.index | billings.takedown / billings.takedown-request |  | BillingTakedownRequest@index |
 | POST | `/take-down-tagihan/{takedown}/setujui` | billing-takedowns.approve | billings.takedown | action | BillingTakedownRequest@approve |
 | POST | `/take-down-tagihan/{takedown}/tolak` | billing-takedowns.reject | billings.takedown | action | BillingTakedownRequest@reject |
+| GET | `/terima-tunai` | cash-handover.index | payments.verify / payments.create / deposits.create / collection.approve-payment / cashier.operate |  | CashHandover@index |
+| POST | `/terima-tunai` | cash-handover.receive | payments.verify / payments.create / deposits.create / collection.approve-payment / cashier.operate | action | CashHandover@receive |
+| POST | `/terima-tunai/batal` | cash-handover.undo | payments.verify / payments.create / deposits.create / collection.approve-payment / cashier.operate | action | CashHandover@undo |
 | PUT | `/theme` | theme.update | _login_ | theme | Theme@update |
 | GET | `/unduh/kolektif` | kolektif.download | _publik_ | public-api | KolektifApp@download |
 

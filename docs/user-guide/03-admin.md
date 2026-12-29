@@ -97,6 +97,18 @@ Pengajuan yang tagihannya sudah telanjur dibayar tidak bisa disetujui; tolak saj
 
 Pelanggan yang memang **pindah paket** (bukan salah input) tetap memakai **Ubah Paket**.
 
+## 2d. Menerima tunai dari operator dan kasir
+
+1. Buka **Penagihan → Terima Tunai**. Satu kotak berisi seluruh tunai satu hari, dengan jumlah per orang yang mencatatnya.
+2. Hitung uangnya, cocokkan dengan total hari itu. Tekan nama orangnya untuk melihat pelanggannya.
+3. Tekan **Terima**, sebaiknya setelah loket tutup. Uangnya masuk kas finance dan terkirim ke web finance.
+
+- Habis libur atau cuti? Tekan **Terima semua** untuk menerima semua hari yang menunggu, termasuk hari ini.
+- Uangnya kurang? Lihat jumlah per orang, lalu selesaikan langsung dengan orangnya. Uang yang berpindah tangan dulu (mis. kasir ke
+  operator) tetap tertulis atas nama yang mencatat.
+- Salah tekan? Buka tab **Sudah diterima**, cari harinya, tulis alasannya, lalu **Batalkan penerimaan**. Beri tahu finance.
+- Tunai yang Anda catat sendiri langsung masuk kas finance.
+
 ## 3. Review Suspend: bersikap tegas tapi manusiawi
 
 Pelanggan muncul di **Review Suspend** setelah melewati jatuh tempo lebih dari batas hari di Konfigurasi (bawaan 15 hari). Jatuh tempo bisa diberi jarak dari tanggal tagih di Konfigurasi (*Jatuh tempo (hari setelah tanggal tagihan)*), mis. tagihan tanggal 5 jatuh tempo tanggal 15. Untuk tiap pelanggan Anda punya dua pilihan:
@@ -211,7 +223,7 @@ Menu **Master Data → Rekening Perusahaan** (hak *Kelola rekening perusahaan*).
 - Rekening yang sudah dipakai tidak bisa dihapus dan bank/nomornya terkunci. Bila rekening tidak dipakai lagi, ubah statusnya menjadi **Nonaktif** (riwayat tetap utuh).
 - Ikon daftar di tiap baris membuka Laporan Pembayaran yang difilter ke rekening itu.
 - **Putus layanan**: hari yang sudah dibayar tetapi tidak terpakai menjadi saldo. Saldo dipakai dulu untuk tunggakan, sisanya masuk **Refund Pelanggan** untuk dibayarkan kembali.
-- **Uang tunai**: pilih kas yang menerima uangnya, **Cash Finance** atau **Kas Brankas**.
+- **Uang tunai**: semuanya masuk ke satu kas, **Cash Finance**. Yang diterima operator atau kasir masuk setelah Anda menekan **Terima** (lihat 2d).
 - **Membayar refund**: pilih dari rekening atau kas mana uangnya diambil. Untuk transfer, lampirkan foto bukti.
 
 ## 8. Notifikasi WhatsApp

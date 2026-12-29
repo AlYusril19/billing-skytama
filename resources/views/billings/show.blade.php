@@ -291,7 +291,9 @@
                                             @if($payment->sender_account_name || $payment->sender_account_number)<small class="d-block text-muted">{{ trim($payment->sender_account_name.' '.$payment->sender_account_number) }}</small>@endif
                                             @if($payment->transfer_date)<small class="d-block text-muted">transfer {{ $payment->transfer_date->format('d/m/Y') }}</small>@endif
                                         @endif
-                                        @if($payment->cash_account_id)
+                                        @if($payment->isCashPending())
+                                            <small class="d-block text-warning">belum diterima finance</small>
+                                        @elseif($payment->cash_account_id)
                                             <small class="d-block text-muted">ke {{ $payment->cashAccount?->name }}</small>
                                         @endif
                                         @if($payment->proof_path)
@@ -327,11 +329,11 @@
                                             @endunless
                                             <x-comment-link :subject="$payment" label="Diskusi pembayaran" />
                                             @can('payments.verify')
-                                                @unless($payment->isVerified())
+                                                @if(! $payment->isVerified() && $payment->canBeVerifiedBy(auth()->user()))
                                                     <form action="{{ route('payments.verify', $payment) }}" method="POST" class="d-inline">@csrf
                                                         <button class="btn btn-sm btn-icon btn-outline-success" title="Tandai terverifikasi" aria-label="Verifikasi pembayaran"><i class="bx bx-check" aria-hidden="true"></i></button>
                                                     </form>
-                                                @endunless
+                                                @endif
                                             @endcan
                                             @can('payments.manage')
                                                 @unless(in_array($payment->payment_method, ['deposit', 'duitku'], true))

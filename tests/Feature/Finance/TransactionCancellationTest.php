@@ -50,6 +50,9 @@ class TransactionCancellationTest extends FinanceTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Tunai yang dicatat admin langsung masuk kas finance; yang dipegang operator / kasir diuji di CashHandoverTest.
+        $this->user = User::factory()->withBillingRole(Permissions::SUPERADMIN)->withBillingRole(Permissions::ADMIN)->create();
+        $this->actingAs($this->user);
         config(['services.billing_api.key' => 'k', 'services.billing_api.permissions' => 'finance.read']);
         $this->travelTo('2026-11-20 10:00:00');
         $this->owner = User::factory()->withBillingRole(Permissions::SUPERADMIN)->create(['name' => 'Owner']);

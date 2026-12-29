@@ -99,7 +99,12 @@ class PaymentController extends Controller
         $verified = $request->boolean('verified', true);
         abort_if(! $verified && blank($data['verification_note'] ?? null), 422, 'Alasan pembatalan verifikasi wajib diisi.');
 
-        $payment = $this->paymentService->verify($payment, $request->user() ?? abort(403, 'Butuh login user.'), $data['verification_note'] ?? null, $verified);
+        $user = $request->user() ?? abort(403, 'Butuh login user.');
+        try {
+            $payment = $this->paymentService->verify($payment, $user, $data['verification_note'] ?? null, $verified);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        }
 
         return response()->json(['message' => $verified ? 'Pembayaran diverifikasi.' : 'Verifikasi dibatalkan.', 'data' => new PaymentResource($payment->load('verifier'))]);
     }
@@ -111,7 +116,7 @@ class PaymentController extends Controller
             'payment_method' => ['required', Rule::in(array_keys(Payment::METHODS))],
             'reference_number' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
-        ] + PaymentService::bankRules(keepDestinationId: $payment->destination_account_id) + MoneyTrail::incomingRules($payment->cash_account_id), PaymentService::bankMessages());
+        ] + PaymentService::bankRules(keepDestinationId: $payment->destination_account_id) + MoneyTrail::incomingRules(), PaymentService::bankMessages());
 
         try {
             $user = $request->user() ?? abort(403, 'Butuh login user.');

@@ -1,6 +1,6 @@
 # Skema Database (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-28 06:01.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_schema.php` dari struktur aktual database `by_claude_billing` pada 2026-12-29 09:42.
 > Penjelasan konsep, aturan & alur transaksi: [DATABASE.md](../DATABASE.md). Diagram relasi: [ERD.md](ERD.md).
 
 Total **87 tabel**. Kolom `Kunci`: PRI = primary key, UNI = unik, MUL = ter-index / foreign key.
@@ -718,10 +718,12 @@ Model: `App\Models\Payment`
 | `book_date` | date | ya |  |  |
 | `receipt_group` | varchar(40) | ya |  |  |
 | `proof_path` | varchar(255) | ya |  |  |
+| `cash_holder_id` | bigint(20) unsigned | ya |  | MUL |
+| `cash_received_date` | date | ya |  |  |
 
-**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `cash_account_id` → `cash_accounts.id` (on delete restrict); `cashier_receipt_id` → `cashier_receipts.id` (on delete set null); `created_by` → `users.id` (on delete set null); `destination_account_id` → `company_bank_accounts.id` (on delete restrict); `online_payment_id` → `online_payments.id` (on delete set null); `verified_by` → `users.id` (on delete set null)
+**Foreign key:** `billing_id` → `billings.id` (on delete cascade); `cash_account_id` → `cash_accounts.id` (on delete restrict); `cash_holder_id` → `users.id` (on delete restrict); `cashier_receipt_id` → `cashier_receipts.id` (on delete set null); `created_by` → `users.id` (on delete set null); `destination_account_id` → `company_bank_accounts.id` (on delete restrict); `online_payment_id` → `online_payments.id` (on delete set null); `verified_by` → `users.id` (on delete set null)
 
-**Index:** `payments_bank_filter_idx` (payment_method,sender_bank,payment_date); `payments_billing_id_foreign` (billing_id); `payments_cashier_receipt_id_foreign` (cashier_receipt_id); `payments_cash_account_id_foreign` (cash_account_id); `payments_created_by_foreign` (created_by); `payments_destination_date_idx` (destination_account_id,payment_date); `payments_online_payment_id_foreign` (online_payment_id); `payments_payment_date_index` (payment_date); `payments_updated_at_idx` (updated_at); `payments_verified_at_index` (verified_at); `payments_verified_by_foreign` (verified_by)
+**Index:** `payments_bank_filter_idx` (payment_method,sender_bank,payment_date); `payments_billing_id_foreign` (billing_id); `payments_cashier_receipt_id_foreign` (cashier_receipt_id); `payments_cash_account_id_foreign` (cash_account_id); `payments_cash_holder_id_foreign` (cash_holder_id); `payments_created_by_foreign` (created_by); `payments_destination_date_idx` (destination_account_id,payment_date); `payments_online_payment_id_foreign` (online_payment_id); `payments_payment_date_index` (payment_date); `payments_updated_at_idx` (updated_at); `payments_verified_at_index` (verified_at); `payments_verified_by_foreign` (verified_by)
 
 ### company_bank_accounts
 
@@ -823,10 +825,15 @@ Model: `App\Models\CustomerDeposit`
 | `cash_account_id` | bigint(20) unsigned | ya |  | MUL |
 | `receipt_group` | varchar(40) | ya |  |  |
 | `proof_path` | varchar(255) | ya |  |  |
+| `cash_holder_id` | bigint(20) unsigned | ya |  | MUL |
+| `cash_received_date` | date | ya |  |  |
+| `verified_at` | timestamp | ya |  |  |
+| `verified_by` | bigint(20) unsigned | ya |  | MUL |
+| `verification_note` | varchar(500) | ya |  |  |
 
-**Foreign key:** `billing_id` → `billings.id` (on delete set null); `cash_account_id` → `cash_accounts.id` (on delete restrict); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete restrict); `destination_account_id` → `company_bank_accounts.id` (on delete restrict); `online_payment_id` → `online_payments.id` (on delete set null); `payment_id` → `payments.id` (on delete set null)
+**Foreign key:** `billing_id` → `billings.id` (on delete set null); `cash_account_id` → `cash_accounts.id` (on delete restrict); `cash_holder_id` → `users.id` (on delete restrict); `created_by` → `users.id` (on delete set null); `customer_id` → `customers.id` (on delete restrict); `customer_service_id` → `customer_services.id` (on delete restrict); `destination_account_id` → `company_bank_accounts.id` (on delete restrict); `online_payment_id` → `online_payments.id` (on delete set null); `payment_id` → `payments.id` (on delete set null); `verified_by` → `users.id` (on delete set null)
 
-**Index:** `customer_deposits_billing_id_foreign` (billing_id); `customer_deposits_cash_account_id_foreign` (cash_account_id); `customer_deposits_created_by_foreign` (created_by); `customer_deposits_customer_id_received_date_index` (customer_id,received_date); `customer_deposits_customer_service_id_foreign` (customer_service_id); UNIQUE `customer_deposits_deposit_number_unique` (deposit_number); `customer_deposits_destination_account_id_foreign` (destination_account_id); UNIQUE `customer_deposits_idempotency_key_unique` (idempotency_key); `customer_deposits_online_payment_id_foreign` (online_payment_id); `customer_deposits_payment_id_foreign` (payment_id); `customer_deposits_received_date_index` (received_date); `customer_deposits_updated_at_idx` (updated_at)
+**Index:** `customer_deposits_billing_id_foreign` (billing_id); `customer_deposits_cash_account_id_foreign` (cash_account_id); `customer_deposits_cash_holder_id_foreign` (cash_holder_id); `customer_deposits_created_by_foreign` (created_by); `customer_deposits_customer_id_received_date_index` (customer_id,received_date); `customer_deposits_customer_service_id_foreign` (customer_service_id); UNIQUE `customer_deposits_deposit_number_unique` (deposit_number); `customer_deposits_destination_account_id_foreign` (destination_account_id); UNIQUE `customer_deposits_idempotency_key_unique` (idempotency_key); `customer_deposits_online_payment_id_foreign` (online_payment_id); `customer_deposits_payment_id_foreign` (payment_id); `customer_deposits_received_date_index` (received_date); `customer_deposits_updated_at_idx` (updated_at); `customer_deposits_verified_by_foreign` (verified_by)
 
 ### deposit_allocations
 

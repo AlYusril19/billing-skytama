@@ -147,6 +147,7 @@ class FinanceFeed
     {
         $groups = fn (string $source, string $method, string $bank, string $cash) => $this->between($this->query($source), $source, $from, $to)
             ->when(in_array($source, ['refund-layanan', 'revenue-share'], true), fn (Builder $q) => $q->where('status', 'paid'))
+            ->when(in_array($source, ['bayar', 'deposit'], true), fn (Builder $q) => $q->notCashPending())
             ->toBase()->selectRaw("$method as metode, $bank as bank_id, $cash as kas_id, COUNT(*) as banyak, SUM(ROUND(amount)) as jumlah")
             ->groupBy('metode', 'bank_id', 'kas_id')->get();
 
@@ -185,7 +186,24 @@ class FinanceFeed
             ],
             'uang_keluar' => $this->totals($out) + ['dibatalkan' => $cancelled(['refund-batal', 'refund-layanan', 'revenue-share'])],
             // Keadaan saat ini (bukan per periode): sudah diterima petugas, belum disahkan.
+            'tunai_belum_diterima' => $this->heldCash(),
             'menunggu_pengesahan_kolektor' => ['jumlah' => (int) $field->jumlah, 'banyak' => (int) $field->banyak],
+        ];
+    }
+
+    /** Tunai yang belum diterima admin, per akun yang mencatatnya. */
+    private function heldCash(): array
+    {
+        $rows = collect(['bayar', 'deposit'])->flatMap(fn (string $source) => $this->query($source)->cashPending()->toBase()
+            ->selectRaw('cash_holder_id, COUNT(*) as banyak, SUM(ROUND(amount)) as jumlah')->groupBy('cash_holder_id')->get());
+        $names = User::query()->whereKey($rows->pluck('cash_holder_id')->unique()->all())->pluck('name', 'id');
+
+        return [
+            'jumlah' => (int) $rows->sum('jumlah'),
+            'banyak' => (int) $rows->sum('banyak'),
+            'per_orang' => $rows->groupBy('cash_holder_id')->map(fn (Collection $same, $id) => [
+                'id' => (int) $id, 'nama' => $names->get($id), 'jumlah' => (int) $same->sum('jumlah'), 'banyak' => (int) $same->sum('banyak'),
+            ])->values()->all(),
         ];
     }
 
@@ -253,11 +271,11 @@ class FinanceFeed
                 ->when($to, fn (Builder $q) => $q->where($time, '<', $local(Carbon::parse($to)->addDay()->toDateString())));
         }
         $date = [
-            'bayar' => 'COALESCE(payments.book_date, payments.payment_date)',
+            'bayar' => 'COALESCE(payments.cash_received_date, payments.book_date, payments.payment_date)',
             'bayar-batal' => 'cancelled_transactions.transaction_date',
             'deposit-batal' => 'cancelled_transactions.transaction_date',
             'refund-batal' => 'cancelled_transactions.transaction_date',
-            'deposit' => 'customer_deposits.received_date',
+            'deposit' => 'COALESCE(customer_deposits.cash_received_date, customer_deposits.received_date)',
             'refund' => 'deposit_refunds.refund_date',
             'refund-layanan' => 'service_refunds.paid_date',
         ][$source];
@@ -287,7 +305,7 @@ class FinanceFeed
 
         [$relations, $shape] = match ($source) {
             'bayar' => [$billing + ['creator:id,name', 'verifier:id,name', 'destinationAccount', 'cashAccount'], $this->payment(...)],
-            'deposit' => [['customer' => $customer, 'creator:id,name', 'destinationAccount', 'cashAccount'], $this->deposit(...)],
+            'deposit' => [['customer' => $customer, 'creator:id,name', 'verifier:id,name', 'destinationAccount', 'cashAccount'], $this->deposit(...)],
             'duitku' => [['customer' => $customer, 'creator:id,name', 'payment.billing' => $billing['billing'], 'payments.billing' => $billing['billing'], 'deposit',
                 'billing' => $billing['billing']], $this->online(...)],
             'refund' => [['deposit.customer' => $customer, 'creator:id,name', 'sourceAccount', 'sourceCash'], $this->depositRefund(...)],
@@ -343,12 +361,11 @@ class FinanceFeed
         $sender = array_filter([$p->sender_account_name, $p->sender_bank, $p->sender_account_number]);
 
         return $this->incoming($p, 'bayar', 'pembayaran', [
-            'tanggal_bayar' => $this->date($p->book_date ?? $p->payment_date),
+            'tanggal_bayar' => $this->date($p->moneyDate()),
             'tanggal_transfer' => $this->date($p->transfer_date),
             'tagihan' => $p->billing ? ['id' => $p->billing->id, 'nomor' => $p->billing->invoice_number] : null,
             'pelanggan' => $this->customer($p->billing?->customer, $p->billing?->customer_id, $p->billing?->customer_name),
             'pengirim' => $sender ? ['nama' => $p->sender_account_name, 'bank' => $p->bankLabel(), 'rekening' => $p->sender_account_number] : null,
-            'diverifikasi' => $p->verified_at ? $this->actor($p->verifier, $p->verified_by, $p->verified_at) : null,
         ], match (true) {
             $method === Payment::METHOD_DEPOSIT => ['deposit_tanpa_saldo'],
             $method === 'duitku' => ['duitku_tanpa_transaksi'],
@@ -359,12 +376,11 @@ class FinanceFeed
     private function deposit(CustomerDeposit $d): array
     {
         return $this->incoming($d, 'deposit', 'deposit', [
-            'tanggal_bayar' => $this->date($d->received_date),
+            'tanggal_bayar' => $this->date($d->moneyDate()),
             'tanggal_transfer' => null,
             'tagihan' => null,
             'pelanggan' => $this->customer($d->customer, $d->customer_id),
             'pengirim' => null,
-            'diverifikasi' => null,
         ], $d->payment_method === 'duitku' ? ['duitku_tanpa_transaksi'] : []);
     }
 
@@ -385,7 +401,8 @@ class FinanceFeed
         return [
             'id' => $prefix.'-'.$m->id,
             'jenis' => $kind,
-            'status' => 'dikonfirmasi',
+            // Tunai dari operator / kasir / owner belum menjadi uang masuk sampai diterima admin.
+            'status' => $m->isCashPending() ? 'belum_diterima' : 'dikonfirmasi',
             'metode' => $this->method($method),
             'jumlah' => $this->rupiah($m->amount),
             'tanggal_bayar' => $own['tanggal_bayar'],
@@ -393,13 +410,13 @@ class FinanceFeed
             'tanggal_transfer' => $own['tanggal_transfer'],
             'tagihan' => $own['tagihan'],
             'pelanggan' => $own['pelanggan'],
-            'rekening_tujuan' => $this->account($m->destinationAccount ?? $m->cashAccount),
+            'rekening_tujuan' => $m->isCashPending() ? null : $this->account($m->destinationAccount ?? $m->cashAccount),
             'pengirim' => $own['pengirim'],
             'nomor_referensi' => $m->reference_number,
             'kelompok' => $m->receipt_group,
             'catatan' => $m->notes,
             'dicatat' => $this->actor($m->creator, $m->created_by, $m->created_at),
-            'diverifikasi' => $own['diverifikasi'],
+            'diverifikasi' => $m->verified_at ? $this->actor($m->verifier, $m->verified_by, $m->verified_at) : null,
             'dibatalkan' => null,
             'ada_bukti' => filled($m->proof_path),
             'perlu_dicek' => [...$checks, ...$this->fraction($m->amount)],

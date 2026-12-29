@@ -37,9 +37,6 @@
                 @include('collection.partials.select2')
                 @include('payments._bank-fields', ['form' => 'payment-edit-form', 'payment' => $payment])
             </div>
-            <div class="col-md-6">
-                @include('finance._cash-account', ['form' => 'payment-edit-form', 'selected' => $payment->cash_account_id, 'method' => $payment->payment_method])
-            </div>
             <div class="col-12">
                 @include('finance._proof', ['id' => 'payment-proof', 'label' => $payment->proof_path ? 'Ganti foto bukti (opsional)' : 'Foto bukti (opsional)'])
                 @if($payment->proof_path)

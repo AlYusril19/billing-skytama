@@ -9,7 +9,6 @@ use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Throwable;
 
 /**
@@ -23,12 +22,10 @@ class MoneyTrail
 
     private const PROOF_RULES = ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'];
 
-    /** Isian tambahan uang masuk. $keepCashId: kas nonaktif yang sedang dipakai tetap boleh. */
-    public static function incomingRules(?int $keepCashId = null): array
+    /** Isian tambahan uang masuk. Kas tidak bisa dipilih: semua tunai masuk ke kas bawaan (owner 2026-12-29). */
+    public static function incomingRules(): array
     {
         return [
-            'cash_account_id' => ['nullable', 'integer', Rule::exists('cash_accounts', 'id')
-                ->where(fn ($q) => $q->where(fn ($q) => $q->where('is_active', true)->when($keepCashId, fn ($q, $id) => $q->orWhere('id', $id))))],
             'proof' => ['nullable', ...self::PROOF_RULES],
         ];
     }
@@ -64,7 +61,6 @@ class MoneyTrail
     public static function messages(): array
     {
         return [
-            'cash_account_id.exists' => 'Kas tidak ditemukan atau sudah nonaktif.',
             'source.required' => 'Pilih rekening atau kas sumber uangnya.',
             'proof.required' => 'Lampirkan foto bukti transfer.',
             'proof.uploaded' => 'Bukti gagal terkirim (berkas terlalu besar). Kirim screenshot atau foto yang lebih kecil.',
@@ -73,11 +69,14 @@ class MoneyTrail
         ];
     }
 
-    /** Kolom jejak untuk payments / customer_deposits. Tunai tanpa pilihan kas masuk ke kas bawaan. */
-    public static function incomingFields(array $data): array
+    /** Kolom jejak untuk payments / customer_deposits. $userId: penerima uangnya (pemegang tunai sampai dicentang admin). */
+    public static function incomingFields(array $data, ?int $userId): array
     {
+        $method = $data['payment_method'] ?? null;
+
         return [
-            'cash_account_id' => ($data['payment_method'] ?? null) === 'cash' ? (int) ($data['cash_account_id'] ?? 0) ?: CashAccount::defaultId() : null,
+            'cash_account_id' => $method === 'cash' ? CashAccount::defaultId() : null,
+            'cash_holder_id' => CashHandoverService::holderFor($method, $userId),
             'receipt_group' => $data['receipt_group'] ?? null,
             'proof_path' => $data['proof_path'] ?? null,
         ];

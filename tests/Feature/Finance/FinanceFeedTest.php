@@ -43,6 +43,9 @@ class FinanceFeedTest extends FinanceTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Tunai yang dicatat admin langsung masuk kas finance; yang dipegang operator / kasir diuji di CashHandoverTest.
+        $this->user = User::factory()->withBillingRole(Permissions::SUPERADMIN)->withBillingRole(Permissions::ADMIN)->create();
+        $this->actingAs($this->user);
         Storage::fake('local');
         config(['services.billing_api.key' => 'k', 'services.billing_api.permissions' => 'finance.read']);
         $this->travelTo('2026-11-20 10:00:00');
@@ -206,13 +209,13 @@ class FinanceFeedTest extends FinanceTestCase
         }
     }
 
-    public function test_overpayment_in_cash_keeps_the_chosen_cash_account_on_every_row(): void
+    public function test_cash_always_goes_to_the_finance_cash_account(): void
     {
         [, [$first]] = $this->customerWithBills(2);
         $vault = CashAccount::where('name', 'Kas Brankas')->sole();
-        $this->pay($first, 350000, 'cash', ['cash_account_id' => $vault->id]);
+        $this->pay($first, 350000, 'cash', ['cash_account_id' => $vault->id]); // pilihan kas dari klien lama diabaikan
 
-        $this->assertSame(['kas-'.$vault->id], array_values(array_unique(array_column(array_column($this->rows(), 'rekening_tujuan'), 'id'))));
+        $this->assertSame(['kas-'.CashAccount::defaultId()], array_values(array_unique(array_column(array_column($this->rows(), 'rekening_tujuan'), 'id'))));
     }
 
     // ── Duitku ──
@@ -282,19 +285,18 @@ class FinanceFeedTest extends FinanceTestCase
     {
         [, [$billing]] = $this->customerWithBills();
         $collector = $this->makeUser();
-        $vault = CashAccount::where('name', 'Kas Brankas')->sole();
         $receipt = CollectionReceipt::create(['billing_id' => $billing->id, 'collector_user_id' => $collector->id, 'amount' => 150000, 'received_at' => '2026-11-15',
             'payment_method' => 'cash', 'proof_path' => 'collection/x.jpg', 'status' => 'pending'] + $this->receiptOwner($billing, $collector));
 
         $this->assertSame([], $this->rows());
         $this->getJson('/api/v1/finance/ringkasan?dari=2026-11-01&sampai=2026-11-30', self::KEY)->assertJsonPath('data.menunggu_pengesahan_kolektor.jumlah', 150000);
 
-        app(FieldService::class)->approve($receipt, $this->user, null, $vault->id);
+        app(FieldService::class)->approve($receipt, $this->user);
 
         $rows = $this->rows();
         $this->assertCount(1, $rows);
         $this->assertSame('2026-11-20', $rows[0]['tanggal_bayar']);
-        $this->assertSame('kas-'.$vault->id, $rows[0]['rekening_tujuan']['id']);
+        $this->assertSame('kas-'.CashAccount::defaultId(), $rows[0]['rekening_tujuan']['id']);
         $this->assertTrue($rows[0]['ada_bukti']);
         $this->assertSame('2026-11-15', Payment::sole()->payment_date->toDateString(), 'tanggal di laporan lama tidak berubah');
         $this->getJson('/api/v1/finance/ringkasan?dari=2026-11-20&sampai=2026-11-20', self::KEY)
@@ -442,22 +444,20 @@ class FinanceFeedTest extends FinanceTestCase
 
     // ── Pencatatan di form ──
 
-    public function test_payment_form_and_edit_store_cash_account_and_proof(): void
+    public function test_payment_form_and_edit_store_proof_and_ignore_a_chosen_cash_account(): void
     {
         [, [$billing]] = $this->customerWithBills();
         $vault = CashAccount::where('name', 'Kas Brankas')->sole();
-        $this->post(route('billings.payments.store', $billing), ['amount' => 150000, 'payment_date' => '2026-11-20', 'payment_method' => 'cash', 'cash_account_id' => 999])
-            ->assertSessionHasErrors('cash_account_id');
         $this->post(route('billings.payments.store', $billing), ['amount' => 150000, 'payment_date' => '2026-11-20', 'payment_method' => 'cash', 'cash_account_id' => $vault->id,
             'proof' => UploadedFile::fake()->create('nota.pdf', 10, 'application/pdf')])->assertSessionHasNoErrors();
 
         $payment = Payment::sole();
-        $this->assertSame($vault->id, $payment->cash_account_id);
+        $this->assertSame(CashAccount::defaultId(), $payment->cash_account_id);
         Storage::disk('local')->assertExists($payment->proof_path);
 
         // Ubah info tanpa memilih kas / bukti: keduanya tetap.
         $this->put(route('payments.update', $payment), ['payment_method' => 'cash', 'notes' => 'dicek'])->assertSessionHasNoErrors();
-        $this->assertSame([$vault->id, $payment->proof_path], [$payment->fresh()->cash_account_id, $payment->fresh()->proof_path]);
+        $this->assertSame([CashAccount::defaultId(), $payment->proof_path], [$payment->fresh()->cash_account_id, $payment->fresh()->proof_path]);
 
         // Gagal disimpan (tagihan sudah lunas): berkas ikut dibersihkan.
         $this->post(route('billings.payments.store', $billing), ['amount' => 1000, 'payment_date' => '2026-11-20', 'payment_method' => 'cash', 'proof' => UploadedFile::fake()->create('n2.pdf', 10, 'application/pdf')]);
@@ -468,13 +468,13 @@ class FinanceFeedTest extends FinanceTestCase
     {
         $bank = $this->bank();
         [$customer, [$billing]] = $this->customerWithBills();
-        $this->get(route('billings.payments.create', $billing))->assertOk()->assertSee('Uang masuk ke kas')->assertSee('Kas Brankas')->assertSee('name="proof"', false);
+        $this->get(route('billings.payments.create', $billing))->assertOk()->assertDontSee('cash_account_id')->assertSee('name="proof"', false);
         $this->post(route('billings.payments.store', $billing), ['amount' => 150000, 'payment_date' => '2026-11-20', 'payment_method' => 'cash',
             'proof' => UploadedFile::fake()->create('nota.pdf', 10, 'application/pdf')])->assertSessionHasNoErrors();
         $payment = Payment::sole();
         $this->get(route('payments.edit', $payment))->assertOk()->assertSee('Lihat bukti saat ini');
         $this->get(route('billings.show', $billing))->assertOk()->assertSee('ke Cash Finance')->assertSee('Lihat bukti');
-        $this->get(route('deposits.create', ['customer_id' => $customer->id]))->assertOk()->assertSee('Uang masuk ke kas');
+        $this->get(route('deposits.create', ['customer_id' => $customer->id]))->assertOk()->assertDontSee('cash_account_id');
         $deposit = app(DepositService::class)->record($customer, ['amount' => 50000, 'received_date' => '2026-11-20', 'payment_method' => 'cash'], $this->user->id);
         $this->get(route('deposits.show', $deposit))->assertOk()->assertSee('Diambil dari')->assertSee('bank-'.$bank->id);
         ServiceRefund::create(['refund_number' => 'RF-9', 'customer_id' => $customer->id, 'amount' => 50000, 'reason' => 'x', 'status' => 'pending']);

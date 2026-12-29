@@ -266,11 +266,11 @@ class PaymentCancellationService
         }
         foreach ($plan->deposits as $deposit) {
             $this->archive($cancellation, $deposit->is_cash ? CancelledTransaction::DEPOSIT : CancelledTransaction::BALANCE,
-                $deposit, $deposit->deposit_number, $deposit->received_date);
+                $deposit, $deposit->deposit_number, $deposit->moneyDate());
             $deposit->delete();
         }
         foreach ($plan->payments as $payment) {
-            $this->archive($cancellation, CancelledTransaction::PAYMENT, $payment, $payment->billing?->invoice_number, $payment->book_date ?? $payment->payment_date);
+            $this->archive($cancellation, CancelledTransaction::PAYMENT, $payment, $payment->billing?->invoice_number, $payment->moneyDate());
             $payment->delete();
         }
 

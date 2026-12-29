@@ -24,7 +24,11 @@ class PaymentAdminController extends Controller
     public function verify(Request $request, Payment $payment): RedirectResponse
     {
         $data = $request->validate(['verification_note' => ['nullable', 'string', 'max:500']]);
-        $this->payments->verify($payment, $request->user(), $data['verification_note'] ?? null);
+        try {
+            $this->payments->verify($payment, $request->user(), $data['verification_note'] ?? null);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return back()->with('success', 'Pembayaran '.$payment->billing?->invoice_number.' ditandai terverifikasi.');
     }
@@ -32,7 +36,11 @@ class PaymentAdminController extends Controller
     public function unverify(Request $request, Payment $payment): RedirectResponse
     {
         $data = $request->validate(['verification_note' => ['required', 'string', 'max:500']], ['verification_note.required' => 'Alasan pembatalan verifikasi wajib diisi.']);
-        $this->payments->verify($payment, $request->user(), $data['verification_note'], false);
+        try {
+            $this->payments->verify($payment, $request->user(), $data['verification_note'], false);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return back()->with('success', 'Verifikasi pembayaran dibatalkan.');
     }
@@ -46,20 +54,24 @@ class PaymentAdminController extends Controller
             'verification_note' => ['nullable', 'string', 'max:500'],
         ], ['payment_ids.required' => 'Pilih minimal satu pembayaran.']);
 
-        $count = DB::transaction(function () use ($data, $request, $audit) {
-            $done = 0;
-            foreach (Payment::whereIn('id', $data['payment_ids'])->whereNull('verified_at')->get() as $payment) {
-                $this->payments->verify($payment, $request->user(), $data['verification_note'] ?? 'Rekonsiliasi mutasi bank');
-                $done++;
-            }
-            $audit->record('payment.reconciled', 'payments', null, null, [
-                'payment_ids' => $data['payment_ids'],
-                'verified' => $done,
-                'note' => $data['verification_note'] ?? null,
-            ], 'Rekonsiliasi bank: '.$done.' pembayaran diverifikasi');
+        try {
+            $count = DB::transaction(function () use ($data, $request, $audit) {
+                $done = 0;
+                foreach (Payment::whereIn('id', $data['payment_ids'])->whereNull('verified_at')->get() as $payment) {
+                    $this->payments->verify($payment, $request->user(), $data['verification_note'] ?? 'Rekonsiliasi mutasi bank');
+                    $done++;
+                }
+                $audit->record('payment.reconciled', 'payments', null, null, [
+                    'payment_ids' => $data['payment_ids'],
+                    'verified' => $done,
+                    'note' => $data['verification_note'] ?? null,
+                ], 'Rekonsiliasi bank: '.$done.' pembayaran diverifikasi');
 
-            return $done;
-        });
+                return $done;
+            });
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return back()->with('success', $count.' pembayaran diverifikasi.');
     }
@@ -75,7 +87,7 @@ class PaymentAdminController extends Controller
             'payment_method' => ['required', Rule::in(array_keys(Payment::METHODS))],
             'reference_number' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
-        ] + PaymentService::bankRules(keepDestinationId: $payment->destination_account_id) + MoneyTrail::incomingRules($payment->cash_account_id), PaymentService::bankMessages());
+        ] + PaymentService::bankRules(keepDestinationId: $payment->destination_account_id) + MoneyTrail::incomingRules(), PaymentService::bankMessages());
 
         try {
             MoneyTrail::withProof($data, fn (array $data) => $this->payments->updateInfo($payment, $data, $request->user()));

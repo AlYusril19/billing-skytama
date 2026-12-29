@@ -554,9 +554,10 @@ berisi rekap jumlah & nominal per rekening tujuan.
 > **Untuk pembukuan web finance, pakai [API-FINANCE-V1.md](API-FINANCE-V1.md)** (`/finance/*`, izin `finance.read`): setiap uang
 > tepat satu kali, termasuk yang dibatalkan. Endpoint di bawah tetap ada, tetapi datanya saling tumpang tindih.
 >
-> Isian opsional baru saat mencatat: `cash_account_id` dan `proof` (berkas, uang masuk); `source` (`bank-1`/`kas-1`),
-> `recipient_bank`, `recipient_account_number`, `recipient_account_name`, `proof` (refund & revenue share). Tunai tanpa
-> `cash_account_id` masuk ke Cash Finance. `POST /collection/receipts/{id}/approve` juga menerima `cash_account_id`.
+> Isian opsional saat mencatat: `proof` (berkas, uang masuk); `source` (`bank-1`/`kas-1`),
+> `recipient_bank`, `recipient_account_number`, `recipient_account_name`, `proof` (refund & revenue share). Semua tunai
+> masuk ke Cash Finance; `cash_account_id` diabaikan. `POST /payments/{id}/verify` untuk tunai dari operator, kasir, atau owner hanya
+> bisa oleh admin (`403`) dan berarti uangnya sudah diterima finance.
 > `payout_method: deposit` di revenue share kini otomatis menambah saldo; jangan mencatat deposit terpisah.
 
 #### `GET /payments/gateway`

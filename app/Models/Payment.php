@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HeldCash;
 use App\Support\Banks;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Payment extends Model
 {
+    use HeldCash;
+
     /** Metode pembayaran & labelnya (form, filter, laporan). */
     public const METHODS = [
         'cash' => 'Tunai',
@@ -60,6 +64,7 @@ class Payment extends Model
         'transfer_date',
         'destination_account_id',
         'cash_account_id',
+        'cash_holder_id',
         'online_payment_id',
         'book_date',
         'receipt_group',
@@ -74,6 +79,8 @@ class Payment extends Model
         'destination_account_id' => 'integer',
         'cash_account_id' => 'integer',
         'book_date' => 'date',
+        'cash_holder_id' => 'integer',
+        'cash_received_date' => 'date',
     ];
 
     /** Nama bank asal untuk tampilan (null bila bukan transfer / data lama). */
@@ -102,14 +109,10 @@ class Payment extends Model
         return $acc ? $acc->bankLabel().' '.$acc->account_number : null;
     }
 
-    public function isVerified(): bool
+    /** Tanggal uang masuk kas / rekening perusahaan untuk finance. */
+    public function moneyDate(): CarbonInterface
     {
-        return $this->verified_at !== null;
-    }
-
-    public function verifier()
-    {
-        return $this->belongsTo(User::class, 'verified_by');
+        return $this->cash_received_date ?? $this->book_date ?? $this->payment_date;
     }
 
     public function billing()

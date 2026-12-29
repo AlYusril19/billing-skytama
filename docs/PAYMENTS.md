@@ -158,10 +158,21 @@ APK `mobile/kolektif` masuk **mode kasir** untuk akun dengan izin `cashier.opera
 
 ## 5a. Kas penerima, sumber uang, dan bukti (2026-12-24)
 
-- Tunai: pilih kas penerima (bawaan Cash Finance). Kasir loket dan APK otomatis Cash Finance; setoran kolektor dipilih saat disahkan.
+- Semua tunai masuk ke satu kas, **Cash Finance** (sejak 2026-12-29 tidak bisa dipilih). Pemindahan ke brankas owner dicatat di web finance.
 - Bukti (foto/PDF, maks. 5 MB) opsional untuk uang masuk, wajib untuk refund dan revenue share lewat transfer. Disimpan di disk privat dan dibuka lewat `/money-proof/{id}`.
 - Refund dan revenue share wajib memilih sumber: tunai dari kas, transfer/QRIS dari rekening bank.
 - Data ini ditarik web finance: [API-FINANCE-V1.md](API-FINANCE-V1.md).
+
+### Terima Tunai (2026-12-29)
+
+Menu **Penagihan → Terima Tunai** (`/terima-tunai`), `App\Services\Finance\CashHandoverService`.
+
+- Tunai menunggu diterima admin dan menyimpan akun yang mencatatnya (`cash_holder_id` di `payments` / `customer_deposits`), termasuk loket, APK, dan setoran kolektor yang disahkan operator. Tunai yang dicatat admin atau klien API tanpa akun langsung masuk kas.
+- Admin menekan **Terima** per hari pencatatan (WIB) untuk semua orang, atau **Terima semua** bila lebih dari satu hari menunggu. Jumlah per pencatat hanya informasi; serah terima antar orang tidak dicatat. Yang diisi: `verified_at`, `verified_by`, dan `cash_received_date` (tanggal di web finance). Verifikasi tunai di detail tagihan artinya sama.
+- Hanya role selain superadmin yang punya `payments.verify`. Superadmin (owner) bisa melihat semuanya, tetapi tidak bisa mencentang. Operator dan kasir hanya melihat catatannya sendiri.
+- Status lunas dan laporan billing tidak menunggu centang. Hanya API finance yang menunggu.
+- Salah centang dibatalkan dari tab *Sudah diterima* (30 hari) dengan alasan. Mengubah metode juga membuka centang; mengubah catatan tidak.
+- Data sebelum fitur ini `cash_holder_id`-nya kosong dan tidak perlu dicentang.
 
 ## 5b. Pembatalan transaksi salah catat (2026-12-22, semua jenis sejak 2026-12-24)
 

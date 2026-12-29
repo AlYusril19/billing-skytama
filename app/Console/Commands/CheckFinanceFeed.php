@@ -32,6 +32,7 @@ class CheckFinanceFeed extends Command
 
         $this->line("Periode {$range['dari']} s.d. {$range['sampai']}");
         $this->line('Uang masuk : '.$rupiah($valid->sum('jumlah')).' ('.$valid->count().' baris), dibatalkan '.$in->where('status', 'dibatalkan')->count());
+        $this->line('Tunai belum diterima admin (belum dihitung): '.$rupiah($summary['tunai_belum_diterima']['jumlah']).' ('.$summary['tunai_belum_diterima']['banyak'].' baris)');
         $this->line('Uang keluar: '.$rupiah($paid->sum('jumlah')).' ('.$paid->count().' baris), dibatalkan '.$out->where('status', 'dibatalkan')->count());
 
         $errors = 0;

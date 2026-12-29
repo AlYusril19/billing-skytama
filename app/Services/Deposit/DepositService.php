@@ -136,7 +136,7 @@ class DepositService
                 'billing_id' => $data['billing_id'] ?? null,
                 'idempotency_key' => $key,
                 'created_by' => $userId,
-            ] + MoneyTrail::incomingFields($data));
+            ] + MoneyTrail::incomingFields($data, ($data['is_cash'] ?? true) ? $userId : null));
 
             $deposit->update(['deposit_number' => sprintf('DEP%s%06d', Carbon::parse($deposit->received_date)->format('ym'), $deposit->id)]);
 

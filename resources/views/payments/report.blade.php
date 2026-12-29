@@ -219,7 +219,7 @@
             @forelse($payments as $payment)
                 <tr>
                     @if($canReconcile)
-                        <td class="d-print-none">@unless($payment->isVerified())<input type="checkbox" name="payment_ids[]" value="{{ $payment->id }}" class="form-check-input pick-payment" aria-label="Pilih pembayaran {{ $payment->id }}">@endunless</td>
+                        <td class="d-print-none">@if(! $payment->isVerified() && $payment->canBeVerifiedBy(auth()->user()))<input type="checkbox" name="payment_ids[]" value="{{ $payment->id }}" class="form-check-input pick-payment" aria-label="Pilih pembayaran {{ $payment->id }}">@endif</td>
                     @endif
                     <td class="text-nowrap">
                         {{ $payment->payment_date->format('d/m/Y') }}
@@ -273,7 +273,7 @@
                                 <a href="{{ route('payments.receipt', $payment) }}" target="_blank" rel="noopener" class="btn btn-sm btn-icon btn-outline-secondary" title="Cetak kwitansi 58mm" aria-label="Cetak kwitansi pembayaran {{ $payment->id }} (tab baru)"><i class="bx bx-printer" aria-hidden="true"></i></a>
                             @endunless
                             <x-comment-link :subject="$payment" label="Diskusi pembayaran" />
-                            @if($canVerify && ! $payment->isVerified())
+                            @if($canVerify && ! $payment->isVerified() && $payment->canBeVerifiedBy(auth()->user()))
                                 <button type="submit" form="verify-{{ $payment->id }}" class="btn btn-sm btn-icon btn-outline-success" title="Tandai terverifikasi" aria-label="Verifikasi pembayaran {{ $payment->id }}"><i class="bx bx-check" aria-hidden="true"></i></button>
                             @endif
                             @if($canManage && ! in_array($payment->payment_method, ['deposit', 'duitku'], true))
