@@ -26,6 +26,7 @@ use App\Http\Controllers\DepositController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\KolektifAppController;
 use App\Http\Controllers\LiveController;
+use App\Http\Controllers\ManualBillingController;
 use App\Http\Controllers\MitraController;
 use App\Http\Controllers\MitraPaymentConfirmationController;
 use App\Http\Controllers\MitraPortalController;
@@ -533,6 +534,18 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         Route::put('revenue-shares/{revenueShare}', [RevenueShareController::class, 'update'])->name('revenue-shares.update');
         Route::post('revenue-shares/{revenueShare}/pay', [RevenueShareController::class, 'pay'])->name('revenue-shares.pay');
         Route::post('revenue-shares/{revenueShare}/cancel', [RevenueShareController::class, 'cancel'])->name('revenue-shares.cancel');
+    });
+
+    // Tagihan manual masa migrasi: admin mengajukan per pelanggan, superadmin / owner menyetujui dan mengatur batas waktunya.
+    Route::middleware('perm:billings.manual-request,billings.manual-approve')->prefix('tagihan-manual')->name('manual-billings.')->group(function () {
+        Route::get('/', [ManualBillingController::class, 'index'])->name('index');
+        Route::get('pelanggan/{customer}', [ManualBillingController::class, 'customer'])->name('customer');
+        Route::post('pelanggan/{customer}', [ManualBillingController::class, 'store'])->middleware('throttle:action')->name('store');
+    });
+    Route::middleware(['perm:billings.manual-approve', 'throttle:action'])->prefix('tagihan-manual')->name('manual-billings.')->group(function () {
+        Route::put('batas-waktu', [ManualBillingController::class, 'settings'])->name('settings');
+        Route::post('{manualBilling}/setujui', [ManualBillingController::class, 'approve'])->name('approve');
+        Route::post('{manualBilling}/tolak', [ManualBillingController::class, 'reject'])->name('reject');
     });
 
     // Take down & koreksi tagihan pelanggan biasa yang salah input layanan. Admin (billings.takedown) langsung dijalankan;

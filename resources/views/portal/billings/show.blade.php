@@ -42,9 +42,9 @@
                                 {{ $billing->period_start->format('d/m/Y') }} – {{ $billing->period_end->format('d/m/Y') }}
                             </small>
                         @endif
-                        @if($opening = $billing->openingInfo())
+                        @if(($opening = $billing->openingInfo()) && (! $billing->isManual() || $opening['paid_before_cutover'] > 0))
                             <small class="text-muted d-block">
-                                Tunggakan sebelum sistem baru: tagihan @rupiah($opening['original_amount'])@if($opening['paid_before_cutover'] > 0), sudah dibayar @rupiah($opening['paid_before_cutover'])@endif
+                                {{ $billing->isManual() ? 'Tagihan' : 'Tunggakan sebelum sistem baru: tagihan' }} @rupiah($opening['original_amount'])@if($opening['paid_before_cutover'] > 0), sudah dibayar @rupiah($opening['paid_before_cutover'])@endif
                             </small>
                         @endif
                         @if($billing->priceChangePieces())

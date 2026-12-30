@@ -171,6 +171,18 @@ class Billing extends Model
         return $this->billing_type === self::TYPE_OPENING;
     }
 
+    /** Nominalnya diisi lewat Tagihan Manual masa migrasi (bukan hasil impor saldo awal)? */
+    public function isManual(): bool
+    {
+        return $this->isOpening() && isset($this->prorate_snapshot['manual']);
+    }
+
+    /** Label jenis tagihan untuk ditampilkan. */
+    public function typeLabel(): string
+    {
+        return $this->isManual() ? 'Manual (migrasi)' : (self::TYPES[$this->billing_type] ?? $this->billing_type);
+    }
+
     /**
      * Keterangan saldo awal (nominal asli, dibayar sebelum migrasi, batch).
      *

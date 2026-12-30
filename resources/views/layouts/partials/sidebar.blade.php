@@ -93,6 +93,7 @@
           ['label' => 'Deposit Pelanggan', 'can' => 'deposits.view', 'route' => 'deposits.index', 'active' => ['deposits.*', 'customers.deposits']],
           ['label' => 'Refund Pelanggan', 'can' => 'deposits.view', 'route' => 'refunds.index', 'active' => ['refunds.*']],
           ['label' => 'Kompensasi', 'can' => 'compensations.view', 'route' => 'compensations.index', 'active' => 'compensations.*'],
+          ['label' => 'Tagihan Manual (Migrasi)', 'badge' => 'manual_billings', 'can' => 'billings.manual-request|billings.manual-approve', 'route' => 'manual-billings.index', 'active' => 'manual-billings.*'],
           ['label' => 'Saldo Awal (Migrasi)', 'can' => 'billing.opening-balance', 'route' => 'opening-balances.index', 'active' => 'opening-balances.*'],
         ]],
 

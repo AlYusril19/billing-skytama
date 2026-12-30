@@ -49,6 +49,7 @@ $modules = [
         'opening_balance_batches' => 'Batch impor saldo awal (migrasi piutang dari pembukuan lama): total, total kontrol, ID tagihan/deposit di items, status posted/reverted.',
     ],
     'Pembayaran & saldo' => [
+        'manual_billing_requests' => 'Pengajuan tagihan manual masa migrasi per pelanggan: daftar perubahan per layanan per bulan (items), total sebelum-sesudah, dan keputusan superadmin / owner.',
         'billing_takedown_requests' => 'Pengajuan take down / koreksi tagihan pelanggan biasa oleh operator: isian form (payload), total sebelum-sesudah, dan keputusan pemegang billings.takedown.',
         'payment_cancellations' => 'Pengajuan pembatalan transaksi salah catat: jenis (kind) + subject_id, alasan, salinan data, dan keputusan pemegang payments.cancel-approve.',
         'cancelled_transactions' => 'Arsip baris uang yang dibatalkan (pembayaran, deposit, pemakaian saldo, refund deposit): sumber, id asli, dan salinan isinya. Dibaca API finance agar id yang sama tetap terkirim berstatus dibatalkan.',

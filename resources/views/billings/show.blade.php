@@ -31,6 +31,11 @@
             </form>
         @endif
         @endcan
+        @if($manualEditable)
+            <a href="{{ route('manual-billings.customer', $billing->customer_id) }}" class="btn btn-outline-secondary">
+                <i class="bx bx-edit me-1" aria-hidden="true"></i>Tagihan Manual
+            </a>
+        @endif
         @can('billings.takedown')
         @if(($billing->status !== 'paid' || $billing->isFree()) && (float) $totalPaid == 0.0 && ! $billing->isOpening() && ! $billing->isMitraInvoice())
             <a href="{{ route('billings.correction', $billing) }}" class="btn btn-outline-danger">
@@ -115,7 +120,7 @@
                 <dd class="col-7">
                     {{ $billing->billingPeriod->code }}
                     @if($billing->billing_type !== \App\Models\Billing::TYPE_REGULAR)
-                        <span class="badge bg-label-info ms-1">{{ \App\Models\Billing::TYPES[$billing->billing_type] ?? $billing->billing_type }}</span>
+                        <span class="badge bg-label-info ms-1">{{ $billing->typeLabel() }}</span>
                     @endif
                 </dd>
 
@@ -142,7 +147,7 @@
                         <tr>
                             <th scope="row" class="fw-normal">
                                 Tagihan {{ $opening['month'] ? \Carbon\Carbon::createFromFormat('!Y-m', $opening['month'])->translatedFormat('F Y') : '' }} (pembukuan lama)
-                                <small class="text-muted d-block">Saldo awal batch {{ $opening['batch'] }}@if($opening['note']) · {{ $opening['note'] }}@endif</small>
+                                <small class="text-muted d-block">{{ $billing->isManual() ? 'Tagihan manual (migrasi)' : 'Saldo awal batch '.$opening['batch'] }}@if($opening['note']) · {{ $opening['note'] }}@endif</small>
                             </th>
                             <td class="text-end">@rupiah($opening['original_amount'])</td>
                         </tr>

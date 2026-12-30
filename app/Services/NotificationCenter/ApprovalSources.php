@@ -6,6 +6,7 @@ use App\Services\NotificationCenter\Sources\ApprovalSource;
 use App\Services\NotificationCenter\Sources\BillingTakedownSource;
 use App\Services\NotificationCenter\Sources\CollectionReceiptSource;
 use App\Services\NotificationCenter\Sources\CompensationSource;
+use App\Services\NotificationCenter\Sources\ManualBillingSource;
 use App\Services\NotificationCenter\Sources\MitraTakedownSource;
 use App\Services\NotificationCenter\Sources\PaymentCancellationSource;
 use App\Services\NotificationCenter\Sources\NetworkActionSource;
@@ -30,6 +31,7 @@ class ApprovalSources
         MitraTakedownSource::class,
         PaymentCancellationSource::class,
         BillingTakedownSource::class,
+        ManualBillingSource::class,
     ];
 
     /** @var array<string, ApprovalSource>|null */

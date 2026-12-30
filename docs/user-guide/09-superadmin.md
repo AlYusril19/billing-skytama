@@ -89,6 +89,17 @@ Saat memindahkan pelanggan dari pembukuan lama, tunggakan lama dimasukkan lewat 
 
 Tagihan hasil migrasi bernomor `MIG…` dan nominalnya tidak pernah diubah oleh sistem.
 
+### Tagihan manual: membuka akses dan menyetujui
+
+Untuk membetulkan tagihan bulan lama satu per satu, buka **Penagihan → Tagihan Manual (Migrasi)**. Awalnya tertutup.
+
+1. Nyalakan **Buka tagihan manual**.
+2. Isi **Pengajuan terakhir**: setelah tanggal itu admin tidak bisa mengajukan lagi. Pengajuan yang sudah masuk tetap bisa diputuskan.
+3. Isi **Tagihan sampai bulan**: bulan sesudahnya tetap dihitung sistem dan tidak bisa diubah manual.
+4. Pengajuan admin masuk ke lonceng dan daftar di halaman yang sama. Periksa nominal sebelum dan sesudahnya, lalu **Setujui** atau **Tolak** dengan alasan.
+
+Pengajuan yang tagihannya berubah setelah diajukan (misalnya baru dibayar) tidak bisa disetujui; tolak dan minta diajukan ulang. Bila Anda sendiri yang mengisi, perubahannya langsung tersimpan tanpa persetujuan. Setelah migrasi selesai, matikan aksesnya. Cara mengisinya ada di [panduan admin](03-admin.md#tagihan-manual-selama-masa-migrasi).
+
 ## 5. Kesehatan server
 
 Menu **Sistem → Kesehatan Server** (hanya superadmin) memeriksa server tempat web ini berjalan dan menunjukkan apa yang kurang supaya semua fitur bisa dipakai maksimal:

@@ -6,6 +6,13 @@
             <a href="{{ route('customers.show', $customer) }}" class="btn btn-outline-secondary">
                 <i class="bx bx-user me-1" aria-hidden="true"></i>Detail Pelanggan
             </a>
+            @canany(['billings.manual-request', 'billings.manual-approve'])
+                @if(app(\App\Services\Billing\ManualBillingWindow::class)->closedReason() === null)
+                    <a href="{{ route('manual-billings.customer', $customer) }}" class="btn btn-outline-secondary">
+                        <i class="bx bx-edit me-1" aria-hidden="true"></i>Tagihan Manual
+                    </a>
+                @endif
+            @endcanany
         @else
             @can('customers.archive')
             <a href="{{ route('customers.archived') }}" class="btn btn-outline-secondary">

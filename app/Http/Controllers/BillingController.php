@@ -85,6 +85,7 @@ class BillingController extends Controller
             'payLink' => app(OnlinePaymentService::class)->publicUrlIfPayable($billing),
             'canCancelPayments' => \App\Services\Payment\PaymentCancellationService::canRequest(auth()->user()),
             'pendingCancellations' => app(\App\Services\Payment\PaymentCancellationService::class)->pendingForBilling($billing),
+            'manualEditable' => $this->manualEditable($billing),
             'pendingTakedown' => app(\App\Services\Billing\BillingTakedownRequestService::class)->pendingFor($billing),
             'onlineTestMode' => app(OnlinePaymentService::class)->testModeInProduction(),
             'availableDeposit' => $billing->status === Billing::STATUS_UNPAID
@@ -98,6 +99,18 @@ class BillingController extends Controller
                 ->get(),
             'whatsappEnabled' => app(NotificationSettings::class)->whatsappEnabled(),
         ]);
+    }
+
+    /** Tombol Tagihan Manual: hanya selama masa migrasi dan untuk bulan yang masih boleh diubah. */
+    private function manualEditable(Billing $billing): bool
+    {
+        $window = app(\App\Services\Billing\ManualBillingWindow::class);
+
+        return auth()->user()->canAny([\App\Services\Billing\ManualBillingService::REQUEST_PERMISSION, \App\Services\Billing\ManualBillingService::APPROVE_PERMISSION])
+            && $window->closedReason() === null
+            && $billing->customer && ! $billing->customer->trashed()
+            && ! $billing->isMitraInvoice()
+            && sprintf('%04d-%02d', $billing->billingPeriod->year, $billing->billingPeriod->month) <= $window->lastMonth();
     }
 
     public function invoice(Billing $billing)

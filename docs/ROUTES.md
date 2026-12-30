@@ -477,6 +477,12 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | PUT | `/sistem/koneksi-api/{service}` | system.integrations.update | _login + role Billing_ | sensitive | Integration@update |
 | DELETE | `/sistem/koneksi-api/{service}` | system.integrations.reset | _login + role Billing_ | sensitive | Integration@reset |
 | POST/PUT | `/sistem/koneksi-api/{service}/tes` | system.integrations.test | _login + role Billing_ | sensitive | Integration@test |
+| GET | `/tagihan-manual` | manual-billings.index | billings.manual-request / billings.manual-approve |  | ManualBilling@index |
+| PUT | `/tagihan-manual/batas-waktu` | manual-billings.settings | billings.manual-approve | action | ManualBilling@settings |
+| GET | `/tagihan-manual/pelanggan/{customer}` | manual-billings.customer | billings.manual-request / billings.manual-approve |  | ManualBilling@customer |
+| POST | `/tagihan-manual/pelanggan/{customer}` | manual-billings.store | billings.manual-request / billings.manual-approve | action | ManualBilling@store |
+| POST | `/tagihan-manual/{manualBilling}/setujui` | manual-billings.approve | billings.manual-approve | action | ManualBilling@approve |
+| POST | `/tagihan-manual/{manualBilling}/tolak` | manual-billings.reject | billings.manual-approve | action | ManualBilling@reject |
 | GET | `/take-down-tagihan` | billing-takedowns.index | billings.takedown / billings.takedown-request |  | BillingTakedownRequest@index |
 | POST | `/take-down-tagihan/{takedown}/setujui` | billing-takedowns.approve | billings.takedown | action | BillingTakedownRequest@approve |
 | POST | `/take-down-tagihan/{takedown}/tolak` | billing-takedowns.reject | billings.takedown | action | BillingTakedownRequest@reject |

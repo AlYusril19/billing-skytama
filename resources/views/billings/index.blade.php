@@ -61,7 +61,7 @@
             <tr>
                 <td>
                     <a href="{{ route('billings.show', $billing) }}" class="fw-semibold">{{ $billing->invoice_number }}</a>
-                    <small class="text-muted d-block">{{ $billing->billingPeriod?->code }}@if($billing->isOpening()) · <span class="badge bg-label-secondary">Saldo awal</span>@endif</small>
+                    <small class="text-muted d-block">{{ $billing->billingPeriod?->code }}@if($billing->isOpening()) · <span class="badge bg-label-secondary">{{ $billing->isManual() ? 'Manual' : 'Saldo awal' }}</span>@endif</small>
                 </td>
                 <td>
                     @if($billing->customer)

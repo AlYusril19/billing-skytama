@@ -98,6 +98,25 @@ Pengajuan yang tagihannya sudah telanjur dibayar tidak bisa disetujui; tolak saj
 
 Pelanggan yang memang **pindah paket** (bukan salah input) tetap memakai **Ubah Paket**.
 
+### Tagihan manual selama masa migrasi
+
+Untuk tagihan bulan lama yang nominalnya tidak sama dengan data sebenarnya, termasuk yang tidak bisa di-take down karena sudah dibayar atau periodenya sudah ditutup.
+
+1. Buka **Penagihan → Tagihan Manual (Migrasi)**, lalu pilih pelanggannya. Bisa juga lewat tombol **Tagihan Manual** di detail tagihan atau riwayat pelanggan.
+2. Semua bulan pelanggan itu tampil. **Centang** bulan yang salah, boleh beberapa sekaligus.
+3. Isi **nominal sebenarnya**, yang **dibayar sebelum migrasi** (bila ada), dan **jatuh tempo**. Pilih *Tidak ditagih* bila bulan itu memang tidak ada tagihannya.
+4. Periksa kolom **Sisa nanti**, tulis alasannya, lalu klik **Ajukan**. Tagihan baru berubah setelah disetujui superadmin / owner.
+
+Contoh: Agustus tercatat Rp 120.000, seharusnya Rp 40.000. Centang Agustus, isi 40000, lalu ajukan.
+
+Yang perlu diketahui:
+
+- *Dibayar sebelum migrasi* hanya mengurangi tagihan. Tidak masuk kas atau laporan pembayaran.
+- Pembayaran yang sudah tercatat di web tidak berubah. Bila pembayarannya lebih besar dari nominal baru, pilih salah satu: centang **Masukkan kelebihan ke saldo deposit** (uangnya memang diterima), atau [batalkan dulu pembayarannya](#2b-membatalkan-pembayaran-yang-salah-input) (salah catat).
+- Tagihan yang menjadi belum lunas dengan jatuh tempo lama akan muncul sebagai lewat jatuh tempo dan bisa masuk **Review Suspend**. Mundurkan jatuh temponya bila pelanggan perlu waktu.
+- Pelanggan tidak dikirimi WhatsApp. Tagihan yang sudah diisi manual tidak dihitung ulang oleh sistem.
+- Satu pelanggan hanya bisa punya satu pengajuan yang menunggu. Pengajuan hanya bisa dibuat selama masih dibuka superadmin.
+
 ## 2d. Menerima tunai dari operator dan kasir
 
 1. Buka **Penagihan → Terima Tunai**. Satu kotak berisi seluruh tunai satu hari, dengan jumlah per orang yang mencatatnya.

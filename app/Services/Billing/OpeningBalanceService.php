@@ -552,14 +552,6 @@ class OpeningBalanceService
 
     private function createBilling(OpeningBalanceBatch $batch, BillingPeriod $period, CustomerService $service, array $row, int $line, ?int $userId): Billing
     {
-        // Nomor urut berbagi deret dengan invoice lain di periode itu (5 digit terakhir),
-        // sehingga generate / tagihan susulan di periode yang sama tidak bentrok.
-        $sequence = (int) Billing::withTrashed()
-            ->where('billing_period_id', $period->id)
-            ->pluck('invoice_number')
-            ->map(fn ($n) => (int) substr((string) $n, -5))
-            ->max();
-
         $month = Carbon::createFromFormat('!Y-m', $row['month']);
         $dueDate = $row['due_date'] ?? $period->billing_date->toDateString();
 
@@ -567,7 +559,7 @@ class OpeningBalanceService
             'billing_period_id' => $period->id,
             'customer_id' => $service->customer_id,
             'customer_service_id' => $service->id,
-            'invoice_number' => sprintf('%s%02d%02d%05d', self::INVOICE_PREFIX, $period->year % 100, $period->month, $sequence + 1),
+            'invoice_number' => self::nextInvoiceNumber($period),
             'billing_type' => Billing::TYPE_OPENING,
             'billing_term' => $service->billing_term ?: CustomerService::TERM_PREPAID,
             'customer_name' => $service->customer->name,
@@ -599,6 +591,21 @@ class OpeningBalanceService
             'created_by' => $userId,
             'updated_by' => $userId,
         ]);
+    }
+
+    /**
+     * Nomor `MIG…` berikutnya. Nomor urut berbagi deret dengan invoice lain di periode itu (5 digit terakhir),
+     * sehingga generate / tagihan susulan di periode yang sama tidak bentrok. Kunci periodenya dulu.
+     */
+    public static function nextInvoiceNumber(BillingPeriod $period): string
+    {
+        $sequence = (int) Billing::withTrashed()
+            ->where('billing_period_id', $period->id)
+            ->pluck('invoice_number')
+            ->map(fn ($n) => (int) substr((string) $n, -5))
+            ->max();
+
+        return sprintf('%s%02d%02d%05d', self::INVOICE_PREFIX, $period->year % 100, $period->month, $sequence + 1);
     }
 
     private function nextCode(Carbon $cutover): string
@@ -639,6 +646,11 @@ class OpeningBalanceService
                     $blockers[] = "{$count} {$label} sudah tercatat pada tagihan batch ini.";
                 }
             }
+        }
+
+        $manual = Billing::whereIn('id', $ids)->get(['id', 'billing_type', 'prorate_snapshot'])->filter->isManual()->count();
+        if ($manual > 0) {
+            $blockers[] = "{$manual} tagihan batch ini sudah diubah lewat Tagihan Manual.";
         }
 
         $used = CustomerDeposit::whereIn('id', $batch->depositIds())

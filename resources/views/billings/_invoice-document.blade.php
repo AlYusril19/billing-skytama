@@ -142,9 +142,9 @@
                                     {{ $billing->isPostpaid() ? 'Pemakaian (bayar di akhir)' : 'Masa layanan' }} {{ $billing->period_start->format('d/m/Y') }} – {{ $billing->period_end->format('d/m/Y') }}
                                 </small>
                             @endif
-                            @if($opening = $billing->openingInfo())
+                            @if(($opening = $billing->openingInfo()) && (! $billing->isManual() || $opening['paid_before_cutover'] > 0))
                                 <small class="inv-note">
-                                    Sisa tagihan dari pembukuan lama: Rp {{ number_format($opening['original_amount'], 0, ',', '.') }}@if($opening['paid_before_cutover'] > 0), sudah dibayar Rp {{ number_format($opening['paid_before_cutover'], 0, ',', '.') }}@endif
+                                    {{ $billing->isManual() ? 'Tagihan' : 'Sisa tagihan dari pembukuan lama:' }} Rp {{ number_format($opening['original_amount'], 0, ',', '.') }}@if($opening['paid_before_cutover'] > 0), sudah dibayar Rp {{ number_format($opening['paid_before_cutover'], 0, ',', '.') }}@endif
                                 </small>
                             @endif
                             @if($billing->priceChangePieces())

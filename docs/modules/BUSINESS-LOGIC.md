@@ -123,6 +123,16 @@ Status tagihan yang disimpan: `unpaid`, `paid`, `cancelled`.
 - Aktif bila `config:prorate_enabled = 1`. Bayar di akhir selalu prorata.
 - Rincian perhitungan disimpan di `billings.prorate_snapshot`.
 
+### Tagihan manual masa migrasi (`ManualBillingService`, 2026-12-31)
+
+- Per pelanggan, beberapa layanan / bulan sekaligus dalam satu `manual_billing_requests` (`items` JSON). Admin mengajukan (`billings.manual-request`), superadmin / owner menyetujui (`billings.manual-approve`); pemegang hak setuju langsung diterapkan.
+- `ManualBillingWindow` (tabel `configurations`, grup `manual_billing`): dibuka / ditutup, tanggal terakhir mengajukan (WIB), dan bulan tagihan terakhir. Bulan efektif tidak pernah melewati bulan berjalan. Tenggat hanya membatasi pengajuan, bukan keputusan; batas bulan dicek lagi saat disetujui.
+- Hasilnya `billing_type = opening` dengan `prorate_snapshot.manual`, jadi memakai semua penjagaan saldo awal (tidak dihitung ulang prorata, ubah paket, kompensasi). `total_amount` = nominal sebenarnya − dibayar sebelum migrasi. Nilai lama disimpan di `prorate_snapshot.previous`.
+- Boleh untuk tagihan lunas dan periode tertutup. Tabel `payments` tidak diubah; bila pembayaran melebihi total baru, ditolak kecuali `excess_to_deposit` (memakai `DepositService::transferExcessFromBilling`).
+- Periode lama yang belum ada dibuat `closed` supaya tidak bisa di-generate massal; bulan berjalan dibuat `draft`.
+- Ditolak: layanan / invoice mitra, setoran kolektif menunggu, tagihan yang sudah dipotong kompensasi, dan data yang berubah sejak diajukan.
+- Tidak mengirim WhatsApp dan tidak memakai saldo otomatis. Batch saldo awal yang tagihannya sudah diubah manual tidak bisa dibatalkan.
+
 ### Take down & koreksi salah input (`BillingCorrectionService`, 2026-12-23)
 
 - Khusus pelanggan biasa, izin `billings.takedown` (bawaan admin), **tanpa persetujuan**. Invoice mitra tetap lewat `MitraTakedownService` dengan persetujuan.

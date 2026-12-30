@@ -56,6 +56,8 @@ class LiveSummaryService
                 fn () => \App\Models\PaymentCancellation::where('status', \App\Models\PaymentCancellation::STATUS_PENDING)->count()],
             'billing_takedowns' => [['billings.takedown'], 'pengajuan take down tagihan menunggu persetujuan', 'billing-takedowns.index',
                 fn () => \App\Models\BillingTakedownRequest::where('status', \App\Models\BillingTakedownRequest::STATUS_PENDING)->count()],
+            'manual_billings' => [['billings.manual-approve'], 'pengajuan tagihan manual menunggu persetujuan', 'manual-billings.index',
+                fn () => \App\Models\ManualBillingRequest::where('status', \App\Models\ManualBillingRequest::STATUS_PENDING)->count()],
         ];
     }
 
@@ -64,7 +66,7 @@ class LiveSummaryService
      * Terpisah dari status baca notifikasi: approval tetap terhitung walau notifikasinya
      * sudah dibaca / diarsipkan, dan hilang hanya setelah diputuskan di modul asal.
      */
-    public const APPROVAL_KEYS = ['receipts_pending', 'sync_conflicts', 'reprint_requests', 'network_approval', 'compensations_pending', 'portal_requests', 'mitra_takedowns', 'payment_cancellations', 'billing_takedowns'];
+    public const APPROVAL_KEYS = ['receipts_pending', 'sync_conflicts', 'reprint_requests', 'network_approval', 'compensations_pending', 'portal_requests', 'mitra_takedowns', 'payment_cancellations', 'billing_takedowns', 'manual_billings'];
 
     /**
      * @return array<string, array{count: int, label: string, url: string}>

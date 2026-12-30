@@ -92,7 +92,7 @@ class BillingCorrectionService
             return 'Invoice mitra di-take down lewat menu Mitra Reseller.';
         }
         if ($billing->isOpening()) {
-            return "Tagihan {$billing->invoice_number} adalah saldo awal dari pembukuan lama; koreksi lewat menu Saldo Awal.";
+            return "Tagihan {$billing->invoice_number} adalah saldo awal dari pembukuan lama; koreksi lewat menu Tagihan Manual (Migrasi) atau Saldo Awal.";
         }
         if ($billing->billingPeriod?->status === 'closed') {
             return "Tagihan {$billing->invoice_number} berada di periode yang sudah ditutup.";
