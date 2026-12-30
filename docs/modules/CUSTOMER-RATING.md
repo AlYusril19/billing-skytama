@@ -32,7 +32,7 @@ Rentang riwayat yang dinilai adalah **12 bulan terakhir** (`window_months`). Acu
 
 | Komponen | Bobot | Nilai 1 bila… | Rumus |
 |---|---|---|---|
-| `punctuality` ketepatan bayar | 30 | selalu bayar ≤ jatuh tempo | Tagihan lunas dengan jatuh tempo dalam rentang (bukan saldo awal). Hari terlambat = tanggal `paid_at` (WIB) − `due_date`, minimal 0. Nilai = 1 − rata-rata/30. **Tanpa riwayat = 0,6** (netral). |
+| `punctuality` ketepatan bayar | 30 | selalu bayar ≤ jatuh tempo | Tagihan lunas dengan jatuh tempo dalam rentang (bukan saldo awal atau tagihan gratis Rp 0). Hari terlambat = tanggal `paid_at` (WIB) − `due_date`, minimal 0. Nilai = 1 − rata-rata/30. **Tanpa riwayat = 0,6** (netral). |
 | `arrears` tunggakan saat ini | 25 | tidak ada tagihan lewat jatuh tempo | Jumlah tagihan `unpaid` yang lewat jatuh tempo dan masih bersisa (saldo awal ikut dihitung): 0 → 1; 1 → 0,5; 2 → 0,2; ≥3 → 0 |
 | `tenure` lama berlangganan | 15 | ≥ 24 bulan | Bulan sejak `activation_date` (atau `installation_date`, atau tanggal layanan dibuat) / 24 |
 | `package` nilai paket | 10 | harga paket = acuan | `monthly_price` / harga acuan. Acuan = `package_reference_price`, atau bila kosong harga bulanan tertinggi di antara layanan yang dinilai |

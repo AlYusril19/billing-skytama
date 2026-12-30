@@ -22,7 +22,7 @@
 @endif
 
 @if($items->isEmpty())
-    <p class="text-center text-muted small py-4 mb-0">Belum ada notifikasi.</p>
+    <p class="text-center text-muted small py-4 mb-0">Tidak ada notifikasi baru.</p>
 @else
     <ul class="list-group list-group-flush inbox-dropdown-list">
         @foreach($items as $n)

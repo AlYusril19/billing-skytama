@@ -16,6 +16,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Network\RouterOs\RouterOsConnectionException;
 use App\Services\Network\RouterOs\RouterOsException;
 use App\Services\Notification\BillingNotifier;
+use App\Services\NotificationCenter\NotificationCenter;
 use DomainException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -510,6 +511,10 @@ class NetworkActionService
             'pppoe_username' => $action->pppoe_username,
             'service_status' => $service->fresh()->status,
         ], $action->typeLabel().' · '.$service->service_number, ['network_action_id' => $action->id]);
+
+        // Peringatan "gagal" dari percobaan sebelumnya untuk layanan ini tidak berlaku lagi.
+        rescue(fn () => app(NotificationCenter::class)->closeAlerts($action->getMorphClass(),
+            NetworkAction::query()->where('customer_service_id', $service->id)->where('status', NetworkAction::STATUS_FAILED)->pluck('id')));
     }
 
     private function handleConnectionFailure(NetworkAction $action, RouterOsConnectionException $e): void

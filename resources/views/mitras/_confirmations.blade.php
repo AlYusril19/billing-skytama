@@ -61,4 +61,3 @@
         @endforeach
     </tbody>
 </x-table>
-<x-proof-viewer />

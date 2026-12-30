@@ -196,6 +196,5 @@ document.querySelectorAll('[data-other-toggle]').forEach(function (select) {
 });
 </script>
 
-<x-proof-viewer />
 
 @endsection

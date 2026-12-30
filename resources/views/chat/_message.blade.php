@@ -26,7 +26,7 @@
             </div>
         @endif
         @if($p['image'])
-            <a href="{{ $p['image']['url'] }}" target="_blank" rel="noopener" class="chat-image" aria-label="Buka gambar ukuran penuh (tab baru)">
+            <a href="{{ $p['image']['url'] }}" class="chat-image" data-proof-viewer data-proof-title="Foto" aria-label="Perbesar gambar">
                 <img src="{{ $p['image']['url'] }}" alt="Gambar dari {{ $p['mine'] ? 'Anda' : ($otherName ?? 'lawan bicara') }}" loading="lazy"
                      @if($p['image']['width']) width="{{ $p['image']['width'] }}" height="{{ $p['image']['height'] }}" @endif>
             </a>

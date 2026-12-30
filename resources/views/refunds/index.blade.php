@@ -66,7 +66,7 @@
                     @if($refund->status === 'paid')
                         <small class="text-muted d-block">{{ $refund->paid_date?->format('d/m/Y') }} · {{ $methods[$refund->payment_method] ?? $refund->payment_method }}@if($refund->reference_number) · {{ $refund->reference_number }}@endif
                             @if($refund->sourceLabel())<span class="d-block">dari {{ $refund->sourceLabel() }}</span>@endif
-                            @if($refund->proof_path)<a href="{{ route('money-proof', 'refund-layanan-'.$refund->id) }}" target="_blank" rel="noopener">Lihat bukti</a>@endif</small>
+                            @if($refund->proof_path)<x-proof-link :href="route('money-proof', 'refund-layanan-'.$refund->id)" :path="$refund->proof_path" :title="'Bukti refund '.$refund->refund_number">Lihat bukti</x-proof-link>@endif</small>
                         <span class="d-block mt-1">@include('payment-cancellations._button', ['jenis' => 'refund-layanan', 'id' => $refund->id])</span>
                     @elseif($refund->status === 'cancelled')
                         <small class="text-muted d-block">{{ $refund->cancel_reason }}</small>

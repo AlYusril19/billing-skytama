@@ -2,6 +2,7 @@
 
 namespace App\Services\NotificationCenter;
 
+use App\Models\NetworkMonitorEvent;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\Live\LiveSummaryService;
@@ -29,6 +30,12 @@ class InboxService
     ];
 
     public const PER_PAGE = 20;
+
+    /** Sudah dibaca selama ini → pindah ke Riwayat (perintah notifications:tidy). */
+    public const ARCHIVE_READ_AFTER_DAYS = 7;
+
+    /** Kabar aktivitas / sistem yang tidak pernah dibaca selama ini dianggap usang. */
+    public const ARCHIVE_UNREAD_AFTER_DAYS = 30;
 
     public function __construct(private LiveSummaryService $live, private ApprovalSources $sources, private NotificationCenter $center) {}
 
@@ -64,6 +71,9 @@ class InboxService
 
         $page = $query->orderByDesc('created_at')->orderByDesc('id')->paginate(self::PER_PAGE)->withQueryString();
         $this->refreshApprovalStatuses($page->getCollection());
+        if ($tab !== 'archived') {
+            $page->setCollection($page->getCollection()->whereNull('archived_at')->values());
+        }
 
         return $page;
     }
@@ -147,14 +157,19 @@ class InboxService
         ];
     }
 
-    /** Notifikasi terbaru untuk dropdown lonceng (tanpa arsip). */
+    /** Isi dropdown lonceng: hanya yang belum dibaca atau approval yang masih menunggu. */
     public function latest(User $user, int $limit = 8): Collection
     {
-        $items = $this->base($user)->whereNull('archived_at')->with('actor:id,name,photo')
-            ->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get();
+        $query = $this->base($user)->whereNull('archived_at')
+            ->where(fn ($q) => $q->whereNull('read_at')->orWhere('approval_status', UserNotification::APPROVAL_PENDING))
+            ->with('actor:id,name,photo')
+            ->orderByDesc('created_at')->orderByDesc('id')->limit($limit);
+
+        $items = $query->get();
         $this->refreshApprovalStatuses($items);
 
-        return $items;
+        // Ada yang ternyata sudah diputuskan → ambil ulang supaya tempatnya terisi notifikasi berikutnya.
+        return $items->contains(fn (UserNotification $n) => $n->archived_at !== null) ? $query->get() : $items;
     }
 
     /** Pengirim yang pernah muncul di kotak masuk user (pilihan filter). */
@@ -251,10 +266,44 @@ class InboxService
 
                 if ($status !== $notification->approval_status) {
                     $this->center->syncApprovalStatus($type, (int) $notification->subject_id, $status);
-                    $notification->approval_status = $status;
-                    $notification->syncOriginalAttribute('approval_status');
+                    $notification->refresh();
                 }
             }
         }
+    }
+
+    /**
+     * Rapikan kotak masuk semua user (harian): yang selesai / usang pindah ke Riwayat, tidak dihapus.
+     * Memakai updated_at supaya notifikasi yang baru dikembalikan user dari Riwayat tidak langsung terarsip.
+     *
+     * @return int jumlah yang dipindahkan
+     */
+    public function tidy(): int
+    {
+        $before = UserNotification::query()->active()->count();
+
+        // Approval yang objeknya sudah diputuskan / hilang tanpa lewat event.
+        UserNotification::query()->active()->where('approval_status', UserNotification::APPROVAL_PENDING)
+            ->chunkById(200, fn (Collection $items) => $this->refreshApprovalStatuses($items));
+
+        // Gangguan jaringan yang sudah pulih.
+        UserNotification::query()->active()->where('category', UserNotification::CATEGORY_SYSTEM)
+            ->where('subject_type', NetworkMonitorEvent::class)->distinct()->pluck('subject_id')
+            ->chunk(200)->each(fn (Collection $ids) => $this->center->closeAlerts(
+                NetworkMonitorEvent::class,
+                NetworkMonitorEvent::query()->whereKey($ids->all())->whereNotNull('ended_at')->pluck('id'),
+            ));
+
+        UserNotification::query()->active()
+            ->where(fn ($q) => $q->whereNull('approval_status')->orWhere('approval_status', '!=', UserNotification::APPROVAL_PENDING))
+            ->where(fn ($q) => $q
+                ->where(fn ($read) => $read->whereNotNull('read_at')
+                    ->where('updated_at', '<', now()->subDays(self::ARCHIVE_READ_AFTER_DAYS)))
+                ->orWhere(fn ($stale) => $stale->whereNull('read_at')
+                    ->whereIn('category', [UserNotification::CATEGORY_ACTIVITY, UserNotification::CATEGORY_SYSTEM])
+                    ->where('updated_at', '<', now()->subDays(self::ARCHIVE_UNREAD_AFTER_DAYS))))
+            ->update(['archived_at' => now(), 'updated_at' => now()]);
+
+        return $before - UserNotification::query()->active()->count();
     }
 }

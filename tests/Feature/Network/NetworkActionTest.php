@@ -8,6 +8,7 @@ use App\Models\CustomerService;
 use App\Models\NetworkAction;
 use App\Models\NetworkActionLog;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Services\Network\NetworkActionService;
 use App\Services\Payment\PaymentService;
 use Spatie\Permission\PermissionRegistrar;
@@ -104,6 +105,9 @@ class NetworkActionTest extends NetworkTestCase
         $this->assertSame(CustomerService::STATUS_ACTIVE, $service->fresh()->status);
         $this->assertSame('10M', $this->fake->secret($router, 'eko')['profile']);
 
+        $alert = UserNotification::where('type', 'network_action.failed')->where('user_id', $this->user->id)->sole();
+        $this->assertNull($alert->archived_at);
+
         // Ulangi setelah router hidup kembali → tindakan baru, berhasil.
         unset($this->fake->down[$router->id]);
         $this->post(route('network.actions.retry', $action))->assertRedirect();
@@ -111,6 +115,7 @@ class NetworkActionTest extends NetworkTestCase
         $retry = NetworkAction::where('retry_of_id', $action->id)->sole();
         $this->assertSame(NetworkAction::STATUS_SUCCEEDED, $retry->status);
         $this->assertSame(CustomerService::STATUS_SUSPENDED, $service->fresh()->status);
+        $this->assertNotNull($alert->fresh()->archived_at, 'Peringatan gagal pindah ke Riwayat setelah berhasil.');
     }
 
     public function test_router_rejection_fails_without_retry(): void

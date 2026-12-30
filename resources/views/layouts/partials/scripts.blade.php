@@ -19,6 +19,7 @@
 <script src="{{ asset('assets/js/print-frame.js') }}?v={{ @filemtime(public_path('assets/js/print-frame.js')) }}"></script>
 <script src="{{ asset('assets/js/proof-upload.js') }}?v={{ @filemtime(public_path('assets/js/proof-upload.js')) }}"></script>
 <script src="{{ asset('assets/js/no-wheel-input.js') }}?v={{ @filemtime(public_path('assets/js/no-wheel-input.js')) }}"></script>
+<script src="{{ asset('assets/js/proof-viewer.js') }}?v={{ @filemtime(public_path('assets/js/proof-viewer.js')) }}"></script>
 <!-- Page JS -->
 <!-- Place this tag in your head or just before your close body tag. -->
 @stack('scripts')

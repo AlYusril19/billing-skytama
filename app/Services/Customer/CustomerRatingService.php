@@ -191,6 +191,7 @@ class CustomerRatingService
             ->where('status', Billing::STATUS_PAID)
             ->where('billing_type', '!=', Billing::TYPE_OPENING)
             ->whereNotNull('paid_at')
+            ->where(fn ($q) => $q->where('total_amount', '>', 0)->orWhere('discount', '>', 0)) // gratis (Rp 0) bukan bukti tepat bayar
             ->whereBetween('due_date', [$windowStart, $todayStr])
             ->get(['customer_id', 'due_date', 'paid_at'])
             ->groupBy('customer_id');

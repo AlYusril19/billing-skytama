@@ -94,7 +94,7 @@
                     @if(! empty($p['reason']))<span class="d-block">Alasan: {{ $p['reason'] }}</span>@endif
                     @if(! empty($p['promised_date']))<span class="d-block">Janji bayar: {{ $p['promised_date'] }}</span>@endif
                     @if(! empty($p['notes']))<span class="d-block text-muted">{{ $p['notes'] }}</span>@endif
-                    @if($c->proof_path)<a href="{{ route('collection.sync.proof', $c) }}" target="_blank" rel="noopener" class="d-block">Foto bukti</a>@endif
+                    @if($c->proof_path)<x-proof-link :href="route('collection.sync.proof', $c)" :path="$c->proof_path" title="Foto bukti" class="d-block">Foto bukti</x-proof-link>@endif
                 </td>
                 <td class="small text-nowrap">
                     <span class="d-block" title="Waktu pencatatan di HP petugas"><i class="bx bx-mobile-alt" aria-hidden="true"></i> {{ $c->device_recorded_at?->format('d/m/Y H:i') }}</span>

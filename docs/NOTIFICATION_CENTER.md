@@ -110,6 +110,21 @@ Aturan penting:
 - **Badge lonceng** = jumlah notifikasi belum dibaca milik user.
 - **Approval menunggu** (kartu ringkasan, blok di dropdown) = `LiveSummaryService::approvals()`, dihitung **langsung dari tabel sumber** sesuai permission user (`receipts_pending`, `sync_conflicts`, `reprint_requests`, `network_approval`, `compensations_pending`, `portal_requests`). Angka ini tetap ada walau notifikasinya sudah dibaca atau diarsipkan, dan baru hilang setelah diputuskan di modul asal.
 - Notifikasi approval yang masih `pending` **tidak bisa diarsipkan**.
+
+### 6a. Notifikasi selesai hilang sendiri
+
+Selesai = pindah ke **Riwayat** (`archived_at` + `read_at` diisi), tidak dihapus dan bisa dikembalikan user.
+
+| Kejadian | Yang pindah | Kode |
+|---|---|---|
+| Approval diputuskan / dibatalkan | Tugasnya untuk **semua** penyetuju, bukan hanya yang memutuskan | `NotificationCenter::syncApprovalStatus` |
+| Router / area pulih | Peringatan down kejadian itu | `NotificationCenter::closeAlerts` dari `NetworkAlertService` |
+| Tindakan jaringan berhasil | Peringatan "gagal" sebelumnya untuk layanan itu | `closeAlerts` dari `NetworkActionService` |
+| Sudah dibaca, 7 hari tidak berubah | Semua kategori selain approval menunggu | `notifications:tidy` (harian 02:45) |
+| Tidak pernah dibaca 30 hari | Hanya `activity` & `system`; mention dan diskusi tetap | `notifications:tidy` |
+
+Isi dropdown lonceng hanya yang **belum dibaca** atau **approval menunggu**; yang sudah dibaca tetap ada di Pusat Notifikasi. `notifications:tidy` juga menutup approval dan gangguan yang selesai tanpa event. Modul yang menulis notifikasi kategori `approval` tanpa `ApprovalSource` (konfirmasi bayar mitra) wajib mengisi `approval_status` dan memanggil `syncApprovalStatus` saat diputuskan.
+
 - Saat ditampilkan, `InboxService::refreshApprovalStatuses()` menyamakan `approval_status` dengan status objek sumber (jaga-jaga perubahan yang tidak lewat event). Objek sumber yang sudah dihapus (mis. aktivasi portal ditolak) dianggap `resolved`.
 
 ## 7. Route

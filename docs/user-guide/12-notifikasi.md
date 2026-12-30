@@ -5,14 +5,15 @@ Semua pemberitahuan untuk Anda ada di **lonceng** di kanan atas, di sebelah foto
 ## Lonceng
 
 - Angka merah = jumlah notifikasi Anda yang **belum dibaca**. Angka ini diperbarui sendiri kira-kira tiap 1 menit.
-- Klik lonceng untuk melihat 8 notifikasi terbaru.
+- Klik lonceng untuk melihat 8 notifikasi terbaru yang **belum dibaca** atau **masih menunggu persetujuan**. Yang sudah dibaca ada di Pusat Notifikasi.
+- Notifikasi yang sudah selesai **hilang sendiri**: approval yang sudah diputuskan (juga oleh admin lain), gangguan yang sudah pulih, dan notifikasi yang sudah dibaca lebih dari 7 hari. Semuanya tetap tersimpan di tab **Riwayat**.
 - Bila Anda berhak menyetujui sesuatu, bagian **Approval menunggu tindakan Anda** menampilkan jumlahnya (mis. setoran petugas, cetak ulang kwitansi, tindakan jaringan, take down invoice mitra). Klik untuk langsung ke halaman persetujuannya.
 - **Tandai semua dibaca** menghapus angka merah. Approval yang menunggu **tetap** terhitung sampai benar-benar disetujui atau ditolak.
 - **Buka Pusat Notifikasi** membuka daftar lengkap.
 
 ## Pusat Notifikasi
 
-1. Pilih tab: **Semua**, **Approval**, **Diskusi**, **Mention**, **Aktivitas**, atau **Riwayat** (notifikasi yang Anda arsipkan).
+1. Pilih tab: **Semua**, **Approval**, **Diskusi**, **Mention**, **Aktivitas**, atau **Riwayat** (notifikasi yang sudah selesai atau Anda arsipkan).
 2. Saring dengan kotak **Cari** (judul, isi, no. invoice / kwitansi / referensi), tanggal **Dari**–**Sampai**, **Status baca**, **Modul**, **Pengirim**, **Status approval**, atau **Prioritas**. Hasil berubah sendiri tanpa tombol Cari.
 3. Klik judul atau **Buka** untuk membuka data aslinya. Notifikasi otomatis ditandai sudah dibaca.
 4. Tombol **Tinjau** muncul pada approval yang masih menunggu dan memang boleh Anda setujui. Persetujuan dilakukan di halaman tersebut, bukan di notifikasi.
@@ -25,7 +26,7 @@ Semua pemberitahuan untuk Anda ada di **lonceng** di kanan atas, di sebelah foto
 - **Take down tagihan pelanggan** yang diajukan operator masuk sebagai approval bagi admin. Tombol **Tinjau** membuka halaman Pengajuan Take Down.
 - Anda hanya melihat notifikasi milik Anda sendiri.
 - Notifikasi tidak menambah hak akses. Bila halaman tujuan menolak, minta superadmin mengatur hak akses Anda.
-- Approval yang masih menunggu tidak bisa diarsipkan. Setelah diputuskan, statusnya berubah (Disetujui / Ditolak / Dibatalkan / Selesai) dan baru bisa diarsipkan.
+- Approval yang masih menunggu tidak bisa diarsipkan. Setelah diputuskan, statusnya berubah (Disetujui / Ditolak / Dibatalkan / Selesai) dan otomatis pindah ke **Riwayat**.
 - Arsip hanya menyembunyikan notifikasi. Data setoran, pembayaran, dan riwayat aktivitas tidak terhapus.
 - Petugas kolektif mendapat kabar saat setorannya disahkan atau ditolak, dan saat data offline-nya selesai diperiksa.
 

@@ -83,6 +83,14 @@ class Billing extends Model
 
     protected static function booted(): void
     {
+        // Tagihan Rp 0 (pelanggan digratiskan) tidak perlu dibayar: langsung lunas dari jalur mana pun dibuat.
+        static::saving(function (Billing $billing) {
+            if ($billing->status === self::STATUS_UNPAID && (float) $billing->total_amount <= 0) {
+                $billing->status = self::STATUS_PAID;
+                $billing->paid_at ??= now();
+            }
+        });
+
         // Revenue share mitra dibuat saat tagihan lunas (dokumen terpisah dari invoice).
         static::updated(function (Billing $billing) {
             if ($billing->wasChanged('status')) {
@@ -345,6 +353,15 @@ class Billing extends Model
         }
 
         return max(0, round((float) $this->total_amount - $this->paidAmount(), 2));
+    }
+
+    /** Lunas karena gratis (Rp 0): bukan hasil pembayaran, saldo, atau kompensasi. */
+    public function isFree(): bool
+    {
+        return $this->status === self::STATUS_PAID
+            && (float) $this->total_amount <= 0
+            && (float) $this->discount <= 0
+            && ! $this->payments()->exists();
     }
 
     public function isOverdue(): bool

@@ -136,6 +136,7 @@ dan template pesan. Uji dulu lewat **Notifikasi → Kirim Pesan Uji**.
 |---|---|---|
 | `notifications:send-reminders` | 08:00 WIB | antrikan pengingat H-n sebelum & n hari setelah jatuh tempo |
 | `notifications:dispatch` | tiap menit, 07:00–21:00 WIB | kirim antrian; gagal dicoba ulang maks. 3× (jeda 10 menit) |
+| `notifications:tidy` | 02:45 WIB | pindahkan notifikasi lonceng yang selesai atau usang ke Riwayat (tidak dihapus) |
 
 Tagihan baru dari generate otomatis (01:00) ikut menunggu dan baru terkirim mulai 07:00.
 Pesan otomatis tidak pernah terkirim dua kali (kunci unik `dedupe_key`).

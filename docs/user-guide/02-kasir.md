@@ -29,6 +29,10 @@ Tidak masalah. Saat nominal melebihi tagihan, sistem akan bertanya **"Bayarkan j
 
 Setiap tagihan mendapat bukti pembayaran sendiri.
 
+### Melihat foto bukti
+
+Klik **Lihat bukti** di riwayat pembayaran pada detail tagihan. Foto atau PDF tampil di **popup**, tanpa pindah halaman. Klik fotonya untuk memperbesar, atau **Unduh** untuk menyimpannya. Foto di chat dan foto profil rekan dibuka dengan cara yang sama.
+
 ### Pelanggan hanya bisa membayar sebagian
 
 Isi nominal sesuai uang yang diterima. Tagihan tetap berstatus *belum lunas*, dan sisanya terlihat di kolom **Sisa**.

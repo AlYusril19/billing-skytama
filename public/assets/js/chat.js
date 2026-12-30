@@ -474,9 +474,9 @@
       if (m.image) {
         const link = el('a', 'chat-image');
         link.href = m.image.url;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.setAttribute('aria-label', 'Buka gambar ukuran penuh (tab baru)');
+        link.dataset.proofViewer = '';
+        link.dataset.proofTitle = 'Foto';
+        link.setAttribute('aria-label', 'Perbesar gambar');
         const img = el('img');
         img.src = m.image.url;
         img.alt = m.mine ? 'Gambar dari Anda' : `Gambar dari ${this.otherName}`;

@@ -472,8 +472,14 @@ class FinanceFeedTest extends FinanceTestCase
         $this->post(route('billings.payments.store', $billing), ['amount' => 150000, 'payment_date' => '2026-11-20', 'payment_method' => 'cash',
             'proof' => UploadedFile::fake()->create('nota.pdf', 10, 'application/pdf')])->assertSessionHasNoErrors();
         $payment = Payment::sole();
-        $this->get(route('payments.edit', $payment))->assertOk()->assertSee('Lihat bukti saat ini');
-        $this->get(route('billings.show', $billing))->assertOk()->assertSee('ke Cash Finance')->assertSee('Lihat bukti');
+        // Bukti dibuka di popup, bukan tab baru; PDF dan gambar dibedakan dari nama berkas.
+        $popup = 'href="'.route('money-proof', "bayar-{$payment->id}").'" data-proof-viewer data-proof-type="pdf"';
+        $this->get(route('payments.edit', $payment))->assertOk()->assertSee('Lihat bukti saat ini')->assertSee($popup, false);
+        $html = $this->get(route('billings.show', $billing))->assertOk()->assertSee('ke Cash Finance')->assertSee('Lihat bukti')->assertSee($popup, false)->getContent();
+        $this->assertSame(1, substr_count($html, 'id="proofViewerModal"'));
+        Storage::disk('local')->put('bukti/nota.JPG', 'x');
+        $payment->forceFill(['proof_path' => 'bukti/nota.JPG'])->saveQuietly();
+        $this->get(route('billings.show', $billing))->assertSee('data-proof-type="image"', false);
         $this->get(route('deposits.create', ['customer_id' => $customer->id]))->assertOk()->assertDontSee('cash_account_id');
         $deposit = app(DepositService::class)->record($customer, ['amount' => 50000, 'received_date' => '2026-11-20', 'payment_method' => 'cash'], $this->user->id);
         $this->get(route('deposits.show', $deposit))->assertOk()->assertSee('Diambil dari')->assertSee('bank-'.$bank->id);

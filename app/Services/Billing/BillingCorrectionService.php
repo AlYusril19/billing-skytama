@@ -97,7 +97,7 @@ class BillingCorrectionService
         if ($billing->billingPeriod?->status === 'closed') {
             return "Tagihan {$billing->invoice_number} berada di periode yang sudah ditutup.";
         }
-        if ($billing->status === Billing::STATUS_PAID || $billing->payments()->exists() || $billing->depositAllocations()->exists()) {
+        if (($billing->status === Billing::STATUS_PAID && ! $billing->isFree()) || $billing->payments()->exists() || $billing->depositAllocations()->exists()) {
             return "Tagihan {$billing->invoice_number} sudah ada pembayaran. Batalkan dulu pembayarannya bila salah input.";
         }
         if (CollectionReceipt::query()->where('billing_id', $billing->id)->where('status', CollectionReceipt::STATUS_PENDING)->exists()) {
@@ -466,6 +466,7 @@ class BillingCorrectionService
     /** Batalkan satu tagihan (sudah dikunci & dicek); kompensasinya kembali bisa dipakai di tagihan berikutnya. */
     private function takeDown(Billing $row, string $reason, User $user): void
     {
+        $oldStatus = $row->status;
         $applied = $this->compensations->appliedTo($row);
         if ($applied > 0) {
             $this->compensations->release($row, $applied);
@@ -475,13 +476,14 @@ class BillingCorrectionService
 
         $row->fill([
             'status' => Billing::STATUS_CANCELLED,
+            'paid_at' => null,
             'prorate_snapshot' => array_merge((array) $row->prorate_snapshot, ['takedown' => [
                 'reason' => $reason, 'by' => $user->name, 'at' => now()->toDateTimeString(),
             ]]),
             'updated_by' => $user->id,
         ])->save();
 
-        $this->audit->record('billing.taken_down', 'billing', $row, ['status' => Billing::STATUS_UNPAID],
+        $this->audit->record('billing.taken_down', 'billing', $row, ['status' => $oldStatus],
             ['status' => Billing::STATUS_CANCELLED, 'total_amount' => (float) $row->total_amount, 'reason' => $reason],
             $row->invoice_number, ['service_id' => $row->customer_service_id, 'customer_id' => $row->customer_id]);
     }

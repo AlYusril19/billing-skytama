@@ -32,13 +32,13 @@
         @endif
         @endcan
         @can('billings.takedown')
-        @if($billing->status !== 'paid' && (float) $totalPaid == 0.0 && ! $billing->isOpening() && ! $billing->isMitraInvoice())
+        @if(($billing->status !== 'paid' || $billing->isFree()) && (float) $totalPaid == 0.0 && ! $billing->isOpening() && ! $billing->isMitraInvoice())
             <a href="{{ route('billings.correction', $billing) }}" class="btn btn-outline-danger">
                 <i class="bx bx-revision me-1" aria-hidden="true"></i>{{ $billing->status === 'cancelled' ? 'Terbitkan Ulang' : 'Take Down & Koreksi' }}
             </a>
         @endif
         @elsecan('billings.takedown-request')
-        @if($billing->status === 'unpaid' && (float) $totalPaid == 0.0 && ! $pendingTakedown && ! $billing->isOpening() && ! $billing->isMitraInvoice())
+        @if(($billing->status === 'unpaid' || $billing->isFree()) && (float) $totalPaid == 0.0 && ! $pendingTakedown && ! $billing->isOpening() && ! $billing->isMitraInvoice())
             <a href="{{ route('billings.correction', $billing) }}" class="btn btn-outline-danger">
                 <i class="bx bx-revision me-1" aria-hidden="true"></i>Ajukan Take Down
             </a>
@@ -297,7 +297,7 @@
                                             <small class="d-block text-muted">ke {{ $payment->cashAccount?->name }}</small>
                                         @endif
                                         @if($payment->proof_path)
-                                            <small class="d-block"><a href="{{ route('money-proof', 'bayar-'.$payment->id) }}" target="_blank" rel="noopener">Lihat bukti</a></small>
+                                            <small class="d-block"><x-proof-link :href="route('money-proof', 'bayar-'.$payment->id)" :path="$payment->proof_path" :title="'Bukti pembayaran '.$billing->invoice_number">Lihat bukti</x-proof-link></small>
                                         @endif
                                         @if($payment->destinationLabel())
                                             <small class="d-block text-muted">ke rek. {{ $payment->destinationLabel() }}</small>

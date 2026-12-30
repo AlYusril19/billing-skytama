@@ -45,7 +45,7 @@
             const foto = q('profilRekanFoto'); foto.replaceChildren();
             const inisial = () => el('span', 'avatar-initial bg-label-primary', p.initials || '?');
             if (p.photo) {
-                const a = el('a'); a.href = p.photo; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Buka foto ukuran penuh';
+                const a = el('a'); a.href = p.photo; a.dataset.proofViewer = ''; a.dataset.proofTitle = p.name; a.title = 'Perbesar foto';
                 const img = el('img'); img.src = p.photo; img.alt = 'Foto ' + p.name; img.referrerPolicy = 'no-referrer';
                 img.onerror = () => foto.replaceChildren(inisial());
                 a.appendChild(img); foto.appendChild(a);

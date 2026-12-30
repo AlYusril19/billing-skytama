@@ -40,7 +40,7 @@
             <div class="col-12">
                 @include('finance._proof', ['id' => 'payment-proof', 'label' => $payment->proof_path ? 'Ganti foto bukti (opsional)' : 'Foto bukti (opsional)'])
                 @if($payment->proof_path)
-                    <p class="small"><a href="{{ route('money-proof', 'bayar-'.$payment->id) }}" target="_blank" rel="noopener">Lihat bukti saat ini</a></p>
+                    <p class="small"><x-proof-link :href="route('money-proof', 'bayar-'.$payment->id)" :path="$payment->proof_path">Lihat bukti saat ini</x-proof-link></p>
                 @endif
             </div>
             <div class="col-12">

@@ -60,6 +60,7 @@
 @include('layouts.partials.theme-panel')
 @endauth
 @include('layouts.partials.profil-rekan')
+<x-proof-viewer />
 @include('layouts.partials.scripts')
 
 </body>

@@ -29,6 +29,7 @@ Tanggal **jatuh tempo** tagihan = tanggal tagih + angka *Jatuh tempo (hari setel
 Setelah generate, sistem otomatis:
 
 - memotong tagihan dengan **saldo deposit** pelanggan dan **kompensasi** yang sudah disetujui;
+- menandai **Lunas** tagihan yang totalnya **Rp 0** (pelanggan yang digratiskan), jadi tidak masuk tunggakan, pengingat, atau Review Suspend. Bila harga 0 itu ternyata salah input, pakai [Take Down & Koreksi](#2c-membetulkan-tagihan-karena-salah-input-layanan);
 - mengantrikan WhatsApp *tagihan baru*. Pesan dikirim antara pukul 07.00–21.00.
 
 ## 2. Dashboard: memantau tanpa refresh
@@ -124,7 +125,7 @@ Begitu tunggakan lunas, pelanggan muncul di **Review Restore**. Pilih pelanggan,
 
 ## 5. Kompensasi gangguan
 
-Ada gangguan yang membuat internet mati lama? Buka **Penagihan → Kompensasi → Ajukan**:
+Ada gangguan yang membuat internet mati lama? Buka **Penagihan → Kompensasi → Ajukan**. Di **Layanan pelanggan**, klik lalu ketik nama, nama alias, No. layanan, kode, desa, atau No. HP untuk mencari pelanggannya. Kemudian pilih metodenya:
 
 - **Downtime**: isi jam mulai dan selesai gangguan. Potongan dihitung sesuai lamanya.
 - **Persentase**: potongan sekian persen dari harga paket.

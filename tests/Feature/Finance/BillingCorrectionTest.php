@@ -22,6 +22,7 @@ use App\Support\Permissions;
 use Carbon\Carbon;
 use Database\Seeders\ConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\Concerns\CreatesBillingData;
 use Tests\Feature\Concerns\FakesGudang;
 use Tests\TestCase;
@@ -87,6 +88,49 @@ class BillingCorrectionTest extends TestCase
     private function correct(Billing $billing, array $override = [])
     {
         return $this->post(route('billings.correction.store', $billing), $this->input($override));
+    }
+
+    /** Pelanggan digratiskan: tagihan Rp 0 langsung lunas, tetapi salah input harga 0 tetap bisa dibetulkan. */
+    public function test_free_bill_is_paid_immediately_and_can_still_be_corrected(): void
+    {
+        $this->service->update(['monthly_price' => 0]);
+        $this->travelTo(Carbon::parse('2027-01-06 09:00'));
+        $this->generate(2027, 1);
+        $free = $this->bill(1, 2027);
+
+        $this->assertEquals(0, $free->total_amount);
+        $this->assertSame('paid', $free->status);
+        $this->assertNotNull($free->paid_at);
+        $this->assertTrue($free->isFree());
+        $this->assertFalse(Billing::query()->unpaid()->whereKey($free->id)->exists());
+        $this->assertSame('unpaid', $this->bill(12)->status); // tagihan berbayar tidak ikut lunas
+
+        $this->get(route('billings.show', $free))->assertOk()->assertSee(route('billings.correction', $free), false)
+            ->assertDontSee(route('billings.payments.create', $free), false);
+
+        // Ternyata salah input: harga dibetulkan → tagihan terbuka lagi dengan nominal yang benar.
+        $this->correct($free, ['monthly_price' => 150000])->assertSessionHas('success');
+        $free->refresh();
+        $this->assertEquals(150000, $free->total_amount);
+        $this->assertSame('unpaid', $free->status);
+        $this->assertNull($free->paid_at);
+    }
+
+    public function test_free_bill_can_be_taken_down_and_old_free_bills_are_fixed_by_migration(): void
+    {
+        [$nov, $dec] = [$this->bill(11), $this->bill(12)];
+        DB::table('billings')->where('id', $dec->id)->update(['total_amount' => 0, 'subscription_amount' => 0]);
+
+        (require database_path('migrations/2026_12_30_110000_mark_zero_billings_paid.php'))->up();
+
+        $this->assertSame('unpaid', $nov->fresh()->status);
+        $dec->refresh();
+        $this->assertSame('paid', $dec->status);
+        $this->assertEquals($dec->created_at, $dec->paid_at);
+
+        $this->post(route('billings.correction.store', $dec), ['action' => 'cancel', 'reason' => 'Tidak perlu ditagih'])->assertSessionHas('success');
+        $this->assertSame('cancelled', $dec->fresh()->status);
+        $this->assertNull($dec->fresh()->paid_at);
     }
 
     public function test_admin_corrects_cheaper_package_and_reissues_bills_with_same_numbers(): void

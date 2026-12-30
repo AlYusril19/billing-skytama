@@ -183,6 +183,10 @@ class MitraPortalTest extends FinanceTestCase
         $this->assertEquals(2500000, RevenueShare::sole()->amount);
         $this->post(route('mitras.confirmations.approve', $confirmation))->assertSessionHas('error');
 
+        $task = UserNotification::where('user_id', $this->user->id)->where('type', 'mitra.payment_confirmation')->where('subject_id', $confirmation->id)->sole();
+        $this->assertSame('approved', $task->approval_status);
+        $this->assertNotNull($task->archived_at, 'Sudah dicek → hilang dari lonceng admin.');
+
         // Mitra diberi tahu dan melihat pembayaran dengan bank asal & rekening tujuan.
         $this->assertTrue(UserNotification::where('user_id', $this->account->id)->where('type', 'mitra.payment_confirmation_decided')->exists());
         $this->actingAs($this->account)->get(route('mitra-portal.billings.show', $this->invoice))->assertOk()

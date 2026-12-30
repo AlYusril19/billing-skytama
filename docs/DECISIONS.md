@@ -792,3 +792,13 @@ Usulan asal: `finance-by-claude/docs/USULAN-BILLING.md` K2 pilihan A.
 - Nama dan jumlah per pencatat hanya informasi untuk menelusuri. Serah terima antar orang, pengajuan setor, dan selisih tidak dicatat; kekurangan diselesaikan langsung dengan orangnya.
 - Web finance tetap menerima satu baris per pembayaran pelanggan. Tanggalnya tanggal dicentang, supaya saldo kas cocok dengan uang fisik.
 - Memakai kolom verifikasi yang sudah ada, bukan tabel setoran atau kas per orang.
+
+## Notifikasi yang selesai pindah ke Riwayat (2026-12-30)
+
+**Masalah.** Lonceng penuh oleh approval yang sudah diputuskan dan notifikasi yang tidak berlaku lagi.
+
+**Keputusan.**
+
+- Owner minta notifikasi selesai dihilangkan. Yang dipakai adalah arsip otomatis, bukan hapus, supaya jejaknya tetap ada dan bisa dikembalikan.
+- Approval selesai untuk semua penyetuju begitu satu orang memutuskan. Kabar keputusan ke pengaju tetap tampil sampai dibaca.
+- Batas 7 hari (sudah dibaca) dan 30 hari (tidak dibaca, hanya aktivitas & sistem) adalah pilihan bawaan di `InboxService`. Mention dan diskusi yang belum dibaca tidak pernah dipindahkan otomatis.

@@ -37,6 +37,12 @@ Schedule::command('collection:purge-locations')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping();
 
+// Lonceng: notifikasi yang sudah selesai / usang pindah ke Riwayat (tidak dihapus).
+Schedule::command('notifications:tidy')
+    ->dailyAt('02:45')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping();
+
 Schedule::command('billing:generate-monthly')
     ->dailyAt('01:00')
     ->timezone('Asia/Jakarta')

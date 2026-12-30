@@ -88,6 +88,9 @@ class NotificationCenter
             return 0; // sudah diputuskan sebelum listener berjalan
         }
 
+        // Objek yang sama diajukan lagi: tugas lamanya dibuka kembali (dedupe_key-nya sama).
+        $this->syncApprovalStatus($subject->getMorphClass(), (int) $subject->getKey(), UserNotification::APPROVAL_PENDING);
+
         $exclude = array_merge($source->excludedApproverIds($subject), array_filter([$actorId]));
         $recipients = $this->usersWithPermission($source->permission())->diff($exclude);
 
@@ -111,8 +114,8 @@ class NotificationCenter
     }
 
     /**
-     * Keputusan approval: status di semua notifikasi tugas ikut berubah (tanpa mengubah status
-     * baca), lalu pengaju diberi kabar. Tidak ada notifikasi untuk diri sendiri.
+     * Keputusan approval: semua notifikasi tugasnya selesai dan pindah ke Riwayat, lalu
+     * pengaju diberi kabar. Tidak ada notifikasi untuk diri sendiri.
      */
     public function approvalDecided(ApprovalSource $source, int $subjectId, string $status, ?int $actorId = null, ?string $note = null): void
     {
@@ -144,14 +147,35 @@ class NotificationCenter
         ]);
     }
 
-    /** Samakan status approval semua notifikasi untuk objek ini (dipakai listener & penyegaran tampilan). */
+    /**
+     * Samakan status approval semua notifikasi untuk objek ini (dipakai listener & penyegaran tampilan).
+     * Sudah diputuskan = selesai: pindah ke Riwayat untuk semua penerima. Hanya berlaku saat statusnya
+     * berubah, sehingga notifikasi yang dikembalikan user dari Riwayat tidak terarsip lagi.
+     */
     public function syncApprovalStatus(string $subjectType, int $subjectId, string $status): int
     {
+        $closedAt = $status === UserNotification::APPROVAL_PENDING ? null : now();
+
         return UserNotification::query()
             ->where('subject_type', $subjectType)->where('subject_id', $subjectId)
             ->where('category', UserNotification::CATEGORY_APPROVAL)
             ->where(fn ($q) => $q->whereNull('approval_status')->orWhere('approval_status', '!=', $status))
-            ->update(['approval_status' => $status, 'updated_at' => now()]);
+            ->update(['approval_status' => $status, 'archived_at' => $closedAt, 'read_at' => $closedAt, 'updated_at' => now()]);
+    }
+
+    /**
+     * Masalahnya sudah beres (router pulih, tindakan jaringan akhirnya berhasil): peringatan
+     * kategori "system" untuk objek itu pindah ke Riwayat.
+     *
+     * @param  iterable<int>  $subjectIds
+     */
+    public function closeAlerts(string $subjectType, iterable $subjectIds): int
+    {
+        return UserNotification::query()
+            ->where('subject_type', $subjectType)->whereIn('subject_id', collect($subjectIds)->all())
+            ->where('category', UserNotification::CATEGORY_SYSTEM)
+            ->whereNull('archived_at')
+            ->update(['archived_at' => now(), 'read_at' => now(), 'updated_at' => now()]);
     }
 
     /**

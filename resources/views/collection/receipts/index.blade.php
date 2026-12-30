@@ -39,7 +39,7 @@
                 <td class="small">{{ $r->collector?->name }}</td>
                 <td class="small text-nowrap">{{ $r->received_at->format('d/m/Y') }}<span class="d-block text-muted">{{ \App\Models\CollectionReceipt::METHODS[$r->payment_method] ?? $r->payment_method }}</span>@if($r->device_recorded_at)<span class="d-block text-muted" title="Dicatat offline di HP petugas, diterima server {{ $r->created_at->format('d/m/Y H:i') }}"><i class="bx bx-mobile-alt" aria-hidden="true"></i> HP {{ $r->device_recorded_at->format('d/m H:i') }}</span>@endif @if($r->visit_id)<a href="{{ route('collection.kwitansi', $r->visit_id) }}" target="_blank" rel="noopener" class="d-block">Kwitansi</a>@endif</td>
                 <td class="text-end text-nowrap fw-semibold">@rupiah($r->amount)</td>
-                <td>@if($r->proof_path)<a href="{{ route('collection.receipts.proof', $r) }}" target="_blank" rel="noopener">Lihat</a>@else - @endif</td>
+                <td>@if($r->proof_path)<x-proof-link :href="route('collection.receipts.proof', $r)" :path="$r->proof_path" :title="'Bukti setoran '.$r->billing?->invoice_number">Lihat</x-proof-link>@else - @endif</td>
                 <td>
                     @if($r->status === 'pending')
                         @can('collection.approve-payment')

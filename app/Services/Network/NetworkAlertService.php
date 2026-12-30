@@ -42,6 +42,7 @@ class NetworkAlertService
             "🟢 Router {$router->name} kembali online\nLama gangguan: {$duration}\nSesi PPPoE aktif: ".($router->active_sessions ?? '-'),
             "router_up:{$event->id}"
         );
+        $this->center->closeAlerts(NetworkMonitorEvent::class, [$event->id]);
         $this->web($event, 'normal', UserNotification::CATEGORY_ACTIVITY,
             "Router {$router->name} kembali online",
             "Lama gangguan {$duration}.",
@@ -70,6 +71,7 @@ class NetworkAlertService
         $duration = NetworkMonitorEvent::humanDuration((int) $event->duration_seconds);
 
         $this->notifier->networkTelegram("🟢 Gangguan {$what} sudah pulih\nLama gangguan: {$duration}", "area_up:{$event->id}");
+        $this->center->closeAlerts(NetworkMonitorEvent::class, [$event->id]);
         $this->web($event, 'normal', UserNotification::CATEGORY_ACTIVITY,
             "Gangguan {$what} sudah pulih",
             "Lama gangguan {$duration}.",

@@ -15,11 +15,18 @@
     <div class="row g-4">
         <div class="col-lg-7">
             <x-card title="Data Kompensasi">
-                <x-form.select name="customer_service_id" label="Layanan pelanggan" required>
-                    <option value="">-- Pilih --</option>
+                @include('collection.partials.select2')
+                {{-- Satu kotak: klik lalu ketik (Select2), sama seperti pilih pelanggan di form layanan. --}}
+                <x-form.select name="customer_service_id" label="Layanan pelanggan" required class="js-service-select"
+                               data-placeholder="Ketik nama, alias, No. layanan, kode, desa, atau No. HP…">
+                    <option value=""></option>
                     @foreach($services as $option)
-                        <option value="{{ $option->id }}" @selected((string) old('customer_service_id', $service?->id) === (string) $option->id)>
-                            {{ $option->service_number }} · {{ $option->customer?->name }} · Rp {{ number_format((float) $option->monthly_price, 0, ',', '.') }}
+                        <option value="{{ $option->id }}"
+                                data-name="{{ $option->customer->displayName() }}"
+                                data-info="{{ collect([$option->service_number, $option->customer->customer_code, $option->customer->village, $option->customer->phone])->filter()->implode(' · ') }}"
+                                data-price="Rp {{ number_format((float) $option->monthly_price, 0, ',', '.') }}"
+                                @selected((string) old('customer_service_id', $service?->id) === (string) $option->id)>
+                            {{ $option->service_number }} · {{ $option->customer->displayName() }} · Rp {{ number_format((float) $option->monthly_price, 0, ',', '.') }}
                         </option>
                     @endforeach
                 </x-form.select>
@@ -93,6 +100,35 @@
     };
     form.querySelectorAll('input[name=method]').forEach(el => el.addEventListener('change', toggle));
     toggle();
+
+    // Cari layanan di nama KTP, alias, No. layanan, kode, desa, dan No. HP; urutan kata bebas.
+    const select = form.querySelector('.js-service-select');
+    if (window.jQuery && jQuery.fn.select2) {
+        const el = (tag, cls, text) => Object.assign(document.createElement(tag), {className: cls, textContent: text || ''});
+        const card = (item) => {
+            if (!item.id) return item.text;
+            const row = el('div', 'd-flex justify-content-between gap-2'), left = el('div', '');
+            left.append(el('div', 'fw-semibold', item.element.dataset.name), el('small', 'opacity-75', item.element.dataset.info));
+            row.append(left, el('span', 'text-nowrap small align-self-center', item.element.dataset.price));
+            return jQuery(row);
+        };
+        jQuery(select).select2({
+            theme: 'bootstrap-5',
+            width: '100%',
+            language: 'id',
+            placeholder: select.dataset.placeholder,
+            allowClear: true,
+            minimumResultsForSearch: 0,
+            templateResult: card,
+            matcher: (params, data) => {
+                const words = (params.term || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+                if (!words.length) return data;
+                if (!data.id) return null;
+                const hay = (data.element.dataset.name + ' ' + data.element.dataset.info).toLowerCase();
+                return words.every(w => hay.includes(w)) ? data : null;
+            },
+        }).on('select2:open', () => document.querySelector('.select2-container--open .select2-search__field')?.focus());
+    }
 
     const rupiah = v => 'Rp ' + Number(v).toLocaleString('id-ID');
     document.getElementById('preview-button').addEventListener('click', async () => {

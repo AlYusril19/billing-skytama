@@ -8,6 +8,7 @@ use App\Models\Billing;
 use App\Models\CollectionAssignment;
 use App\Models\CollectionReceipt;
 use App\Models\CollectionVisit;
+use App\Models\NetworkMonitorEvent;
 use App\Models\ReceiptReprintRequest;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -340,7 +341,9 @@ class NotificationCenterTest extends CollectionTestCase
         $this->post(route('collection.receipts.approve', CollectionReceipt::sole()))->assertSessionHas('success');
         $this->assertSame('approved', $item->fresh()->approval_status);
 
+        $this->assertNotNull($item->fresh()->archived_at, 'Sudah diputuskan → otomatis pindah ke Riwayat.');
         $auditBefore = AuditLog::count();
+        $this->post(route('inbox.restore', $item->id))->assertSessionHas('success');
         $this->post(route('inbox.archive', $item->id))->assertSessionHas('success');
         $this->assertNotNull($item->fresh()->archived_at);
         $this->assertSame(1, CollectionReceipt::count(), 'Arsip tidak menghapus data sumber.');
@@ -348,6 +351,74 @@ class NotificationCenterTest extends CollectionTestCase
         $this->get(route('inbox.index', ['tab' => 'archived']))->assertSee('Setoran kolektif');
         $this->post(route('inbox.restore', $item->id))->assertSessionHas('success');
         $this->assertNull($item->fresh()->archived_at);
+    }
+
+    public function test_finished_notifications_leave_the_bell_for_every_approver(): void
+    {
+        $this->submitReceipt();
+        $this->notify($this->admin, ['title' => 'Kabar belum dibaca']);
+        $read = $this->notify($this->admin, ['title' => 'Kabar sudah dibaca']);
+        $this->actingAs($this->admin)->post(route('inbox.read', $read->id));
+
+        // Lonceng: belum dibaca + approval menunggu. Yang sudah dibaca hanya di Pusat Notifikasi.
+        $this->get(route('inbox.dropdown'))->assertSee('Setoran kolektif')->assertSee('Kabar belum dibaca')->assertDontSee('Kabar sudah dibaca');
+        $this->get(route('inbox.index'))->assertSee('Kabar sudah dibaca');
+
+        $this->post(route('collection.receipts.approve', CollectionReceipt::sole()))->assertSessionHas('success');
+
+        // Diputuskan satu admin → hilang juga dari lonceng & badge penyetuju lain.
+        foreach ([$this->admin, $this->operator] as $user) {
+            $this->actingAs($user)->get(route('inbox.dropdown'))->assertDontSee('Setoran kolektif');
+            $this->get(route('inbox.index'))->assertDontSee('Setoran kolektif');
+            $this->get(route('inbox.index', ['tab' => 'archived']))->assertSee('Setoran kolektif');
+        }
+        $this->getJson(route('live.summary'))->assertJsonPath('inbox.unread', 0);
+        $this->assertNull(UserNotification::where('user_id', $this->budi->id)->sole()->archived_at, 'Kabar ke pengaju tetap sampai dibaca.');
+    }
+
+    public function test_approval_decided_without_event_is_dropped_when_bell_opens(): void
+    {
+        $this->submitReceipt();
+        CollectionReceipt::query()->update(['status' => CollectionReceipt::STATUS_REJECTED]);
+
+        $this->actingAs($this->admin)->get(route('inbox.dropdown'))->assertOk()->assertDontSee('Setoran kolektif');
+        $this->assertSame(0, UserNotification::where('category', 'approval')->whereNull('archived_at')->count());
+    }
+
+    public function test_tidy_moves_finished_and_stale_notifications_to_history(): void
+    {
+        $age = fn (UserNotification $n, int $days, bool $read) => UserNotification::whereKey($n->id)
+            ->update(['created_at' => now()->subDays($days), 'updated_at' => now()->subDays($days), 'read_at' => $read ? now()->subDays($days) : null]);
+        $event = fn (bool $ended) => NetworkMonitorEvent::create([
+            'kind' => NetworkMonitorEvent::KIND_ROUTER, 'label' => 'R1', 'started_at' => now()->subHour(), 'ended_at' => $ended ? now() : null,
+        ]);
+        $alert = fn (bool $ended) => $this->notify($this->admin, ['category' => 'system', 'subject_type' => NetworkMonitorEvent::class, 'subject_id' => $event($ended)->id]);
+
+        $age($oldRead = $this->notify($this->admin), 8, true);
+        $age($oldUnread = $this->notify($this->admin), 31, false);
+        $recovered = $alert(true);
+
+        $age($recentRead = $this->notify($this->admin), 2, true);
+        $age($unread = $this->notify($this->admin), 8, false);
+        $age($mention = $this->notify($this->admin, ['category' => 'mention']), 60, false);
+        $ongoing = $alert(false);
+        $this->submitReceipt();
+        $pending = UserNotification::where('user_id', $this->admin->id)->where('category', 'approval')->sole();
+        $age($pending, 60, true);
+
+        $this->artisan('notifications:tidy')->expectsOutputToContain('3 notifikasi')->assertSuccessful();
+
+        foreach ([$oldRead, $oldUnread, $recovered] as $n) {
+            $this->assertNotNull($n->fresh()->archived_at);
+        }
+        foreach ([$recentRead, $unread, $mention, $ongoing, $pending] as $n) {
+            $this->assertNull($n->fresh()->archived_at);
+        }
+
+        // Dikembalikan user → tidak langsung diarsipkan lagi malam berikutnya.
+        $this->actingAs($this->admin)->post(route('inbox.restore', $oldRead->id));
+        $this->artisan('notifications:tidy')->assertSuccessful();
+        $this->assertNull($oldRead->fresh()->archived_at);
     }
 
     public function test_review_button_requires_the_action_permission(): void

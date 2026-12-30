@@ -40,7 +40,7 @@
                     <dd class="col-7">{{ $share->paid_at->format('d/m/Y H:i') }} · {{ \App\Models\RevenueShare::PAYOUT_METHODS[$share->payout_method] ?? $share->payout_method }}
                         @if($share->payout_reference) · {{ $share->payout_reference }} @endif · {{ $share->payer?->name ?? '-' }}
                         @if($share->sourceLabel())<span class="d-block">dari {{ $share->sourceLabel() }}</span>@endif
-                        @if($share->proof_path)<a href="{{ route('money-proof', 'revenue-share-'.$share->id) }}" target="_blank" rel="noopener">Lihat bukti</a>@endif</dd>
+                        @if($share->proof_path)<x-proof-link :href="route('money-proof', 'revenue-share-'.$share->id)" :path="$share->proof_path" :title="'Bukti pencairan '.$share->number">Lihat bukti</x-proof-link>@endif</dd>
                 @endif
                 @if($share->cancelled_at)
                     <dt class="col-5 text-muted fw-normal">Dibatalkan</dt>

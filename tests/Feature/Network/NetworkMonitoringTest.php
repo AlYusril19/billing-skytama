@@ -171,6 +171,8 @@ class NetworkMonitoringTest extends NetworkTestCase
         $this->assertSame(2, NotificationLog::where('type', 'admin_network')->count());
         $this->assertStringContainsString('kembali online', NotificationLog::where('type', 'admin_network')->latest('id')->first()->message);
         $this->assertSame(2, UserNotification::where('user_id', $this->user->id)->where('type', 'network_router')->count());
+        $this->assertStringContainsString('kembali online', UserNotification::where('user_id', $this->user->id)->where('type', 'network_router')
+            ->whereNull('archived_at')->sole()->title, 'Peringatan down pindah ke Riwayat setelah pulih.');
     }
 
     public function test_mass_outage_in_one_village_alerts_once_and_recovers(): void

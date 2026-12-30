@@ -177,7 +177,9 @@ class CompensationTest extends FinanceTestCase
         $this->downtime($service, '2026-11-10 08:00', '2026-11-12 08:00');
 
         $this->get(route('compensations.index'))->assertOk()->assertSee($service->service_number);
-        $this->get(route('compensations.create', ['customer_service_id' => $service->id]))->assertOk();
+        $service->customer->update(['alias' => 'Pak Kumis', 'village' => 'Sukamaju']);
+        $this->get(route('compensations.create', ['customer_service_id' => $service->id]))->assertOk()
+            ->assertSee('js-service-select', false)->assertSee('(Pak Kumis)')->assertSee('Sukamaju');
         $this->get(route('compensations.show', CustomerCompensation::sole()))->assertOk()->assertSee('2 hari');
         $this->post(route('compensations.preview'), [
             'customer_service_id' => $service->id, 'method' => 'downtime',

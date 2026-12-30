@@ -166,6 +166,8 @@ class MitraPaymentConfirmationService
                         'subject_id' => $confirmation->id,
                         'actor_id' => $user->id,
                         'actor_name' => $user->name,
+                        'approval_status' => UserNotification::APPROVAL_PENDING,
+                        'action_permission' => self::APPROVE_PERMISSION,
                         'dedupe_key' => 'mitra-payment-confirmation:'.$confirmation->id,
                     ]);
                 }
@@ -191,6 +193,7 @@ class MitraPaymentConfirmationService
                 throw new DomainException('Konfirmasi ini sudah '.strtolower($locked->statusLabel()).'.');
             }
             $locked->update(['status' => MitraPaymentConfirmation::STATUS_CANCELLED, 'decided_by' => $user->id, 'decided_at' => now()]);
+            $this->center->syncApprovalStatus($locked->getMorphClass(), $locked->id, 'cancelled');
             $this->audit->record('mitra.payment_confirmation_cancelled', 'mitras', $locked, ['status' => 'pending'], ['status' => 'cancelled'],
                 'Mitra membatalkan konfirmasi pembayaran');
 
@@ -239,6 +242,7 @@ class MitraPaymentConfirmationService
             $this->audit->record('mitra.payment_confirmation_approved', 'mitras', $locked, ['status' => 'pending'],
                 ['status' => 'approved', 'payment_id' => $payment->id, 'decision_note' => $note],
                 'Konfirmasi pembayaran mitra diterima '.$locked->billing->invoice_number);
+            $this->center->syncApprovalStatus($locked->getMorphClass(), $locked->id, 'approved');
             $this->notifyMitra($locked, $actor, 'Pembayaran '.$locked->billing->invoice_number.' diterima');
 
             return $locked;
@@ -258,6 +262,7 @@ class MitraPaymentConfirmationService
             ]);
             $this->audit->record('mitra.payment_confirmation_rejected', 'mitras', $locked, ['status' => 'pending'],
                 ['status' => 'rejected', 'decision_note' => $note], 'Konfirmasi pembayaran mitra ditolak '.$locked->billing->invoice_number);
+            $this->center->syncApprovalStatus($locked->getMorphClass(), $locked->id, 'rejected');
             $this->notifyMitra($locked, $actor, 'Konfirmasi pembayaran '.$locked->billing->invoice_number.' ditolak');
 
             return $locked;
