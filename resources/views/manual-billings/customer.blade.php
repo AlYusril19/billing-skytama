@@ -97,7 +97,7 @@
     @if($services->isNotEmpty() && ! $locked)
         <x-card title="{{ $direct ? 'Simpan perubahan' : 'Kirim pengajuan' }}">
             <ul class="small text-muted ps-3">
-                <li><strong>Dibayar sebelum migrasi</strong> hanya mengurangi tagihan. Tidak masuk kas atau laporan pembayaran.</li>
+                <li><strong>Dibayar sebelum migrasi</strong> hanya mengurangi tagihan. Tidak masuk kas atau laporan pembayaran, tetapi dihitung di Laporan → Pendapatan Bersih pada bulan tagihannya.</li>
                 <li>Pembayaran yang sudah tercatat di web tidak berubah.</li>
                 <li>Pelanggan tidak dikirimi WhatsApp.</li>
             </ul>

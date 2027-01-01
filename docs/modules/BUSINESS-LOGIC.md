@@ -289,6 +289,7 @@ Dipakai sekali (atau beberapa batch) saat cut-over dari pembukuan lama. Rinciann
 
 ## 13. Rekap Bayar Tahunan (`PaymentMatrixService`, `PaymentMatrixExport`)
 
+- Dua dasar (`basis`): `payment` (bawaan di web; uang di bulan diterima, dari `FinanceFeed::incomingByService`) dan `invoice` (uang di bulan tagihan). Status sel selalu dari tagihan bulan itu. Dashboard memakai pembagian yang sama (`NetRevenueService::month`).
 - Satu baris per **layanan**: layanan aktif/suspend, ditambah layanan lain yang punya tagihan di tahun itu. Diurutkan per desa (`customers.village`) lalu nama.
 - Kolom bulan memakai **bulan periode tagihan**. Beberapa tagihan dalam satu bulan (mis. prorata + reguler) dijumlah. Kolom ditampilkan sampai bulan berjalan, atau sampai periode terjauh yang sudah dibuat.
 - Status sel dihitung dari tagihan yang tidak dibatalkan:
@@ -298,6 +299,7 @@ Dipakai sekali (atau beberapa batch) saat cut-over dari pembukuan lama. Rinciann
   - `partial`: masih `unpaid` tetapi sudah ada pembayaran.
   - `unpaid`: belum dibayar sama sekali (kosong); `overdue` bila lewat jatuh tempo.
   - `none`: belum ada tagihan. `cancelled`: semua tagihannya dibatalkan.
+- Nominal sel = uang untuk bulan itu: pembayaran di web, dikurangi kelebihan yang dipindah ke saldo deposit (saldo itu melunasi bulan lain), ditambah *dibayar sebelum migrasi* (Tagihan Manual & saldo awal).
 - Tanda tambahan: `comp > 0` (ada `compensation_applications`) dan `+dep` (lunas sebagian dari deposit).
 - Nominal ditampilkan dalam ribuan. Excel memakai angka (bisa dijumlah) kecuali sel bertanda.
 - Akses: `reports.view` / `collection.view` / `collection.report` melihat semua. User yang hanya punya `collection.tasks` (petugas) dibatasi ke layanan dengan penugasan aktif atas namanya di periode tahun itu, dan tidak mendapat tautan ke tagihan bila tidak punya `billings.view`.

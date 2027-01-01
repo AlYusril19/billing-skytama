@@ -61,7 +61,7 @@ class PaymentMatrixExport
 
         $title = (new Style)->setFontBold()->setFontSize(13);
         $writer->addRow(Row::fromValues(['Rekap Bayar Tahunan '.$matrix['year'].($filters['village'] ? ' – Desa '.$filters['village'] : '')], $title));
-        $writer->addRow(Row::fromValues(['Nominal dalam ribuan rupiah. Kosong = belum lunas, "lunas" = dibayar dari deposit (bayar di muka / kelebihan bulan lalu), "komp" = ada kompensasi, "sisa" = dibayar sebagian. Dibuat '.now()->format('d-m-Y H:i').'.']));
+        $writer->addRow(Row::fromValues([($matrix['basis'] === PaymentMatrixService::BASIS_PAYMENT ? 'Menurut pembayaran: angka = uang yang diterima di bulan itu (termasuk untuk tagihan bulan lain), "lunas" = tagihannya dibayar di bulan lain. ' : 'Menurut invoice: angka = uang yang membayar tagihan bulan itu. ').'Nominal dalam ribuan rupiah. Kosong = belum lunas, "lunas" = dibayar dari deposit (bayar di muka / kelebihan bulan lalu), "komp" = ada kompensasi, "sisa" = dibayar sebagian. Dibuat '.now()->format('d-m-Y H:i').'.']));
 
         $head = $center('FFF200')->setFontBold();
         $headBlue = $center('00FFFF')->setFontBold();
@@ -81,7 +81,7 @@ class PaymentMatrixExport
             ];
             foreach ($months as $m) {
                 $c = $row['cells'][$m];
-                [$value, $fill, $font] = $this->cell($c);
+                [$value, $fill, $font] = $matrix['basis'] === PaymentMatrixService::BASIS_PAYMENT ? $this->paymentCell($c) : $this->cell($c);
                 $cells[] = Cell::fromValue($value, $center($fill, $font));
             }
             $cells[] = Cell::fromValue($row['package'], $center('E0FFFF')->setFontBold());
@@ -125,6 +125,27 @@ class PaymentMatrixExport
             'cancelled' => ['batal', self::FILL['cancelled'], '999999'],
             default => ['', self::FILL['none'], null],
         };
+    }
+
+    /** Menurut pembayaran: angka = uang diterima bulan itu; status tagihan bulan itu hanya lewat warna / teks. */
+    private function paymentCell(array $c): array
+    {
+        if ($c['received'] == 0) {
+            return match ($c['state']) {
+                'paid' => ['lunas', self::FILL['deposit'], '2357C5'],
+                'partial' => ['sisa '.PaymentMatrixService::thousands($c['outstanding']), self::FILL['partial'], 'B56B00'],
+                default => $this->cell($c),
+            };
+        }
+        $fill = match ($c['state']) {
+            'partial' => self::FILL['partial'],
+            'unpaid' => $c['overdue'] ? self::FILL['overdue'] : null,
+            default => null,
+        };
+
+        return [$c['state'] === 'partial'
+            ? PaymentMatrixService::thousands($c['received']).' (sisa '.PaymentMatrixService::thousands($c['outstanding']).')'
+            : $this->number($c['received']), $fill, '2B7A0B'];
     }
 
     /** Angka ribuan sebagai angka (bisa dijumlah di Excel). */

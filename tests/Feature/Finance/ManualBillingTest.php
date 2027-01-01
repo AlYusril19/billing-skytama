@@ -14,6 +14,8 @@ use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\ManualBillingWindow;
+use App\Services\Billing\PaymentMatrixService;
+use App\Services\Deposit\DepositService;
 use App\Services\Payment\PaymentService;
 use App\Support\Permissions;
 use Carbon\Carbon;
@@ -84,6 +86,29 @@ class ManualBillingTest extends TestCase
     private function submit(array $rows, array $data = []): TestResponse
     {
         return $this->post(route('manual-billings.store', $this->service->customer), $data + ['items' => $rows, 'reason' => 'Salah input waktu migrasi']);
+    }
+
+    public function test_yearly_recap_follows_the_manual_months(): void
+    {
+        $aug = $this->wrongBill(8, 120000);
+        $this->pay($aug, 120000);
+        $this->actingAs($this->owner)->submit([
+            $this->row('2026-08'), // 120rb → 40rb, kelebihan 80rb ke saldo
+            $this->row('2026-09', ['amount' => 120000, 'paid_before' => 120000]),
+            $this->row('2026-10', ['amount' => 120000, 'paid_before' => 50000]),
+            $this->row('2026-11', ['amount' => 80000]),
+        ], ['excess_to_deposit' => 1])->assertSessionHas('success');
+        app(DepositService::class)->autoAllocate($this->billOf(11), $this->owner->id);
+
+        $matrix = app(PaymentMatrixService::class)->build(2026);
+        $cells = $matrix['rows']->sole()['cells'];
+        $this->assertSame(['paid', 'paid', 'partial', 'deposit'], array_column([$cells[8], $cells[9], $cells[10], $cells[11]], 'state'));
+        $this->assertEquals([40000, 120000, 50000, 0], array_column([$cells[8], $cells[9], $cells[10], $cells[11]], 'cash'));
+        $this->assertEquals([0, 0, 0, 80000], array_column([$cells[8], $cells[9], $cells[10], $cells[11]], 'deposit'));
+        $this->assertEquals([0, 0, 70000, 0], array_column([$cells[8], $cells[9], $cells[10], $cells[11]], 'outstanding'));
+        $this->assertEquals([40000, 120000, 50000, 80000], array_map(fn ($m) => $matrix['totals'][$m]['received'], [8, 9, 10, 11]));
+        $this->get(route('billings.payment-matrix', ['year' => 2026]))->assertOk()->assertSee('sebelum migrasi Rp120.000');
+        $this->get(route('billings.payment-matrix.export', ['year' => 2026]))->assertOk();
     }
 
     public function test_admin_requests_and_owner_approves_several_months_at_once(): void

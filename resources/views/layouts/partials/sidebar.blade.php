@@ -147,6 +147,7 @@
           // Juga untuk kolektif: petugas hanya melihat pelanggan tugasnya.
           ['label' => 'Rekap Bayar Tahunan', 'can' => 'reports.view|collection.view|collection.report|collection.tasks', 'route' => 'billings.payment-matrix', 'active' => 'billings.payment-matrix*'],
           ['label' => 'Laporan Pembayaran', 'can' => 'reports.view|payments.view', 'route' => 'payments.report', 'active' => ['payments.report', 'payments.edit']],
+          ['label' => 'Pendapatan Bersih', 'can' => 'payments.reconcile', 'route' => 'reports.net-revenue', 'active' => 'reports.net-revenue'],
           ['label' => 'Piutang', 'can' => 'reports.view', 'route' => 'billings.receivables', 'active' => 'billings.receivables'],
           ['label' => 'Umur Piutang', 'can' => 'reports.view', 'route' => 'billings.receivable-aging', 'active' => 'billings.receivable-aging'],
           ['label' => 'Target Penagihan', 'can' => 'collection-target.view', 'route' => 'collection-targets.index', 'active' => 'collection-targets.*'],

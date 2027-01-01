@@ -83,10 +83,41 @@
     </div>
 </div>
 
+@if($received !== null)
+<div data-live-region="received">
+    @php($receivedLabel = $receivedMonth->translatedFormat('F Y'))
+    <h2 class="h6 text-muted text-uppercase mb-1">Menurut pembayaran · {{ $receivedLabel }}</h2>
+    <p class="small text-muted mb-2">Uang yang diterima di bulan ini, apa pun bulan tagihannya. Untuk mencocokkan keuangan.</p>
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            @can('payments.reconcile')
+                <x-stat label="Uang masuk" :value="$received['masuk']" money icon="bx-wallet" color="success" live-key="received"
+                        :hint="'bersih Rp '.number_format($received['bersih'], 0, ',', '.')" :href="route('reports.net-revenue', ['bulan' => $receivedMonth->format('Y-m')])" />
+            @else
+                <x-stat label="Uang masuk" :value="$received['masuk']" money icon="bx-wallet" color="success" live-key="received" />
+            @endcan
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <x-stat :label="'Untuk tagihan '.$receivedLabel" :value="$received['tagihan']" money icon="bx-receipt" color="primary" live-key="received-current" />
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <x-stat label="Untuk tagihan bulan lain" :value="$received['bulan_lain']" money icon="bx-history" color="info" live-key="received-other"
+                    hint="mis. tunggakan yang dilunasi" />
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <x-stat label="Masuk ke deposit" :value="$received['deposit']" money icon="bx-coin-stack" color="secondary" live-key="received-deposit"
+                    :hint="$received['belum_diterima'] > 0 ? 'Tunai belum diterima admin Rp '.number_format($received['belum_diterima'], 0, ',', '.').' (belum dihitung)' : 'bayar di muka / kelebihan'" />
+        </div>
+    </div>
+</div>
+@endif
+
 <div data-live-region="summary">
-    <h2 class="h6 text-muted text-uppercase mb-2">
-        {{ $billingPeriodId ? 'Periode '.\Carbon\Carbon::create($billingPeriods->firstWhere('id', $billingPeriodId)?->year ?? now()->year, $billingPeriods->firstWhere('id', $billingPeriodId)?->month ?? now()->month, 1)->translatedFormat('F Y') : 'Semua periode' }}
+    <h2 class="h6 text-muted text-uppercase mb-1">
+        Menurut invoice ·
+        {{ $billingPeriodId ? 'Tagihan '.\Carbon\Carbon::create($billingPeriods->firstWhere('id', $billingPeriodId)?->year ?? now()->year, $billingPeriods->firstWhere('id', $billingPeriodId)?->month ?? now()->month, 1)->translatedFormat('F Y') : 'Semua periode' }}
     </h2>
+    <p class="small text-muted mb-2">Tagihan periode ini dan yang sudah dibayar, kapan pun uangnya diterima.</p>
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-3">
             <x-stat label="Total Tagihan" :value="$totalAmount" money icon="bx-receipt" color="primary" live-key="total-amount"

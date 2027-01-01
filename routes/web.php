@@ -31,6 +31,7 @@ use App\Http\Controllers\MitraController;
 use App\Http\Controllers\MitraPaymentConfirmationController;
 use App\Http\Controllers\MitraPortalController;
 use App\Http\Controllers\MoneyProofController;
+use App\Http\Controllers\NetRevenueController;
 use App\Http\Controllers\NetworkActionController;
 use App\Http\Controllers\NetworkMonitoringController;
 use App\Http\Controllers\NetworkRouterController;
@@ -386,6 +387,8 @@ Route::middleware(['auth', 'billing.access'])->group(function () {
         Route::get('billings/payment-matrix/export', [PaymentMatrixController::class, 'export'])
             ->middleware('throttle:action')->name('billings.payment-matrix.export');
     });
+    // Uang yang benar-benar diterima per desa (sumber sama dengan web finance).
+    Route::get('laporan/pendapatan-bersih', NetRevenueController::class)->middleware('perm:payments.reconcile')->name('reports.net-revenue');
     Route::get('payments/report', [BillingController::class, 'paymentReport'])->middleware('perm:payments.view,reports.view')->name('payments.report');
 
     // Verifikasi, ubah info & rekonsiliasi pembayaran (tidak mengubah nominal / status tagihan).

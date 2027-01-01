@@ -37,7 +37,8 @@ Setelah generate, sistem otomatis:
 Dashboard memperbarui diri setiap 30 detik (lihat penanda **● Live**):
 
 - **Hari ini**: uang masuk, tagihan jatuh tempo, setoran menunggu, kondisi router.
-- **Ringkasan periode**: total tagihan, sudah dibayar, sisa, lewat jatuh tempo. Saat dibuka, dashboard langsung menampilkan **periode bulan ini**. Kalau periode bulan ini belum ada, yang tampil adalah periode terdekat. Kalau belum ada periode sama sekali, periode bulan ini dibuat otomatis sebagai *draft* (belum ada tagihan, generate tetap dari menu Periode & Generate). Ganti periodenya lewat pilihan *Periode*, termasuk *Semua periode*.
+- **Menurut pembayaran**: uang yang diterima di bulan itu, apa pun bulan tagihannya. Dipisah: untuk tagihan bulan itu, untuk tagihan bulan lain (mis. tunggakan), dan masuk ke deposit. Pakai ini untuk mencocokkan keuangan.
+- **Menurut invoice**: total tagihan periode itu, sudah dibayar (kapan pun uangnya diterima), sisa, lewat jatuh tempo. Saat dibuka, dashboard langsung menampilkan **periode bulan ini**. Kalau periode bulan ini belum ada, yang tampil adalah periode terdekat. Kalau belum ada periode sama sekali, periode bulan ini dibuat otomatis sebagai *draft* (belum ada tagihan, generate tetap dari menu Periode & Generate). Ganti periodenya lewat pilihan *Periode*, termasuk *Semua periode*.
 - **Pelanggan** (bila Anda boleh melihat pelanggan): angka besar = **pelanggan aktif**, termasuk yang sedang isolir (jumlah isolirnya tertulis di bawah angka). **Prospek** ditampilkan terpisah. Pelanggan **nonaktif / putus** tidak dicampur ke angka aktif: klik tombol **Nonaktif / putus** untuk membuka jumlahnya per desa. Di sebelah kanan ada **Aktif per desa**: batang perbandingan tiap desa (bagian kuning = isolir, label hijau = pasang baru bulan ini), bisa dicari dengan kotak *Cari desa* dan diurutkan *Terbanyak* atau *A–Z*. Klik nama desa, atau pilih **Desa** di kanan atas kartu, untuk melihat angka satu desa saja: tampil juga porsi desa itu dari seluruh pelanggan aktif dan peringkatnya. Kotak hijau *pasang baru* menghitung pelanggan aktif yang tanggal pasangnya di bulan ini. Semua angka bisa diklik untuk membuka daftar pelanggan yang sudah tersaring (desa + status). Pelanggan yang diarsipkan tidak dihitung. Bagian ini diperbarui saat halaman dimuat ulang, tidak ikut pembaruan 30 detik.
 - **Grafik 14 hari**: uang masuk per hari, untuk melihat pola, misalnya ramai tiap tanggal berapa.
 
@@ -111,7 +112,7 @@ Contoh: Agustus tercatat Rp 120.000, seharusnya Rp 40.000. Centang Agustus, isi 
 
 Yang perlu diketahui:
 
-- *Dibayar sebelum migrasi* hanya mengurangi tagihan. Tidak masuk kas atau laporan pembayaran.
+- *Dibayar sebelum migrasi* hanya mengurangi tagihan. Tidak masuk kas atau laporan pembayaran, tetapi dihitung di Laporan → Pendapatan Bersih pada bulan tagihannya.
 - Pembayaran yang sudah tercatat di web tidak berubah. Bila pembayarannya lebih besar dari nominal baru, pilih salah satu: centang **Masukkan kelebihan ke saldo deposit** (uangnya memang diterima), atau [batalkan dulu pembayarannya](#2b-membatalkan-pembayaran-yang-salah-input) (salah catat).
 - Tagihan yang menjadi belum lunas dengan jatuh tempo lama akan muncul sebagai lewat jatuh tempo dan bisa masuk **Review Suspend**. Mundurkan jatuh temponya bila pelanggan perlu waktu.
 - Pelanggan tidak dikirimi WhatsApp. Tagihan yang sudah diisi manual tidak dihitung ulang oleh sistem.
@@ -282,7 +283,14 @@ Semua laporan bisa dicetak (Ctrl+P). Menu dan tombol tidak ikut tercetak.
 
 Buka **Laporan → Rekap Bayar Tahunan**. Satu baris untuk setiap pelanggan, dikelompokkan per desa, dengan kolom Jan sampai bulan ini, lalu Paket, Nominal, dan Sisa tunggakan. Saring dengan Tahun, Desa, Paket, atau *Ada tunggakan*. Klik **Cetak** (otomatis landscape) atau **Unduh Excel**. Arahkan kursor ke sebuah kotak untuk melihat rinciannya, dan klik kotak itu untuk membuka tagihannya.
 
-Cara membaca isi kolom bulan (angka dalam **ribuan rupiah**, 150 = Rp150.000):
+Ada dua sudut pandang, pilih di atas tabel:
+
+- **Menurut pembayaran** (bawaan): angka = uang yang **diterima di bulan itu**. Contoh: tunggakan Maret dan Juni masing-masing 120rb dibayar Desember → kolom Desember berisi **240**, Maret dan Juni tertulis *lunas*. Baris *Uang diterima* di bawah sama dengan **Uang masuk** di laporan Pendapatan Bersih (tanpa filter).
+- **Menurut invoice**: angka = uang yang membayar **tagihan bulan itu**. Contoh yang sama: Maret 120, Juni 120.
+
+Tunai yang belum ditekan **Terima** oleh admin ditulis *belum diterima* dan tidak ikut dijumlah di *Menurut pembayaran*. *Dibayar sebelum migrasi* selalu masuk ke bulan tagihannya.
+
+Cara membaca isi kolom bulan di *Menurut invoice* (angka dalam **ribuan rupiah**, 150 = Rp150.000):
 
 | Tampilan | Artinya |
 |---|---|

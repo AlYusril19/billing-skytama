@@ -17,11 +17,13 @@ use App\Services\BillingPeriod\BillingPeriodService;
 use App\Services\Customer\CustomerStatsService;
 use App\Services\Configuration\ConfigurationService;
 use App\Services\Deposit\DepositService;
+use App\Services\Finance\NetRevenueService;
 use App\Services\Network\NetworkQueryService;
 use App\Services\Notification\NotificationSettings;
 use App\Services\Payment\PaymentQueryService;
 use App\Services\PaymentGateway\OnlinePaymentService;
 use App\Support\BillingListReturn;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class BillingController extends Controller
@@ -192,9 +194,13 @@ class BillingController extends Controller
             Billing::query()->when($billingPeriodId, fn ($q) => $q->where('billing_period_id', $billingPeriodId))
         );
 
+        // Uang yang diterima di bulan itu, apa pun bulan tagihannya (untuk mencocokkan keuangan).
+        $period = $billingPeriodId ? BillingPeriod::query()->find($billingPeriodId) : null;
+        $month = $period ? Carbon::create($period->year, $period->month, 1) : null;
+
         $recentPayments = Payment::query()
             ->with('billing')
-            ->when($billingPeriodId, fn ($q) => $q->whereHas('billing', fn ($b) => $b->where('billing_period_id', $billingPeriodId)))
+            ->when($month, fn ($q) => $q->whereDate('payment_date', '>=', $month->toDateString())->whereDate('payment_date', '<=', $month->copy()->endOfMonth()->toDateString()))
             ->latest('payment_date')
             ->latest('id')
             ->limit(8)
@@ -222,6 +228,8 @@ class BillingController extends Controller
             'pendingReceipts' => $user->can('collection.approve-payment')
                 ? CollectionReceipt::where('status', CollectionReceipt::STATUS_PENDING)->count() : null,
             'network' => $user->can('network.view') ? app(NetworkQueryService::class)->dashboardStats() : null,
+            'received' => $month ? app(NetRevenueService::class)->month($month->format('Y-m')) : null,
+            'receivedMonth' => $month,
             'totalBilling' => $summary['count'],
             'totalAmount' => $summary['amount'],
             'totalPaid' => $summary['paid'],

@@ -191,6 +191,123 @@ class FinanceFeed
         ];
     }
 
+    /**
+     * Uang yang sudah benar-benar masuk / keluar dalam periode, dijumlah per pelanggan. Aturannya sama dengan summary():
+     * tanpa tunai yang belum diterima admin dan tanpa transaksi yang dibatalkan.
+     *
+     * @return Collection<int, object{sumber: string, pelanggan_id: ?int, metode: ?string, jumlah: int, bersih: int, banyak: int}>
+     */
+    public function realizedByCustomer(string $from, string $to): Collection
+    {
+        return collect(self::REALIZED)->flatMap(function (string $source) use ($from, $to) {
+            $method = ['duitku' => "'duitku'", 'revenue-share' => 'payout_method'][$source] ?? 'payment_method';
+            // Duitku: yang diterima perusahaan = setelah biaya admin (bila sudah diketahui).
+            $net = $source === 'duitku' ? 'COALESCE(net_amount, amount)' : 'amount';
+
+            return $this->realized($source, $from, $to)->toBase()
+                ->selectRaw($this->customerColumn($source)." as pelanggan_id, $method as metode, COUNT(*) as banyak, SUM(ROUND(amount)) as jumlah, SUM(ROUND($net)) as bersih")
+                ->groupBy('pelanggan_id', 'metode')->get()
+                ->map(fn ($r) => (object) ['sumber' => $source, 'pelanggan_id' => $r->pelanggan_id === null ? null : (int) $r->pelanggan_id,
+                    'metode' => $r->metode, 'jumlah' => (int) $r->jumlah, 'bersih' => (int) $r->bersih, 'banyak' => (int) $r->banyak]);
+        })->values();
+    }
+
+    /**
+     * Baris transaksinya (bentuk sama dengan API) untuk pelanggan tertentu, urut tanggal. Cocok dengan realizedByCustomer().
+     *
+     * @param  Builder  $customers  kueri id pelanggan
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function realizedRows(string $from, string $to, Builder $customers): Collection
+    {
+        return collect(self::REALIZED)->flatMap(fn (string $source) => collect($this->present($source,
+            $this->realized($source, $from, $to)->whereRaw($this->customerColumn($source).' IN ('.$customers->toSql().')', $customers->getBindings())->get()->toBase()
+        ))->map(fn (array $row) => $row['data'] + ['keluar' => in_array($source, self::OUTGOING, true)])->values())
+            ->sortBy([['tanggal_bayar', 'asc'], ['id', 'asc']])->values();
+    }
+
+    /**
+     * Uang masuk dalam periode per layanan, beserta bulan tagihan yang dibayar (null = deposit / belum tercatat).
+     * Jumlah yang tidak `ditahan` sama dengan uang masuk di summary(); `ditahan` = tunai yang belum diterima admin.
+     *
+     * @return Collection<int, object{layanan_id: ?int, pelanggan_id: ?int, bulan: string, periode: ?string, jumlah: int, ditahan: bool}>
+     */
+    public function incomingByService(string $from, string $to): Collection
+    {
+        $held = fn (string $table) => "CASE WHEN $table.cash_holder_id IS NOT NULL AND $table.verified_at IS NULL THEN 1 ELSE 0 END as ditahan";
+        $row = fn (?int $service, ?int $customer, string $month, ?string $period, float $amount, bool $held = false) => (object) [
+            'layanan_id' => $service, 'pelanggan_id' => $customer, 'bulan' => $month, 'periode' => $period, 'jumlah' => $this->rupiah($amount), 'ditahan' => $held,
+        ];
+        $int = fn ($v) => $v === null ? null : (int) $v;
+
+        $payments = $this->between($this->query('bayar'), 'bayar', $from, $to)
+            ->leftJoin('billings', 'billings.id', '=', 'payments.billing_id')->leftJoin('billing_periods', 'billing_periods.id', '=', 'billings.billing_period_id')->toBase()
+            ->selectRaw('billings.customer_service_id as layanan_id, billings.customer_id as pelanggan_id, billing_periods.year as y, billing_periods.month as m, DATE('.self::MONEY_DATE['bayar'].') as tanggal, SUM(ROUND(payments.amount)) as jumlah, '.$held('payments'))
+            ->groupBy('layanan_id', 'pelanggan_id', 'y', 'm', 'tanggal', 'ditahan')->get()
+            ->map(fn ($r) => $row($int($r->layanan_id), $int($r->pelanggan_id), substr($r->tanggal, 0, 7), $r->y ? sprintf('%04d-%02d', $r->y, $r->m) : null, (float) $r->jumlah, (bool) $r->ditahan));
+        $deposits = $this->between($this->query('deposit'), 'deposit', $from, $to)->toBase()
+            ->selectRaw('customer_deposits.customer_service_id as layanan_id, customer_deposits.customer_id as pelanggan_id, DATE('.self::MONEY_DATE['deposit'].') as tanggal, SUM(ROUND(customer_deposits.amount)) as jumlah, '.$held('customer_deposits'))
+            ->groupBy('layanan_id', 'pelanggan_id', 'tanggal', 'ditahan')->get()
+            ->map(fn ($r) => $row($int($r->layanan_id), $int($r->pelanggan_id), substr($r->tanggal, 0, 7), null, (float) $r->jumlah, (bool) $r->ditahan));
+
+        // Satu transaksi Duitku bisa melunasi beberapa tagihan sekaligus: dipecah per tagihan, sisanya deposit / belum tercatat.
+        $billing = fn ($q) => $q->withTrashed()->with(['billingPeriod' => fn ($q) => $q->withTrashed()]);
+        $online = $this->between($this->query('duitku'), 'duitku', $from, $to)
+            ->with(['payment.billing' => $billing, 'payments.billing' => $billing, 'billing' => fn ($q) => $q->withTrashed()])->get()
+            ->flatMap(function (OnlinePayment $o) use ($row) {
+                $month = $o->paid_at->copy()->setTimezone(self::TIMEZONE)->format('Y-m');
+                $parts = $o->payments->concat($o->payment ? [$o->payment] : [])->unique('id')->map(function (Payment $p) use ($row, $o, $month) {
+                    $period = $p->billing?->billingPeriod;
+
+                    return $row($p->billing?->customer_service_id, $o->customer_id ?? $p->billing?->customer_id, $month, $period ? sprintf('%04d-%02d', $period->year, $period->month) : null, (float) $p->amount);
+                })->values();
+                $rest = $this->rupiah($o->amount) - (int) $parts->sum('jumlah');
+
+                return $rest === 0 ? $parts : $parts->push($row($o->billing?->customer_service_id, $o->customer_id, $month, null, $rest));
+            });
+
+        return $payments->concat($deposits)->concat($online)->values();
+    }
+
+    /** Tunai dalam periode yang masih dipegang operator / kasir, jadi belum dihitung sebagai uang masuk. */
+    public function heldByCustomer(string $from, string $to): Collection
+    {
+        return collect(['bayar', 'deposit'])->flatMap(fn (string $source) => $this->between($this->query($source), $source, $from, $to)->cashPending()->toBase()
+            ->selectRaw($this->customerColumn($source).' as pelanggan_id, SUM(ROUND(amount)) as jumlah')->groupBy('pelanggan_id')->get())->values();
+    }
+
+    /** Tanggal uang masuk / keluar (kolom tanggal; Duitku & revenue share memakai waktu, lihat between()). */
+    private const MONEY_DATE = [
+        'bayar' => 'COALESCE(payments.cash_received_date, payments.book_date, payments.payment_date)',
+        'bayar-batal' => 'cancelled_transactions.transaction_date',
+        'deposit-batal' => 'cancelled_transactions.transaction_date',
+        'refund-batal' => 'cancelled_transactions.transaction_date',
+        'deposit' => 'COALESCE(customer_deposits.cash_received_date, customer_deposits.received_date)',
+        'refund' => 'deposit_refunds.refund_date',
+        'refund-layanan' => 'service_refunds.paid_date',
+    ];
+
+    private const REALIZED = ['bayar', 'deposit', 'duitku', 'refund', 'refund-layanan', 'revenue-share'];
+
+    private function realized(string $source, string $from, string $to): Builder
+    {
+        return $this->between($this->query($source), $source, $from, $to)
+            ->when(in_array($source, ['refund-layanan', 'revenue-share'], true), fn (Builder $q) => $q->where($q->qualifyColumn('status'), 'paid'))
+            ->when(in_array($source, ['bayar', 'deposit'], true), fn (Builder $q) => $q->notCashPending());
+    }
+
+    private function customerColumn(string $source): string
+    {
+        return match ($source) {
+            'bayar' => '(SELECT billings.customer_id FROM billings WHERE billings.id = payments.billing_id)',
+            'refund' => '(SELECT customer_deposits.customer_id FROM customer_deposits WHERE customer_deposits.id = deposit_refunds.customer_deposit_id)',
+            'deposit' => 'customer_deposits.customer_id',
+            'duitku' => 'online_payments.customer_id',
+            'refund-layanan' => 'service_refunds.customer_id',
+            'revenue-share' => 'revenue_shares.customer_id',
+        };
+    }
+
     /** Tunai yang belum diterima admin, per akun yang mencatatnya. */
     private function heldCash(): array
     {
@@ -270,15 +387,7 @@ class FinanceFeed
             return $query->when($from, fn (Builder $q) => $q->where($time, '>=', $local($from)))
                 ->when($to, fn (Builder $q) => $q->where($time, '<', $local(Carbon::parse($to)->addDay()->toDateString())));
         }
-        $date = [
-            'bayar' => 'COALESCE(payments.cash_received_date, payments.book_date, payments.payment_date)',
-            'bayar-batal' => 'cancelled_transactions.transaction_date',
-            'deposit-batal' => 'cancelled_transactions.transaction_date',
-            'refund-batal' => 'cancelled_transactions.transaction_date',
-            'deposit' => 'COALESCE(customer_deposits.cash_received_date, customer_deposits.received_date)',
-            'refund' => 'deposit_refunds.refund_date',
-            'refund-layanan' => 'service_refunds.paid_date',
-        ][$source];
+        $date = self::MONEY_DATE[$source];
 
         return $query->when($from, fn (Builder $q) => $q->whereRaw("DATE($date) >= ?", [$from]))
             ->when($to, fn (Builder $q) => $q->whereRaw("DATE($date) <= ?", [$to]));

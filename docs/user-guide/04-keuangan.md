@@ -66,6 +66,23 @@ Biaya admin diambil **otomatis** dari Duitku kira-kira tiap 30 menit. Tulisan ku
 
 Cocokkan **uang bersih** dengan mutasi pencairan Duitku di rekening perusahaan.
 
+## Pendapatan bersih per desa
+
+Buka **Laporan → Pendapatan Bersih**, pilih **Bulan** dan **Desa**. Tanpa memilih desa, semua desa tampil dalam satu tabel. Klik nama desa untuk melihat transaksinya satu per satu, lalu cocokkan dengan mutasi bank dan catatan kas.
+
+**Bersih = uang masuk − biaya Duitku − refund − revenue share.**
+
+- Bulan dihitung dari **tanggal uang diterima**, bukan bulan tagihannya. Tunggakan Agustus yang dibayar Desember masuk Desember.
+- Refund dan revenue share mengurangi di bulan uangnya **dibayarkan**. Yang belum dicairkan, dibatalkan, atau dijadikan saldo deposit tidak mengurangi.
+- Titip deposit dihitung saat uangnya diterima. Saat saldonya dipakai membayar tagihan, tidak dihitung lagi.
+- Tunai yang belum ditekan **Terima** oleh admin belum dihitung; jumlahnya tampil di kartu tersendiri.
+- Transfer yang belum dicocokkan tetap dihitung dan ditandai *Belum diverifikasi* di daftar transaksi.
+- Desa mengikuti data pelanggan saat ini. Pengeluaran lain (gaji, listrik, alat) tidak dicatat di Billing, jadi tidak ikut mengurangi.
+
+- **Tagihan manual (migrasi)**: isi kolom *Dibayar sebelum migrasi* masuk ke **bulan tagihannya**, bukan bulan saat diisi. Tampil di kolom *Sebelum migrasi*. Pembayaran yang dicatat lewat tombol Bayar tetap mengikuti tanggal bayarnya, jadi isi tanggal bayar yang sebenarnya.
+
+Selain kolom *Sebelum migrasi*, totalnya sama dengan yang dikirim ke web finance.
+
 ## Target penagihan
 
 Buka **Laporan → Target Penagihan**:

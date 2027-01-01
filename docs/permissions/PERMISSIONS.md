@@ -1,6 +1,6 @@
 # Matriks Role & Permission (dibuat otomatis)
 
-> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-30 17:53 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
+> **Jangan edit manual.** Dibuat oleh `php docs/tools/gen_permissions.php` pada 2026-12-31 18:45 dari `App\Support\Permissions`, isi role di database `by_claude_billing`, dan middleware `perm:` di route.
 > Penjelasan konsep (siapa boleh apa, PIC vs admin, aturan relasi): [README.md](README.md).
 
 Total **85 permission** dalam 24 grup. Role di database: `superadmin`, `admin`, `operator`, `kolektif`, `kasir`, `kasir-magang`.
@@ -66,7 +66,7 @@ Legenda: ✓ = dimiliki role saat ini (database). `D` = default bawaan untuk rol
 | `payments.verify` | Verifikasi pembayaran (tandai cocok dengan mutasi / bukti bank) | ✓ | ✓ D |  |  |  |  | 6 route |
 | `payments.manage` | Ubah info pembayaran (bank asal, referensi, catatan) & batalkan transaksi salah catat (transaksi mitra menunggu persetujuan) | ✓ | ✓ D |  |  |  |  | 10 route |
 | `payments.cancel-approve` | Setujui / tolak pembatalan transaksi mitra yang salah catat, termasuk revenue share (untuk superadmin / owner) | ✓ |  |  |  |  |  | 7 route |
-| `payments.reconcile` | Rekonsiliasi bank (rekap per bank & verifikasi massal) | ✓ | ✓ D |  |  |  |  | 1 route |
+| `payments.reconcile` | Rekonsiliasi bank (rekap per bank & verifikasi massal) | ✓ | ✓ D |  |  |  |  | 2 route |
 | `bank-accounts.manage` | Kelola rekening perusahaan (rekening tujuan transfer) | ✓ | ✓ D |  |  |  |  | 10 route |
 
 ## Kasir (loket tunai kantor)

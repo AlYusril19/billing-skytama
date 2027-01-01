@@ -10,10 +10,12 @@
     $months = $matrix['months'];
     $grouped = $filters['village'] ? collect([$filters['village'] => $rows]) : $rows->groupBy('village');
     $canOpen = auth()->user()->can('billings.view');
-    $query = array_filter(request()->only(['year', 'village', 'package_id', 'service_status', 'status', 'search']), fn ($v) => $v !== null && $v !== '');
+    $query = array_filter(request()->only(['year', 'village', 'package_id', 'service_status', 'status', 'search', 'basis']), fn ($v) => $v !== null && $v !== '');
     $packageName = $filters['package_id'] ? $options['packages']->firstWhere('id', (int) $filters['package_id'])?->name : null;
+    $byPayment = $matrix['basis'] === PM::BASIS_PAYMENT;
     $describe = collect([
         'Tahun '.$year,
+        PM::BASES[$matrix['basis']],
         $filters['village'] ? 'Desa '.$filters['village'] : 'Semua desa',
         $packageName ? 'Paket '.$packageName : null,
         $filters['status'] ? PM::STATUS_FILTERS[$filters['status']] : null,
@@ -36,7 +38,20 @@
     </x-slot:actions>
 </x-page-header>
 
+{{-- Dua sudut pandang: bulan uang diterima, atau bulan tagihan. --}}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3 d-print-none">
+    <div class="btn-group" role="group" aria-label="Dasar bulan">
+        @foreach(PM::BASES as $value => $label)
+            <a href="{{ route('billings.payment-matrix', ['basis' => $value] + $query) }}" class="btn btn-sm {{ $matrix['basis'] === $value ? 'btn-primary' : 'btn-outline-primary' }}" @if($matrix['basis'] === $value) aria-current="true" @endif>{{ $label }}</a>
+        @endforeach
+    </div>
+    <span class="small text-muted">{{ $byPayment
+        ? 'Angka = uang yang diterima di bulan itu, termasuk untuk tagihan bulan lain. Untuk mencocokkan keuangan.'
+        : 'Angka = uang yang membayar tagihan bulan itu, kapan pun diterimanya.' }}</span>
+</div>
+
 <x-filter :action="route('billings.payment-matrix')">
+    <input type="hidden" name="basis" value="{{ $matrix['basis'] }}">
     <div class="col-6 col-md-2">
         <label for="pm-year" class="form-label">Tahun</label>
         <select id="pm-year" name="year" class="form-select">
@@ -91,11 +106,11 @@
 </div>
 
 <div class="pm-legend mb-3 small" aria-label="Keterangan warna">
-    <span><span class="pm-swatch pm-paid">150</span> lunas (nominal dibayar)</span>
+    <span><span class="pm-swatch pm-paid">150</span> {{ $byPayment ? 'uang diterima bulan itu' : 'lunas (nominal dibayar)' }}</span>
     <span><span class="pm-swatch pm-unpaid"></span> belum lunas</span>
     <span><span class="pm-swatch pm-unpaid pm-overdue"></span> lewat jatuh tempo</span>
     <span><span class="pm-swatch pm-partial">50</span> dibayar sebagian</span>
-    <span><span class="pm-swatch pm-deposit">lunas</span> dari deposit (bayar di muka / kelebihan bulan lalu)</span>
+    <span><span class="pm-swatch pm-deposit">lunas</span> {{ $byPayment ? 'uangnya diterima di bulan lain' : 'dari deposit (bayar di muka / kelebihan bulan lalu)' }}</span>
     <span><span class="pm-swatch pm-comp-mark">komp</span> ada kompensasi</span>
     <span><span class="pm-swatch pm-none">–</span> belum ada tagihan</span>
     <span class="text-muted">Nominal dalam ribuan rupiah (150 = Rp150.000).</span>
@@ -155,16 +170,27 @@
                                         'cancelled' => 'Tagihan dibatalkan',
                                         default => implode(', ', $c['invoices']).' · tagihan Rp'.number_format($c['total'], 0, ',', '.')
                                             .($c['cash'] > 0 ? ' · dibayar Rp'.number_format($c['cash'], 0, ',', '.') : '')
+                                            .($c['before'] > 0 ? ' (sebelum migrasi Rp'.number_format($c['before'], 0, ',', '.').')' : '')
                                             .($c['deposit'] > 0 ? ' · dari deposit Rp'.number_format($c['deposit'], 0, ',', '.') : '')
                                             .($c['comp'] > 0 ? ' · kompensasi Rp'.number_format($c['comp'], 0, ',', '.') : '')
                                             .($c['outstanding'] > 0 ? ' · sisa Rp'.number_format($c['outstanding'], 0, ',', '.') : '')
                                             .($c['overdue'] ? ' · lewat jatuh tempo' : '')
-                                            .($c['opening'] ? ' · saldo awal' : ''),
+                                            .($c['opening'] ? ' · tagihan migrasi' : '')
+                                            .($c['paid_on'] ? ' · lunas '.\Carbon\Carbon::parse($c['paid_on'])->translatedFormat('d M Y') : ''),
                                     };
-                                    $classes = 'pm-cell pm-'.$state.(($c['overdue'] ?? false) ? ' pm-overdue' : '').(($c['comp'] ?? 0) > 0 ? ' pm-has-comp' : '');
+                                    if ($byPayment) {
+                                        $title = 'Diterima bulan ini Rp'.number_format($c['received'], 0, ',', '.')
+                                            .($c['held'] > 0 ? ' · tunai belum diterima admin Rp'.number_format($c['held'], 0, ',', '.') : '').' · Tagihan bulan ini: '.$title;
+                                    }
+                                    $classes = 'pm-cell pm-'.($byPayment && $state === 'paid' && $c['received'] == 0 ? 'deposit' : $state).(($c['overdue'] ?? false) ? ' pm-overdue' : '').(($c['comp'] ?? 0) > 0 ? ' pm-has-comp' : '');
                                 @endphp
                                 <td class="{{ $classes }}" title="{{ $title }}">
                                     @if($canOpen && isset($c['billing_id']))<a href="{{ route('billings.show', $c['billing_id']) }}" class="pm-link" aria-label="{{ $monthNames[$m] }}: {{ $title }}">@endif
+                                    @if($byPayment && ($c['received'] != 0 || $c['held'] > 0 || in_array($state, ['paid', 'partial'], true)))
+                                        @if($c['received'] != 0)<span class="pm-paid">{{ PM::thousands($c['received']) }}</span>@elseif($state === 'paid') lunas @endif
+                                        @if($state === 'partial')<small>sisa {{ PM::thousands($c['outstanding']) }}</small>@elseif($state === 'unpaid')<small class="text-danger">belum lunas</small>@endif
+                                        @if($c['held'] > 0)<small class="text-warning">+{{ PM::thousands($c['held']) }} belum diterima</small>@endif
+                                    @else
                                     @switch($state)
                                         @case('paid') {{ PM::thousands($c['cash']) }}@if($c['deposit'] > 0)<small>+dep</small>@endif @break
                                         @case('deposit') lunas @break
@@ -174,6 +200,7 @@
                                         @case('none') <span class="pm-dash">–</span> @break
                                         @default <span class="visually-hidden">belum lunas</span>
                                     @endswitch
+                                    @endif
                                     @if(($c['comp'] ?? 0) > 0 && $state !== 'compensated')<small class="pm-comp">komp</small>@endif
                                     @if($canOpen && isset($c['billing_id']))</a>@endif
                                 </td>
@@ -189,7 +216,7 @@
             </tbody>
             <tfoot>
                 <tr>
-                    <th scope="row" colspan="3" class="text-end">Diterima</th>
+                    <th scope="row" colspan="3" class="text-end">{{ $byPayment ? 'Uang diterima' : 'Terbayar' }}</th>
                     @foreach($months as $m)<td class="pm-month">{{ PM::thousands($matrix['totals'][$m]['received']) }}</td>@endforeach
                     <td colspan="3"></td>
                 </tr>
@@ -209,7 +236,7 @@
 
 @push('styles')
 <style>
-    .pm-wrap { max-height: 75vh; }
+    .pm-wrap { max-height: 75vh; position: relative; } /* relative: teks visually-hidden di sel tidak melebarkan halaman */
     .pm-table { font-size: .8125rem; white-space: nowrap; }
     .pm-table thead th { position: sticky; top: 0; z-index: 2; background: #fff7c2; color: #384551; text-align: center; vertical-align: middle; text-transform: none; font-size: .8125rem; letter-spacing: 0; }
     .pm-table thead th.pm-pkg, .pm-table thead th.pm-money { background: #c7f3ff; }

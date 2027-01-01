@@ -397,6 +397,7 @@ Laravel mencocokkan route dari atas ke bawah. Route statis harus ditulis **sebel
 | POST | `/kwitansi/cetak-ulang/minta` | receipts.reprint-requests.store | _login + role Billing_ | action | ReceiptReprint@store |
 | POST | `/kwitansi/cetak-ulang/{reprintRequest}/setujui` | receipts.reprint-requests.approve | receipts.reprint |  | ReceiptReprint@approve |
 | POST | `/kwitansi/cetak-ulang/{reprintRequest}/tolak` | receipts.reprint-requests.reject | receipts.reprint |  | ReceiptReprint@reject |
+| GET | `/laporan/pendapatan-bersih` | reports.net-revenue | payments.reconcile |  | NetRevenue |
 | GET | `/live/summary` | live.summary | _login_ |  | Live@summary |
 | GET | `/mitras` | mitras.index | mitras.view |  | Mitra@index |
 | POST | `/mitras` | mitras.store | mitras.manage | action | Mitra@store |
